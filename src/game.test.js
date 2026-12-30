@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   PLAYER_RADIUS_X,
   PLAYER_RADIUS_Y,
