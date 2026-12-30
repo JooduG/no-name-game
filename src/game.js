@@ -69,158 +69,66 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   player.y = Math.min(Math.max(player.y, min_y), max_y);
 }
 
-function draw_room(context) {
-  const tile_height = TILE_SIZE * PROJECTION_Y;
+function draw_room(context, sprites) {
   const wall_top = ROOM_TOP - WALL_HEIGHT;
+  const floor_height = Math.round(ROOM_SCREEN_HEIGHT);
+  const floor_tile_width = sprites.floor.width * 4;
+  const floor_tile_height = sprites.floor.height * 4;
+  const floor_rows = Math.ceil(floor_height / floor_tile_height);
 
-  // North wall face
-  context.fillStyle = "#3a404d";
-  context.fillRect(ROOM_LEFT, wall_top, ROOM_WORLD_WIDTH, WALL_HEIGHT);
+  context.imageSmoothingEnabled = false;
 
-  // Wall top cap / trim
-  context.fillStyle = "#525b6e";
-  context.fillRect(ROOM_LEFT, wall_top, ROOM_WORLD_WIDTH, 10);
-
-  // Subtle vertical stone seams on the north wall
-  context.strokeStyle = "rgba(18, 21, 28, 0.35)";
-  context.lineWidth = 2;
-  for (let col = 1; col < ROOM_COLUMNS; col += 1) {
-    const seam_x = ROOM_LEFT + col * TILE_SIZE;
-    context.beginPath();
-    context.moveTo(seam_x, wall_top + 10);
-    context.lineTo(seam_x, ROOM_TOP);
-    context.stroke();
+  // North stone-brick wall
+  for (let col = 0; col < ROOM_COLUMNS; col += 1) {
+    context.drawImage(sprites.wall, ROOM_LEFT + col * TILE_SIZE, wall_top, TILE_SIZE, WALL_HEIGHT);
   }
 
-  // Foreshortened horizontal/vertical floor grid
-  for (let row = 0; row < ROOM_ROWS; row += 1) {
+  // Courtyard stone flagstones clipped cleanly to the exact room floor box
+  context.save();
+  context.beginPath();
+  context.rect(ROOM_LEFT, ROOM_TOP, ROOM_WORLD_WIDTH, floor_height);
+  context.clip();
+  for (let row = 0; row < floor_rows; row += 1) {
+    const tile_y = ROOM_TOP + row * floor_tile_height;
     for (let col = 0; col < ROOM_COLUMNS; col += 1) {
-      const tile_x = ROOM_LEFT + col * TILE_SIZE;
-      const tile_y = ROOM_TOP + row * tile_height;
-      const is_alt = (row + col) % 2 === 0;
-      context.fillStyle = is_alt ? "#6d7f5f" : "#647557";
-      context.fillRect(tile_x, tile_y, TILE_SIZE, tile_height + 0.5);
+      const tile_x = ROOM_LEFT + col * floor_tile_width;
+      context.drawImage(sprites.floor, tile_x, tile_y, floor_tile_width, floor_tile_height);
     }
   }
-
-  // Contact shadow along the base of the north wall
-  const wall_shadow = context.createLinearGradient(0, ROOM_TOP, 0, ROOM_TOP + 22);
-  wall_shadow.addColorStop(0, "rgba(12, 16, 12, 0.42)");
-  wall_shadow.addColorStop(1, "rgba(12, 16, 12, 0)");
-  context.fillStyle = wall_shadow;
-  context.fillRect(ROOM_LEFT, ROOM_TOP, ROOM_WORLD_WIDTH, 22);
+  context.restore();
 
   // Crisp room border
-  context.strokeStyle = "#20242c";
-  context.lineWidth = 3;
-  context.strokeRect(ROOM_LEFT, wall_top, ROOM_WORLD_WIDTH, WALL_HEIGHT + ROOM_SCREEN_HEIGHT);
-  context.beginPath();
-  context.moveTo(ROOM_LEFT, ROOM_TOP);
-  context.lineTo(ROOM_LEFT + ROOM_WORLD_WIDTH, ROOM_TOP);
-  context.stroke();
+  context.strokeStyle = "#1e222c";
+  context.lineWidth = 4;
+  context.strokeRect(ROOM_LEFT, wall_top, ROOM_WORLD_WIDTH, WALL_HEIGHT + floor_height);
 }
 
-function draw_player(context, player) {
-  const foot_x = ROOM_LEFT + player.x;
-  const foot_y = ROOM_TOP + player.y * PROJECTION_Y;
-  const bob = player.is_moving ? Math.abs(Math.sin(player.walk_phase)) * 4 : 0;
-  const stride = player.is_moving ? Math.sin(player.walk_phase) * 5 : 0;
+function draw_player(context, player, sprites) {
+  const foot_x = Math.round(ROOM_LEFT + player.x);
+  const foot_y = Math.round(ROOM_TOP + player.y * PROJECTION_Y);
+  const bob = player.is_moving ? Math.round(Math.abs(Math.sin(player.walk_phase)) * 4) : 0;
 
-  // Grounded oval shadow
-  context.fillStyle = "rgba(10, 14, 10, 0.35)";
-  context.beginPath();
-  context.ellipse(foot_x, foot_y + 2, 18, 9, 0, 0, Math.PI * 2);
-  context.fill();
+  const shadow_width = sprites.shadow.width * 4;
+  const shadow_height = sprites.shadow.height * 4;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(sprites.shadow, foot_x - Math.round(shadow_width / 2), foot_y - Math.round(shadow_height / 2), shadow_width, shadow_height);
 
+  const hero_width = sprites.hero.width * 4;
+  const hero_height = sprites.hero.height * 4;
   context.save();
   context.translate(foot_x, foot_y - bob);
   context.scale(player.facing, 1);
-
-  // Boots
-  context.fillStyle = "#3a271c";
-  context.fillRect(-10 - stride * 0.6, -9, 8, 9);
-  context.fillRect(2 + stride * 0.6, -9, 8, 9);
-
-  // Tunic / torso (front visible)
-  context.fillStyle = "#315b8e";
-  context.beginPath();
-  context.roundRect(-12, -33, 24, 26, 6);
-  context.fill();
-  context.strokeStyle = "#1b2838";
-  context.lineWidth = 2;
-  context.stroke();
-
-  // Belt
-  context.fillStyle = "#5c3b24";
-  context.fillRect(-12, -16, 24, 5);
-  context.fillStyle = "#e2c060";
-  context.fillRect(-3, -16, 6, 5);
-
-  // Head
-  context.fillStyle = "#f0c8a0";
-  context.beginPath();
-  context.arc(0, -44, 12, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = "#1b2838";
-  context.lineWidth = 2;
-  context.stroke();
-
-  // Hair cap
-  context.fillStyle = "#4b3222";
-  context.beginPath();
-  context.arc(0, -47, 12, Math.PI, Math.PI * 2);
-  context.fill();
-
-  // Eyes (facing slightly toward screen-right before flip)
-  context.fillStyle = "#1b2838";
-  context.beginPath();
-  context.arc(0, -43, 1.8, 0, Math.PI * 2);
-  context.arc(6, -43, 1.8, 0, Math.PI * 2);
-  context.fill();
-
-  // Sword held in front hand
-  context.save();
-  context.translate(12, -22);
-  context.rotate(0.45 + (player.is_moving ? Math.sin(player.walk_phase) * 0.08 : 0));
-
-  // Blade
-  context.fillStyle = "#dfe6ee";
-  context.strokeStyle = "#2b3642";
-  context.lineWidth = 1.5;
-  context.beginPath();
-  context.moveTo(0, -3);
-  context.lineTo(28, -3);
-  context.lineTo(34, 0);
-  context.lineTo(28, 3);
-  context.lineTo(0, 3);
-  context.closePath();
-  context.fill();
-  context.stroke();
-
-  // Crossguard & grip
-  context.fillStyle = "#c9a043";
-  context.fillRect(-3, -7, 4, 14);
-  context.fillStyle = "#5c3b24";
-  context.fillRect(-9, -2.5, 6, 5);
-  context.restore();
-
-  // Hand over grip
-  context.fillStyle = "#f0c8a0";
-  context.beginPath();
-  context.arc(10, -21, 4, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = "#1b2838";
-  context.lineWidth = 1.5;
-  context.stroke();
-
+  context.imageSmoothingEnabled = false;
+  // Body center sits around col 6.5 (26px at 4x); feet sit on row 15.
+  context.drawImage(sprites.hero, -26, -hero_height + 4, hero_width, hero_height);
   context.restore();
 }
 
-export function render_game(context, state) {
+export function render_game(context, state, sprites) {
   context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  context.fillStyle = "#171a21";
+  context.fillStyle = "#14171f";
   context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  draw_room(context);
-  draw_player(context, state.player);
+  draw_room(context, sprites);
+  draw_player(context, state.player, sprites);
 }

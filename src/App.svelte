@@ -1,17 +1,42 @@
 <script>
   import { SvelteSet } from "svelte/reactivity";
   import { CANVAS_HEIGHT, CANVAS_WIDTH, create_game_state, render_game, update_game_state } from "./game.js";
+  import { FLOOR_TILE, HERO_PALETTE, HERO_SPRITE, ROOM_PALETTE, SHADOW_PALETTE, SHADOW_SPRITE, WALL_TILE, bake_sprite } from "./sprites.js";
+  import SpriteEditor from "./SpriteEditor.svelte";
 
   let canvas_element = null;
+  let hero_grid = $state([...HERO_SPRITE]);
+  let sprites = null;
+
+  function paint_pixel(row, col, char) {
+    const line = hero_grid[row];
+    if (line[col] === char) return;
+    hero_grid[row] = line.slice(0, col) + char + line.slice(col + 1);
+  }
+
+  function reset_hero() {
+    hero_grid = [...HERO_SPRITE];
+  }
+
+  $effect(() => {
+    const baked = bake_sprite(hero_grid, HERO_PALETTE);
+    if (sprites) {
+      sprites.hero = baked;
+    }
+  });
 
   $effect(() => {
     if (!canvas_element) return;
 
     const context = canvas_element.getContext("2d");
-    const device_pixel_ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas_element.width = CANVAS_WIDTH * device_pixel_ratio;
-    canvas_element.height = CANVAS_HEIGHT * device_pixel_ratio;
-    context.setTransform(device_pixel_ratio, 0, 0, device_pixel_ratio, 0, 0);
+    context.imageSmoothingEnabled = false;
+
+    sprites = {
+      hero: bake_sprite(hero_grid, HERO_PALETTE),
+      floor: bake_sprite(FLOOR_TILE, ROOM_PALETTE),
+      wall: bake_sprite(WALL_TILE, ROOM_PALETTE),
+      shadow: bake_sprite(SHADOW_SPRITE, SHADOW_PALETTE),
+    };
 
     const state = create_game_state();
     const pressed_keys = new SvelteSet();
@@ -37,7 +62,7 @@
       previous_time = now;
 
       update_game_state(state, pressed_keys, delta_seconds);
-      render_game(context, state);
+      render_game(context, state, sprites);
       frame_id = requestAnimationFrame(tick);
     }
 
@@ -45,7 +70,7 @@
     window.addEventListener("keyup", handle_key_up);
     window.addEventListener("blur", handle_blur);
 
-    render_game(context, state);
+    render_game(context, state, sprites);
     frame_id = requestAnimationFrame(tick);
 
     return () => {
@@ -53,12 +78,21 @@
       window.removeEventListener("keydown", handle_key_down);
       window.removeEventListener("keyup", handle_key_up);
       window.removeEventListener("blur", handle_blur);
+      sprites = null;
     };
   });
 </script>
 
 <main class="stage">
-  <canvas bind:this={canvas_element} class="game-canvas" style="width: {CANVAS_WIDTH}px; height: {CANVAS_HEIGHT}px;" aria-label="Game canvas"></canvas>
+  <canvas
+    bind:this={canvas_element}
+    class="game-canvas"
+    width={CANVAS_WIDTH}
+    height={CANVAS_HEIGHT}
+    style="width: {CANVAS_WIDTH}px; height: {CANVAS_HEIGHT}px;"
+    aria-label="Game canvas"
+  ></canvas>
+  <SpriteEditor grid={hero_grid} palette={HERO_PALETTE} on_paint={paint_pixel} on_reset={reset_hero} />
 </main>
 
 <style>
@@ -71,13 +105,19 @@
 
   .stage {
     min-height: 100vh;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 16px;
+    box-sizing: border-box;
   }
 
   .game-canvas {
     display: block;
     border-radius: 6px;
     box-shadow: 0 20px 50px rgb(0 0 0 / 50%);
+    image-rendering: pixelated;
   }
 </style>
