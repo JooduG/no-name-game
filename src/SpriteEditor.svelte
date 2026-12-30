@@ -1,14 +1,21 @@
 <script>
   import { format_sprite_code } from "./sprites.js";
 
-  let { grid, palette, on_paint, on_reset } = $props();
+  let { frames, active_id, on_select, on_paint, on_reset } = $props();
 
   let selected_char = $state("b");
   let is_painting = $state(false);
   let paint_char = $state("b");
   let copied = $state(false);
 
-  const palette_entries = $derived(Object.entries(palette));
+  const active_frame = $derived(frames.find((frame) => frame.id === active_id) || frames[0]);
+  const palette_entries = $derived(Object.entries(active_frame.palette));
+
+  $effect(() => {
+    if (selected_char !== "." && !Object.hasOwn(active_frame.palette, selected_char)) {
+      selected_char = Object.keys(active_frame.palette)[0];
+    }
+  });
 
   $effect(() => {
     function stop_painting() {
@@ -25,16 +32,16 @@
     event.preventDefault();
     paint_char = event.button === 2 ? "." : selected_char;
     is_painting = true;
-    on_paint(row, col, paint_char);
+    on_paint(active_frame.id, row, col, paint_char);
   }
 
   function continue_paint(row, col) {
     if (!is_painting) return;
-    on_paint(row, col, paint_char);
+    on_paint(active_frame.id, row, col, paint_char);
   }
 
   async function copy_as_text() {
-    const code = format_sprite_code(grid);
+    const code = format_sprite_code(active_frame.grid, active_frame.export_name);
     try {
       await navigator.clipboard.writeText(code);
       copied = true;
@@ -47,15 +54,31 @@
   }
 </script>
 
-<section class="editor" aria-label="Hero sprite editor">
+<section class="editor" aria-label="Sprite editor">
+  <div class="tabs" role="tablist" aria-label="Editable sprites">
+    {#each frames as frame (frame.id)}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={frame.id === active_frame.id}
+        class={["tab", { active: frame.id === active_frame.id }]}
+        onclick={() => {
+          on_select(frame.id);
+        }}
+      >
+        {frame.label}
+      </button>
+    {/each}
+  </div>
+
   <div class="grid" role="group" aria-label="16 by 16 pixel sprite grid" oncontextmenu={(event) => event.preventDefault()}>
-    {#each grid as row_string, row_index (row_index)}
+    {#each active_frame.grid as row_string, row_index (row_index)}
       {#each row_string.split("") as cell, col_index (col_index)}
         <button
           type="button"
           class="cell"
           aria-label={`Pixel ${col_index}, ${row_index}`}
-          style={cell === "." ? "" : `background-color: ${palette[cell]};`}
+          style={cell === "." ? "" : `background-color: ${active_frame.palette[cell]};`}
           onpointerdown={(event) => start_paint(event, row_index, col_index)}
           onpointerenter={() => continue_paint(row_index, col_index)}
         ></button>
@@ -93,7 +116,15 @@
     <button type="button" class="action" onclick={copy_as_text}>
       {copied ? "Copied!" : "Copy as text"}
     </button>
-    <button type="button" class="action" onclick={on_reset}>Reset</button>
+    <button
+      type="button"
+      class="action"
+      onclick={() => {
+        on_reset(active_frame.id);
+      }}
+    >
+      Reset
+    </button>
   </div>
 </section>
 
@@ -106,6 +137,29 @@
     border-radius: 6px;
     background: #181b24;
     border: 1px solid #2a303f;
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+
+  .tab {
+    padding: 6px 4px;
+    border: 1px solid #2a303f;
+    border-radius: 4px;
+    background: #1f2431;
+    color: #9aa4ba;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tab.active {
+    background: #2f384d;
+    border-color: #f6e05e;
+    color: #f4f7fc;
   }
 
   .grid {

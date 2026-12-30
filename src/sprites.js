@@ -51,6 +51,143 @@ export const HERO_SPRITE = [
   "..oooo.oooo.....",
 ];
 
+// Wind-up: sword pulled high/back
+export const HERO_SWING_0 = [
+  ".o..ooooo.......",
+  "owmohhhhho......",
+  "owmohhhhho......",
+  "owmosososo......",
+  ".ogorsrsro......",
+  ".oggooooo.......",
+  "..oobbbbbo......",
+  "...obbbbboo.....",
+  "...obbbbboo.....",
+  "...obdddbo......",
+  "...ollgllo......",
+  "...obdddbo......",
+  "...odddddo......",
+  "...oo...oo......",
+  "..ollo.ollo.....",
+  "..oooo.oooo.....",
+];
+
+// Active strike: leaning forward, sword extended horizontally
+export const HERO_SWING_1 = [
+  ".....ooooo......",
+  "....ohhhhho.....",
+  "....ohhhhho.....",
+  "....osososo.....",
+  "....orsrsro.....",
+  ".....ooooo......",
+  "....obbbbbo..o..",
+  "...oobbbbbooggo.",
+  "...osbbbbboswwo.",
+  "...oobdddbowmmwo",
+  "....ollgllo.ooo.",
+  "....obdddbo.....",
+  "...odddoddo.....",
+  "..oo....oo......",
+  "..ollo..ollo....",
+  "..oooo..oooo....",
+];
+
+// Follow-through: sword sweeping low/forward
+export const HERO_SWING_2 = [
+  "....ooooo.......",
+  "...ohhhhho......",
+  "...ohhhhho......",
+  "...osososo......",
+  "...orsrsro......",
+  "....ooooo.......",
+  "...obbbbbo......",
+  "..oobbbbboo.....",
+  "..osbbbbboo.....",
+  "..oobdddbosgo...",
+  "...ollglloogo...",
+  "...obdddbo.owo..",
+  "...odddddo..owo.",
+  "...oo...oo...omo",
+  "..ollo.ollo..oo.",
+  "..oooo.oooo.....",
+];
+
+export const HERO_SWING = [HERO_SWING_0, HERO_SWING_1, HERO_SWING_2];
+
+// 12x14 curved pixel slash crescent (HERO_PALETTE w/m)
+export const SLASH_SPRITE = [
+  "...ww.......",
+  "..wwww......",
+  "...mmww.....",
+  "....mmww....",
+  ".....mmww...",
+  "......mmww..",
+  "......mmwww.",
+  "......mmwww.",
+  "......mmww..",
+  ".....mmww...",
+  "....mmww....",
+  "...mmww.....",
+  "..wwww......",
+  "...ww.......",
+];
+
+export const DUMMY_PALETTE = {
+  o: "#181a24", // outline
+  t: "#d9b978", // straw light
+  y: "#b38e4c", // straw shade
+  w: "#8a5d3b", // wood light
+  u: "#5c3b24", // wood dark
+  r: "#c94040", // target mark
+};
+
+export function make_solid_palette(palette, color) {
+  const result = {};
+  for (const key of Object.keys(palette)) {
+    result[key] = color;
+  }
+  return result;
+}
+
+// 16x16 upright wooden post + straw torso + red target cross
+export const DUMMY_SPRITE = [
+  "......oooo......",
+  ".....otttto.....",
+  ".....otyyto.....",
+  ".....oyyyyo.....",
+  "......oooo......",
+  "..oooooooooooo..",
+  ".owwttttttttwwo.",
+  ".ouuttrrrtttuuo.",
+  "..oootttrtttoo..",
+  "....otrrrrto....",
+  "....oyyryyyo....",
+  ".....owwuuo.....",
+  ".....owwuuo.....",
+  "....oowwuuoo....",
+  "...owwwuuuuwo...",
+  "...oooooooooo...",
+];
+
+// 16x16 broken/fallen post + scattered straw during respawn delay
+export const DUMMY_BROKEN_SPRITE = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  ".....ooo........",
+  "....owuuo...oo..",
+  "....owwuo..otyo.",
+  "...oowwuuo.oyyo.",
+  "..owwwuuuuo.oo..",
+  ".ootyyyyyoo.ooo.",
+  "..oooooooo..ooo.",
+];
+
 // 16x11 tile (64x44 px at 4x) — muted stone courtyard flagstones
 export const FLOOR_TILE = [
   "1111111111111111",
