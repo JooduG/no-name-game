@@ -18,12 +18,13 @@ function resolve_sprite(source, palette) {
 }
 
 export async function load_game_sprites(hero, dummy) {
-  const [hero_idle, hero_back, swing_0, swing_1, swing_2, slash, dummy_idle, floor, wall] = await Promise.all([
+  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, slash, dummy_idle, floor, wall] = await Promise.all([
     resolve_sprite(hero.sprites.idle, hero.palette),
     resolve_sprite(hero.sprites.idle_back, hero.palette),
     resolve_sprite(hero.sprites.swing_0, hero.palette),
     resolve_sprite(hero.sprites.swing_1, hero.palette),
     resolve_sprite(hero.sprites.swing_2, hero.palette),
+    resolve_sprite(hero.sprites.swing_3, hero.palette),
     resolve_sprite(hero.sprites.slash, hero.palette),
     resolve_sprite(dummy.sprites.idle, dummy.palette),
     resolve_sprite(FLOOR_TILE),
@@ -32,7 +33,7 @@ export async function load_game_sprites(hero, dummy) {
   return {
     hero: hero_idle,
     hero_back,
-    hero_swing: [swing_0, swing_1, swing_2],
+    hero_swing: [swing_0, swing_1, swing_2, swing_3],
     slash,
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
@@ -119,9 +120,11 @@ function get_hero_sprite(player, swing, sprites) {
   if (swing.phase !== "swinging") {
     return player.is_facing_up ? sprites.hero_back : sprites.hero;
   }
+  const active_mid = (SWING_ACTIVE_START + SWING_ACTIVE_END) / 2;
   if (swing.elapsed < SWING_ACTIVE_START) return sprites.hero_swing[0];
-  if (swing.elapsed < SWING_ACTIVE_END) return sprites.hero_swing[1];
-  return sprites.hero_swing[2];
+  if (swing.elapsed < active_mid) return sprites.hero_swing[1];
+  if (swing.elapsed < SWING_ACTIVE_END) return sprites.hero_swing[2];
+  return sprites.hero_swing[3];
 }
 
 function draw_player(context, player, swing, sprites) {

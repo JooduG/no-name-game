@@ -3,6 +3,7 @@ import idle_url from "../assets/sprites/hero/idle.png";
 import swing_0_url from "../assets/sprites/hero/swing_0.png";
 import swing_1_url from "../assets/sprites/hero/swing_1.png";
 import swing_2_url from "../assets/sprites/hero/swing_2.png";
+import swing_3_url from "../assets/sprites/hero/swing_3.png";
 
 export const HERO = {
   id: "hero",
@@ -22,6 +23,7 @@ export const HERO = {
     swing_0: swing_0_url,
     swing_1: swing_1_url,
     swing_2: swing_2_url,
+    swing_3: swing_3_url,
     // 24x28 heavy steel horizontal sweep crescent
     slash: [
       "...w....................",
