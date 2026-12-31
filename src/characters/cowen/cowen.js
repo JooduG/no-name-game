@@ -47,7 +47,7 @@ export const COWEN = {
       max_radius: 120, // biggest ring size at full charge
       windup_move_speed_scale: 0.5, // half speed while charging
       recovery_move_speed_scale: 0.25, // quarter speed during spin & recovery
-      release_expand_scale: 1.15, // visual-only ring pop on release (does not increase hitbox)
+      active_telegraph_expand_scale: 1.15, // visual-only ring pop during active (does not increase hitbox)
     },
   ],
 };
