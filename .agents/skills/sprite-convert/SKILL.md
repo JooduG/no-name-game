@@ -21,9 +21,11 @@ Use this workflow whenever converting character art or tile textures into `src/a
    Run with `IsDaemon: true` using `C:\Users\johng\.local\bin\ngensprite.exe`.
 
 2. **Prepare character sprites (magenta background):**
+   - **Windows toolchain:** Pillow is not installed. Decode `.webp` inputs via `ffmpeg -y -i <in.webp> <out.png>`, and run per-pixel operations (border flood-fill chroma-key, fringe cleanup, tight-crop, 8-connected QC) in compiled C# (`Add-Type -TypeDefinition ... -ReferencedAssemblies System.Drawing`) using `LockBits` — never use interpreted PowerShell pixel loops (they stall on >1000px images).
    - Use **border flood-fill chroma-key** (`r > 170, g < 110, b > 130`) plus 1px adjacent magenta-fringe cleanup (`r > 120, b > 90, g < min(r, b) - 45`) so interior pink blush/highlights are never erased.
    - If splitting a multi-pose sheet, cut at the lowest-density vertical column valleys between poses.
    - Tight-crop each pose to its non-transparent bounding box, then bottom-align on a square transparent canvas with ~4% padding.
+   - **Facing direction:** Ensure every character sprite natively faces **right (`+X`)** to match `context.scale(player.facing, 1)` in `src/render.js`. Flip left-facing poses horizontally (`RotateNoneFlipX`) before or after conversion.
    - Convert:
 
      ```powershell
@@ -50,7 +52,7 @@ Use this workflow whenever converting character art or tile textures into `src/a
      ngensprite convert <final.png> --validate-only -s 64x64 --colors 16
      ```
 
-   - Render an enlarged nearest-neighbour preview (`4×–8×`) on `#14171f` and visually inspect it with `read_file` before committing.
+   - Render an enlarged nearest-neighbour preview (`4×–8×`) on `#14171f` and visually inspect it with `read_file` before committing (confirm crisp pixels, no magenta fringe, and native right-facing `+X` orientation).
 
 6. **Mandatory teardown:**
    - Stop the `ngensprite serve` daemon (`manage_task` `kill`) **before** reporting done. Never leave it running in the background.
