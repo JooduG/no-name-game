@@ -84,6 +84,18 @@ export function start_attack_hold(state) {
   return true;
 }
 
+function begin_charge_active(charge, player) {
+  // lock in the ring size at release; damage happens during the active spin ticks
+  charge.release_radius = charge.radius;
+  charge.release_elapsed = 0;
+  charge.has_hit = false;
+  charge.release_base_facing = player.facing;
+  charge.phase = "active";
+  charge.cooldown = 0;
+  charge.hold_elapsed = 0;
+  charge.elapsed = 0;
+}
+
 export function release_attack_hold(state) {
   const charge = state.charge;
   if (charge.phase === "holding") {
@@ -93,15 +105,7 @@ export function release_attack_hold(state) {
     return "swing";
   }
   if (charge.phase === "charging") {
-    // lock in the ring size at release; damage happens during the active spin ticks
-    charge.release_radius = charge.radius;
-    charge.release_elapsed = 0;
-    charge.has_hit = false;
-    charge.release_base_facing = state.player.facing;
-    charge.phase = "active";
-    charge.cooldown = 0;
-    charge.hold_elapsed = 0;
-    charge.elapsed = 0;
+    begin_charge_active(charge, state.player);
     return "charge";
   }
   return null;
@@ -176,6 +180,9 @@ function advance_charge(charge, player, delta) {
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
     charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
+    if (ability.max_windup !== undefined && charge.elapsed >= ability.max_windup) {
+      begin_charge_active(charge, player);
+    }
   } else if (charge.phase === "active") {
     // spin window where the locked ring deals damage once
     charge.release_elapsed += delta;

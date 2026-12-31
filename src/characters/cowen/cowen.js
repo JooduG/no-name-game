@@ -1,6 +1,6 @@
 import { apply_hit, get_ability, get_active_window, half_arc_radians, is_in_arc } from "../../combat.js";
-import idle_back_url from "./idle_back.png";
 import idle_url from "./idle.png";
+import idle_back_url from "./idle_back.png";
 import spin_0_url from "./spin_0.png";
 import spin_1_url from "./spin_1.png";
 import spin_2_url from "./spin_2.png";
@@ -34,13 +34,14 @@ export const COWEN = {
       cooldown: 0.2,
       radius: 68,
       arc_degrees: 70,
-      active_move_speed_scale: 0.75,
+      active_move_speed_scale: 0.25,
     },
     {
       id: "charge_attack",
       damage: 1,
       hold_threshold: 0.25, // how long you hold before it counts as a charge instead of a quick swing
       windup: 0.8, // time to grow from min_radius to max_radius
+      max_windup: 1.5, // max time you can hold at full charge before it auto-releases
       active: 0.5, // spin duration where enemies inside the ring take damage
       recovery: 0.15, // brief follow-through pause after the spin ends
       cooldown: 0.6, // wait time after recovery before you can attack again
