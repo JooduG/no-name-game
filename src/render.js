@@ -1,11 +1,5 @@
-import {
-  CHARGE_RELEASE_DURATION,
-  CHARGE_RELEASE_EXPAND_SCALE,
-  SWING_ACTIVE_END,
-  SWING_ACTIVE_START,
-  SWING_HALF_ARC,
-  get_charge_release_frame,
-} from "./characters/abilities.js";
+import { get_charge_release_frame } from "./characters/hero/hero.js";
+import { get_ability } from "./combat.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
 function load_image(url) {
@@ -85,23 +79,23 @@ function fill_annular_sector(context, inner_radius, outer_radius, start_angle, e
   context.fill();
 }
 
-function draw_slash_sector(context, foot_x, foot_y, swing) {
-  if (swing.phase !== "swinging" || swing.elapsed < SWING_ACTIVE_START || swing.elapsed >= SLASH_LINGER_END) return;
+function draw_slash_sector(context, foot_x, foot_y, swing, ability) {
+  if (!ability || swing.phase !== "swinging" || swing.elapsed < ability.active_start || swing.elapsed >= SLASH_LINGER_END) return;
 
   let shift;
   let alpha;
-  if (swing.elapsed < SWING_ACTIVE_END) {
-    const t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_START) / (SWING_ACTIVE_END - SWING_ACTIVE_START), 0), 1);
+  if (swing.elapsed < ability.active_end) {
+    const t = Math.min(Math.max((swing.elapsed - ability.active_start) / (ability.active_end - ability.active_start), 0), 1);
     shift = -SLASH_DRIFT_DISTANCE * (1 - t);
     alpha = SLASH_ALPHA_START + (SLASH_ALPHA_ACTIVE_END - SLASH_ALPHA_START) * t;
   } else {
-    const linger_t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_END) / (SLASH_LINGER_END - SWING_ACTIVE_END), 0), 1);
+    const linger_t = Math.min(Math.max((swing.elapsed - ability.active_end) / (SLASH_LINGER_END - ability.active_end), 0), 1);
     shift = 0;
     alpha = SLASH_ALPHA_ACTIVE_END * (1 - linger_t);
   }
 
-  const start_angle = swing.aim_angle - SWING_HALF_ARC;
-  const end_angle = swing.aim_angle + SWING_HALF_ARC;
+  const start_angle = swing.aim_angle - ability.half_arc;
+  const end_angle = swing.aim_angle + ability.half_arc;
 
   context.save();
   context.globalAlpha = alpha;
@@ -112,7 +106,8 @@ function draw_slash_sector(context, foot_x, foot_y, swing) {
   context.restore();
 }
 
-function draw_charge_ring(context, foot_x, foot_y, charge) {
+function draw_charge_ring(context, foot_x, foot_y, charge, ability) {
+  if (!ability) return;
   if (charge.phase === "charging") {
     const radius = charge.radius;
     const mid = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH);
@@ -129,8 +124,8 @@ function draw_charge_ring(context, foot_x, foot_y, charge) {
   }
 
   if (charge.phase === "releasing") {
-    const t = Math.min(Math.max(charge.release_elapsed / CHARGE_RELEASE_DURATION, 0), 1);
-    const radius = charge.release_radius * (1 + (CHARGE_RELEASE_EXPAND_SCALE - 1) * t);
+    const t = Math.min(Math.max(charge.release_elapsed / ability.release_duration, 0), 1);
+    const radius = charge.release_radius * (1 + (ability.release_expand_scale - 1) * t);
     const inner = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH - CHARGE_RING_STEEL_WIDTH);
     const alpha = CHARGE_FLASH_ALPHA * (1 - t);
 
@@ -221,17 +216,17 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
-function get_hero_sprite(player, swing, charge, sprites) {
+function get_hero_sprite(player, swing, charge, swing_ability, sprites) {
   if (charge.phase === "charging") {
     return sprites.hero_swing[0];
   }
   if (swing.phase !== "swinging") {
     return player.is_facing_up ? sprites.hero_back : sprites.hero;
   }
-  const active_mid = (SWING_ACTIVE_START + SWING_ACTIVE_END) / 2;
-  if (swing.elapsed < SWING_ACTIVE_START) return sprites.hero_swing[0];
+  const active_mid = (swing_ability.active_start + swing_ability.active_end) / 2;
+  if (swing.elapsed < swing_ability.active_start) return sprites.hero_swing[0];
   if (swing.elapsed < active_mid) return sprites.hero_swing[1];
-  if (swing.elapsed < SWING_ACTIVE_END) return sprites.hero_swing[2];
+  if (swing.elapsed < swing_ability.active_end) return sprites.hero_swing[2];
   return sprites.hero_swing[3];
 }
 
@@ -242,19 +237,21 @@ function draw_player(context, player, swing, charge, sprites) {
   const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "releasing";
   const idle_bob = !player.is_moving && !is_busy ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
   const bob = walk_bob + idle_bob;
+  const swing_ability = get_ability(player.def, "swing");
+  const charge_ability = get_ability(player.def, "charge");
 
   draw_shadow(context, foot_x, foot_y);
-  draw_slash_sector(context, foot_x, foot_y, swing);
-  draw_charge_ring(context, foot_x, foot_y, charge);
+  draw_slash_sector(context, foot_x, foot_y, swing, swing_ability);
+  draw_charge_ring(context, foot_x, foot_y, charge, charge_ability);
   context.imageSmoothingEnabled = false;
 
   let hero_sprite;
   let facing = player.facing;
   if (charge.phase === "releasing") {
-    hero_sprite = sprites.hero_spin[get_charge_release_frame(charge, sprites.hero_spin.length)];
+    hero_sprite = sprites.hero_spin[get_charge_release_frame(charge, sprites.hero_spin.length, charge_ability)];
     facing = 1;
   } else {
-    hero_sprite = get_hero_sprite(player, swing, charge, sprites);
+    hero_sprite = get_hero_sprite(player, swing, charge, swing_ability, sprites);
   }
   const scale = player.def.scale;
   const hero_width = hero_sprite.width * scale;

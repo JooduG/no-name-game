@@ -1,17 +1,6 @@
-import {
-  CHARGE_COOLDOWN,
-  CHARGE_HOLD_THRESHOLD,
-  CHARGE_MIN_RADIUS,
-  CHARGE_MOVE_SPEED_SCALE,
-  CHARGE_RELEASE_DURATION,
-  CHARGE_RELEASE_MOVE_SPEED_SCALE,
-  SWING_DURATION,
-  check_swing_hit,
-  compute_charge_radius,
-  fire_charge_attack,
-  get_ability,
-} from "./characters/abilities.js";
+import { check_swing_hit, compute_charge_radius, fire_charge_attack } from "./characters/hero/hero.js";
 import { DUMMY, HERO } from "./characters/index.js";
+import { get_ability } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
 const MAX_DELTA_SECONDS = 0.05;
@@ -38,7 +27,7 @@ export function create_game_state(hero = HERO, dummy = DUMMY) {
       phase: "idle",
       hold_elapsed: 0,
       elapsed: 0,
-      radius: CHARGE_MIN_RADIUS,
+      radius: get_ability(hero, "charge").min_radius,
       cooldown: 0,
       release_elapsed: 0,
       release_radius: 0,
@@ -90,7 +79,7 @@ export function start_attack_hold(state) {
   state.charge.phase = "holding";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
-  state.charge.radius = CHARGE_MIN_RADIUS;
+  state.charge.radius = get_ability(state.player.def, "charge").min_radius;
   return true;
 }
 
@@ -108,7 +97,7 @@ export function release_attack_hold(state) {
     charge.release_elapsed = 0;
     charge.release_base_facing = state.player.facing;
     charge.phase = "releasing";
-    charge.cooldown = CHARGE_COOLDOWN;
+    charge.cooldown = get_ability(state.player.def, "charge").cooldown;
     charge.hold_elapsed = 0;
     charge.elapsed = 0;
     return "charge";
@@ -156,14 +145,15 @@ function advance_dummy_timers(dummy, delta) {
 }
 
 function advance_swing(swing, player, delta) {
+  const ability = get_ability(player.def, "swing");
   if (swing.phase === "swinging") {
     swing.elapsed += delta;
-    if (swing.elapsed >= SWING_DURATION) {
+    if (swing.elapsed >= ability.duration) {
       swing.phase = "cooldown";
       swing.elapsed = 0;
     }
   } else if (swing.phase === "cooldown") {
-    const cooldown = get_ability(player.def, "swing")?.cooldown ?? 0;
+    const cooldown = ability?.cooldown ?? 0;
     swing.elapsed += delta;
     if (swing.elapsed >= cooldown) {
       swing.phase = "idle";
@@ -172,21 +162,22 @@ function advance_swing(swing, player, delta) {
   }
 }
 
-function advance_charge(charge, delta) {
+function advance_charge(charge, player, delta) {
+  const ability = get_ability(player.def, "charge");
   if (charge.phase === "holding") {
     charge.hold_elapsed += delta;
-    if (charge.hold_elapsed >= CHARGE_HOLD_THRESHOLD) {
+    if (charge.hold_elapsed >= ability.hold_threshold) {
       charge.phase = "charging";
-      charge.elapsed = charge.hold_elapsed - CHARGE_HOLD_THRESHOLD;
-      charge.radius = compute_charge_radius(charge.elapsed);
+      charge.elapsed = charge.hold_elapsed - ability.hold_threshold;
+      charge.radius = compute_charge_radius(charge.elapsed, ability);
     }
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
-    charge.radius = compute_charge_radius(charge.elapsed);
+    charge.radius = compute_charge_radius(charge.elapsed, ability);
   } else if (charge.phase === "releasing") {
     charge.release_elapsed += delta;
     charge.cooldown = Math.max(0, charge.cooldown - delta);
-    if (charge.release_elapsed >= CHARGE_RELEASE_DURATION) {
+    if (charge.release_elapsed >= ability.release_duration) {
       charge.release_elapsed = 0;
       charge.phase = charge.cooldown > 0 ? "cooldown" : "idle";
     }
@@ -202,10 +193,11 @@ function advance_charge(charge, delta) {
 export function update_game_state(state, pressed_keys, delta_seconds) {
   const clamped_delta = Math.min(Math.max(delta_seconds, 0), MAX_DELTA_SECONDS);
   const player = state.player;
+  const charge_ability = get_ability(player.def, "charge");
 
   advance_dummy_timers(state.dummy, clamped_delta);
   advance_swing(state.swing, player, clamped_delta);
-  advance_charge(state.charge, clamped_delta);
+  advance_charge(state.charge, player, clamped_delta);
 
   if (state.swing.phase === "swinging") {
     player.is_moving = false;
@@ -216,7 +208,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     const is_moving = direction.x !== 0 || direction.y !== 0;
     const is_charging = state.charge.phase === "charging";
     const is_releasing = state.charge.phase === "releasing";
-    const speed_scale = is_charging ? CHARGE_MOVE_SPEED_SCALE : is_releasing ? CHARGE_RELEASE_MOVE_SPEED_SCALE : 1;
+    const speed_scale = is_charging ? charge_ability.move_speed_scale : is_releasing ? charge_ability.release_move_speed_scale : 1;
     const speed = player.def.speed * speed_scale;
 
     player.is_moving = is_moving;

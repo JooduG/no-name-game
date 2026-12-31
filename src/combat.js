@@ -1,0 +1,24 @@
+export function get_ability(character, id) {
+  return character.abilities?.find((entry) => entry.id === id);
+}
+
+export function apply_hit(target, damage) {
+  target.hp = Math.max(0, target.hp - damage);
+  target.hit_count += 1;
+  target.flash_timer = target.def.hit_flash;
+  if (target.hp === 0) {
+    target.respawn_timer = target.def.respawn_delay;
+  }
+}
+
+export function is_in_arc(origin, aim_angle, target, reach, half_arc) {
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance > reach) return false;
+  if (distance === 0) return true;
+
+  const angle_to_target = Math.atan2(dy, dx);
+  const delta = Math.abs(Math.atan2(Math.sin(angle_to_target - aim_angle), Math.cos(angle_to_target - aim_angle)));
+  return delta <= half_arc;
+}

@@ -1,24 +1,25 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  CHARGE_COOLDOWN,
-  CHARGE_GROW_DURATION,
-  CHARGE_HOLD_THRESHOLD,
-  CHARGE_MAX_RADIUS,
-  CHARGE_MIN_RADIUS,
-  CHARGE_MOVE_SPEED_SCALE,
-  CHARGE_RELEASE_DURATION,
-  CHARGE_RELEASE_FRAME_INTERVAL,
-  CHARGE_RELEASE_MOVE_SPEED_SCALE,
-  SWING_ACTIVE_END,
-  SWING_ACTIVE_START,
-  SWING_DURATION,
-  SWING_HALF_ARC,
-  get_ability,
-  get_charge_release_frame,
-} from "./characters/abilities.js";
+import { get_charge_release_frame } from "./characters/hero/hero.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
+import { get_ability } from "./combat.js";
+
+const HERO_SWING = get_ability(HERO, "swing");
+const HERO_CHARGE = get_ability(HERO, "charge");
+const SWING_DURATION = HERO_SWING.duration;
+const SWING_ACTIVE_START = HERO_SWING.active_start;
+const SWING_ACTIVE_END = HERO_SWING.active_end;
+const SWING_HALF_ARC = HERO_SWING.half_arc;
+const CHARGE_HOLD_THRESHOLD = HERO_CHARGE.hold_threshold;
+const CHARGE_MIN_RADIUS = HERO_CHARGE.min_radius;
+const CHARGE_MAX_RADIUS = HERO_CHARGE.max_radius;
+const CHARGE_GROW_DURATION = HERO_CHARGE.grow_duration;
+const CHARGE_MOVE_SPEED_SCALE = HERO_CHARGE.move_speed_scale;
+const CHARGE_COOLDOWN = HERO_CHARGE.cooldown;
+const CHARGE_RELEASE_DURATION = HERO_CHARGE.release_duration;
+const CHARGE_RELEASE_FRAME_INTERVAL = HERO_CHARGE.release_frame_interval;
+const CHARGE_RELEASE_MOVE_SPEED_SCALE = HERO_CHARGE.release_move_speed_scale;
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
 import {
   CAMERA_ZOOM,
