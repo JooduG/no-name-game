@@ -29,22 +29,22 @@ export const COWEN = {
       id: "basic_attack",
       damage: 1,
       duration: 0.45,
+      cooldown: 0.2,
       active_start: 0.15,
       active_end: 0.3,
-      cooldown: 0.2,
       reach: 68,
       arc_degrees: 70,
     },
     {
       id: "charge_attack",
       damage: 1,
-      hold_threshold: 0.25,
-      grow_duration: 0.8,
-      release_duration: 0.5,
+      duration: 0.5,
       cooldown: 0.6,
+      hold_threshold: 0.25,
+      charge_duration: 0.8,
       min_radius: 40,
       max_radius: 120,
-      move_speed_scale: 0.5,
+      charge_move_speed_scale: 0.5,
       release_move_speed_scale: 0.25,
       release_expand_scale: 1.15,
     },
@@ -59,13 +59,13 @@ export function is_basic_attack_active(swing, ability = COWEN_BASIC_ATTACK) {
 }
 
 export function compute_charge_attack_radius(charge_elapsed, ability = COWEN_CHARGE_ATTACK) {
-  const t = Math.min(Math.max(charge_elapsed / ability.grow_duration, 0), 1);
+  const t = Math.min(Math.max(charge_elapsed / ability.charge_duration, 0), 1);
   return ability.min_radius + (ability.max_radius - ability.min_radius) * t;
 }
 
 export function get_charge_attack_release_frame(charge, frame_count = COWEN.sprites.spin.length, ability = COWEN_CHARGE_ATTACK) {
   const start = charge.release_base_facing < 0 ? 2 : 0;
-  const frame_interval = ability.release_duration / frame_count;
+  const frame_interval = ability.duration / frame_count;
   const step = Math.min(Math.floor(charge.release_elapsed / frame_interval), frame_count - 1);
   return (start + step) % frame_count;
 }
