@@ -1,34 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  DUMMY_BROKEN_SPRITE,
-  DUMMY_PALETTE,
-  DUMMY_SPRITE,
-  FLOOR_TILE,
-  HERO_PALETTE,
-  HERO_SPRITE,
-  HERO_SWING_0,
-  HERO_SWING_1,
-  HERO_SWING_2,
-  ROOM_PALETTE,
-  SLASH_SPRITE,
-  WALL_TILE,
-  format_sprite_code,
-} from "./sprites.js";
-import {
-  DUMMY_MAX_HP,
-  DUMMY_RESPAWN_DELAY,
-  PLAYER_RADIUS_X,
-  PLAYER_RADIUS_Y,
-  ROOM_WORLD_HEIGHT,
-  ROOM_WORLD_WIDTH,
-  SWING_ACTIVE_START,
-  SWING_COOLDOWN,
-  SWING_DURATION,
-  compute_movement_vector,
-  create_game_state,
-  start_swing,
-  update_game_state,
-} from "./game.js";
+import { SWING_ACTIVE_START, SWING_DURATION, get_ability } from "./abilities.js";
+import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
+import { compute_movement_vector, create_game_state, start_swing, update_game_state } from "./game.js";
+import { FLOOR_TILE, ROOM_PALETTE, ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, WALL_TILE } from "./world.js";
 
 describe("compute_movement_vector", () => {
   it("returns zero when no keys are pressed", () => {
@@ -74,14 +48,14 @@ describe("update_game_state", () => {
     for (let i = 0; i < 200; i += 1) {
       update_game_state(state, new Set(["KeyA", "KeyW"]), 0.05);
     }
-    expect(state.player.x).toBe(PLAYER_RADIUS_X);
-    expect(state.player.y).toBe(PLAYER_RADIUS_Y);
+    expect(state.player.x).toBe(HERO.radius.x);
+    expect(state.player.y).toBe(HERO.radius.y);
 
     for (let i = 0; i < 200; i += 1) {
       update_game_state(state, new Set(["KeyD", "KeyS"]), 0.05);
     }
-    expect(state.player.x).toBe(ROOM_WORLD_WIDTH - PLAYER_RADIUS_X);
-    expect(state.player.y).toBe(ROOM_WORLD_HEIGHT - PLAYER_RADIUS_Y);
+    expect(state.player.x).toBe(ROOM_WORLD_WIDTH - HERO.radius.x);
+    expect(state.player.y).toBe(ROOM_WORLD_HEIGHT - HERO.radius.y);
   });
 });
 
@@ -95,25 +69,32 @@ function assert_valid_grid(grid, width, height, palette) {
   }
 }
 
-describe("sprites", () => {
+describe("sprites and definitions", () => {
   it("defines valid character grids for hero, swing, slash, dummy, floor, and wall", () => {
-    assert_valid_grid(HERO_SPRITE, 16, 16, HERO_PALETTE);
-    assert_valid_grid(HERO_SWING_0, 16, 16, HERO_PALETTE);
-    assert_valid_grid(HERO_SWING_1, 16, 16, HERO_PALETTE);
-    assert_valid_grid(HERO_SWING_2, 16, 16, HERO_PALETTE);
-    assert_valid_grid(SLASH_SPRITE, 12, 14, HERO_PALETTE);
-    assert_valid_grid(DUMMY_SPRITE, 16, 16, DUMMY_PALETTE);
-    assert_valid_grid(DUMMY_BROKEN_SPRITE, 16, 16, DUMMY_PALETTE);
+    assert_valid_grid(HERO.sprites.idle, 16, 16, HERO.palette);
+    assert_valid_grid(HERO.sprites.swing_0, 16, 16, HERO.palette);
+    assert_valid_grid(HERO.sprites.swing_1, 16, 16, HERO.palette);
+    assert_valid_grid(HERO.sprites.swing_2, 16, 16, HERO.palette);
+    assert_valid_grid(HERO.sprites.slash, 12, 14, HERO.palette);
+    assert_valid_grid(DUMMY.sprites.idle, 16, 16, DUMMY.palette);
+    assert_valid_grid(DUMMY.sprites.broken, 16, 16, DUMMY.palette);
     assert_valid_grid(FLOOR_TILE, 16, 11, ROOM_PALETTE);
     assert_valid_grid(WALL_TILE, 16, 16, ROOM_PALETTE);
   });
 
-  it("formats paste-ready HERO_SPRITE code", () => {
-    const code = format_sprite_code(HERO_SPRITE);
-    expect(code.startsWith("export const HERO_SPRITE = [\n")).toBe(true);
-    expect(code.endsWith("\n];")).toBe(true);
-    for (const row of HERO_SPRITE) {
-      expect(code).toContain(`  "${row}",`);
+  it("registers character definitions with required fields and valid grids", () => {
+    expect(CHARACTERS.length).toBeGreaterThanOrEqual(2);
+    for (const character of CHARACTERS) {
+      expect(typeof character.id).toBe("string");
+      expect(typeof character.name).toBe("string");
+      expect(character.hp).toBeGreaterThan(0);
+      expect(character.palette).toBeTypeOf("object");
+      expect(character.sprites).toBeTypeOf("object");
+      for (const grid of Object.values(character.sprites)) {
+        const height = grid.length;
+        const width = grid[0].length;
+        assert_valid_grid(grid, width, height, character.palette);
+      }
     }
   });
 });
@@ -128,6 +109,8 @@ function advance_time(state, pressed_keys, seconds) {
 }
 
 describe("sword swing and target dummy", () => {
+  const swing_cooldown = get_ability(HERO, "swing").cooldown;
+
   it("transitions idle -> swinging -> cooldown -> idle and blocks restart until idle", () => {
     const state = create_game_state();
     expect(state.swing.phase).toBe("idle");
@@ -140,7 +123,7 @@ describe("sword swing and target dummy", () => {
     expect(state.swing.phase).toBe("cooldown");
     expect(start_swing(state)).toBe(false);
 
-    advance_time(state, new Set(), SWING_COOLDOWN + 0.01);
+    advance_time(state, new Set(), swing_cooldown + 0.01);
     expect(state.swing.phase).toBe("idle");
     expect(start_swing(state)).toBe(true);
   });
@@ -168,15 +151,13 @@ describe("sword swing and target dummy", () => {
     state.player.y = state.dummy.y;
 
     start_swing(state);
-    // Still in wind-up: no hit yet
     update_game_state(state, new Set(), SWING_ACTIVE_START - 0.02);
     expect(state.dummy.hit_count).toBe(0);
 
-    // Multiple active frames: registers only once
     update_game_state(state, new Set(), 0.03);
     update_game_state(state, new Set(), 0.03);
     expect(state.dummy.hit_count).toBe(1);
-    expect(state.dummy.hp).toBe(DUMMY_MAX_HP - 1);
+    expect(state.dummy.hp).toBe(DUMMY.hp - 1);
   });
 
   it("does not hit dummy when idle, out of range, or behind the hero", () => {
@@ -185,21 +166,18 @@ describe("sword swing and target dummy", () => {
     state.player.x = state.dummy.x - 40;
     state.player.y = state.dummy.y;
 
-    // Idle
     update_game_state(state, new Set(), 0.05);
     expect(state.dummy.hit_count).toBe(0);
 
-    // Out of range
     state.player.x = state.dummy.x - 120;
     start_swing(state);
-    advance_time(state, new Set(), SWING_DURATION + SWING_COOLDOWN + 0.02);
+    advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
     expect(state.dummy.hit_count).toBe(0);
 
-    // Behind hero (facing left while dummy is to the right)
     state.player.x = state.dummy.x - 40;
     state.player.facing = -1;
     start_swing(state);
-    advance_time(state, new Set(), SWING_DURATION + SWING_COOLDOWN + 0.02);
+    advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
     expect(state.dummy.hit_count).toBe(0);
   });
 
@@ -209,16 +187,16 @@ describe("sword swing and target dummy", () => {
     state.player.x = state.dummy.x - 40;
     state.player.y = state.dummy.y;
 
-    for (let i = 0; i < DUMMY_MAX_HP; i += 1) {
+    for (let i = 0; i < DUMMY.hp; i += 1) {
       start_swing(state);
-      advance_time(state, new Set(), SWING_DURATION + SWING_COOLDOWN + 0.02);
+      advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
     }
 
     expect(state.dummy.hp).toBe(0);
-    expect(state.dummy.hit_count).toBe(DUMMY_MAX_HP);
+    expect(state.dummy.hit_count).toBe(DUMMY.hp);
 
-    advance_time(state, new Set(), DUMMY_RESPAWN_DELAY + 0.05);
-    expect(state.dummy.hp).toBe(DUMMY_MAX_HP);
-    expect(state.dummy.hit_count).toBe(DUMMY_MAX_HP);
+    advance_time(state, new Set(), DUMMY.respawn_delay + 0.05);
+    expect(state.dummy.hp).toBe(DUMMY.hp);
+    expect(state.dummy.hit_count).toBe(DUMMY.hp);
   });
 });
