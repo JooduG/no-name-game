@@ -10,6 +10,7 @@ import {
   ROOM_PALETTE,
   ROOM_SCREEN_HEIGHT,
   ROOM_TOP,
+  ROOM_WORLD_HEIGHT,
   ROOM_WORLD_WIDTH,
   SHADOW_PALETTE,
   SHADOW_SPRITE,
@@ -135,6 +136,46 @@ function draw_player(context, player, swing, sprites) {
   context.restore();
 }
 
+function draw_rulers(context) {
+  const floor_height = Math.round(ROOM_SCREEN_HEIGHT);
+  const bottom_y = ROOM_TOP + floor_height + 4;
+  const left_x = ROOM_LEFT - 4;
+  const minor_step = 16;
+
+  context.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  context.textAlign = "center";
+  context.textBaseline = "top";
+  for (let wx = 0; wx <= ROOM_WORLD_WIDTH; wx += minor_step) {
+    const is_major = wx % TILE_SIZE === 0;
+    const x = ROOM_LEFT + wx;
+    context.fillStyle = is_major ? "#8b97b0" : "#485164";
+    context.fillRect(x, bottom_y, 1, is_major ? 8 : 4);
+    if (is_major) {
+      context.fillText(String(wx), x, bottom_y + 10);
+    }
+  }
+
+  context.textAlign = "right";
+  context.textBaseline = "middle";
+  for (let wy = 0; wy <= ROOM_WORLD_HEIGHT; wy += minor_step) {
+    const is_major = wy % TILE_SIZE === 0;
+    const y = ROOM_TOP + Math.round(wy * PROJECTION_Y);
+    context.fillStyle = is_major ? "#8b97b0" : "#485164";
+    context.fillRect(left_x - (is_major ? 8 : 4), y, is_major ? 8 : 4, 1);
+    if (is_major) {
+      context.fillText(String(wy), left_x - 11, y);
+    }
+  }
+
+  context.fillStyle = "#7d879c";
+  context.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+  context.textAlign = "right";
+  context.textBaseline = "alphabetic";
+  context.fillText("1 tile = 64px (16 sprite px)", CANVAS_WIDTH - 16, 26);
+
+  context.textAlign = "left";
+}
+
 function draw_hud(context, dummy) {
   context.fillStyle = "#cfd6e4";
   context.font = "14px ui-monospace, SFMono-Regular, Menlo, monospace";
@@ -147,6 +188,7 @@ export function render_game(context, state, sprites) {
   context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   draw_room(context, sprites);
+  draw_rulers(context);
 
   // 3/4 perspective Y-sort: lower Y renders behind higher Y
   if (state.dummy.y <= state.player.y) {
