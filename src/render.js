@@ -1,4 +1,4 @@
-import { SWING_ACTIVE_END, SWING_ACTIVE_START, is_swing_active } from "./abilities.js";
+import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION } from "./abilities.js";
 import { SPRITE_SCALE, bake_sprite, load_image, make_white_silhouette } from "./sprites.js";
 import {
   FLOOR_TILE,
@@ -18,14 +18,13 @@ function resolve_sprite(source, palette) {
 }
 
 export async function load_game_sprites(hero, dummy) {
-  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, slash, dummy_idle, floor, wall] = await Promise.all([
+  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, dummy_idle, floor, wall] = await Promise.all([
     resolve_sprite(hero.sprites.idle, hero.palette),
     resolve_sprite(hero.sprites.idle_back, hero.palette),
     resolve_sprite(hero.sprites.swing_0, hero.palette),
     resolve_sprite(hero.sprites.swing_1, hero.palette),
     resolve_sprite(hero.sprites.swing_2, hero.palette),
     resolve_sprite(hero.sprites.swing_3, hero.palette),
-    resolve_sprite(hero.sprites.slash, hero.palette),
     resolve_sprite(dummy.sprites.idle, dummy.palette),
     resolve_sprite(FLOOR_TILE),
     resolve_sprite(WALL_TILE),
@@ -34,7 +33,6 @@ export async function load_game_sprites(hero, dummy) {
     hero: hero_idle,
     hero_back,
     hero_swing: [swing_0, swing_1, swing_2, swing_3],
-    slash,
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
     floor,
@@ -124,6 +122,73 @@ function get_swing_frame_index(swing) {
   return 3;
 }
 
+function draw_slash_arc(context, arc, swing, draw_x, draw_y, scale) {
+  if (!arc || swing.phase !== "swinging" || swing.elapsed < SWING_ACTIVE_START) return;
+
+  let head_deg;
+  let head_alpha;
+  if (swing.elapsed < SWING_ACTIVE_END) {
+    const t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_START) / (SWING_ACTIVE_END - SWING_ACTIVE_START), 0), 1);
+    head_deg = arc.start_deg + (arc.end_deg - arc.start_deg) * t;
+    head_alpha = 0.8 - 0.35 * t;
+  } else {
+    const t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_END) / (SWING_DURATION - SWING_ACTIVE_END), 0), 1);
+    head_deg = arc.end_deg;
+    head_alpha = 0.45 * (1 - t);
+  }
+
+  if (head_alpha <= 0 || head_deg <= arc.start_deg) return;
+
+  const segments = 60;
+  const cx = draw_x + arc.center.x * scale;
+  const cy = draw_y + arc.center.y * scale;
+  const half_band = arc.band_width / 2;
+  const rx_in = (arc.radii.x - half_band) * scale;
+  const ry_in = (arc.radii.y - half_band) * scale;
+  const rx_out = (arc.radii.x + half_band) * scale;
+  const ry_out = (arc.radii.y + half_band) * scale;
+  const start_rad = (arc.start_deg * Math.PI) / 180;
+  const head_rad = (head_deg * Math.PI) / 180;
+
+  context.save();
+  context.fillStyle = "#eef4fa";
+  context.strokeStyle = "#9fb0c2";
+  context.lineWidth = 1 * scale;
+
+  for (let i = 0; i < segments; i += 1) {
+    const a0 = start_rad + ((head_rad - start_rad) * i) / segments;
+    const a1 = start_rad + ((head_rad - start_rad) * (i + 1)) / segments;
+    const cos0 = Math.cos(a0);
+    const sin0 = Math.sin(a0);
+    const cos1 = Math.cos(a1);
+    const sin1 = Math.sin(a1);
+
+    const ox0 = cx + cos0 * rx_out;
+    const oy0 = cy + sin0 * ry_out;
+    const ox1 = cx + cos1 * rx_out;
+    const oy1 = cy + sin1 * ry_out;
+    const ix0 = cx + cos0 * rx_in;
+    const iy0 = cy + sin0 * ry_in;
+    const ix1 = cx + cos1 * rx_in;
+    const iy1 = cy + sin1 * ry_in;
+
+    context.globalAlpha = head_alpha * ((i + 1) / segments);
+    context.beginPath();
+    context.moveTo(ix0, iy0);
+    context.lineTo(ox0, oy0);
+    context.lineTo(ox1, oy1);
+    context.lineTo(ix1, iy1);
+    context.closePath();
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(ox0, oy0);
+    context.lineTo(ox1, oy1);
+    context.stroke();
+  }
+  context.restore();
+}
+
 function get_hero_sprite(player, swing, sprites) {
   if (swing.phase !== "swinging") {
     return player.is_facing_up ? sprites.hero_back : sprites.hero;
@@ -154,18 +219,7 @@ function draw_player(context, player, swing, sprites) {
   context.scale(player.facing, 1);
   context.imageSmoothingEnabled = false;
   context.drawImage(hero_sprite, draw_x, draw_y, hero_width, hero_height);
-  if (is_swing_active(swing)) {
-    const progress = (swing.elapsed - SWING_ACTIVE_START) / (SWING_ACTIVE_END - SWING_ACTIVE_START);
-    const alpha = 0.75 - 0.6 * Math.min(Math.max(progress, 0), 1);
-    const slash_width = sprites.slash.width * scale;
-    const slash_height = sprites.slash.height * scale;
-    const slash_x = -Math.round(slash_width * player.def.anchor.x);
-    const slash_y = -Math.round(slash_height * player.def.anchor.y);
-    context.save();
-    context.globalAlpha = alpha;
-    context.drawImage(sprites.slash, slash_x, slash_y, slash_width, slash_height);
-    context.restore();
-  }
+  draw_slash_arc(context, player.def.slash_arc, swing, draw_x, draw_y, scale);
   context.restore();
 }
 

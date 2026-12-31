@@ -1,6 +1,5 @@
 import idle_back_url from "../assets/sprites/hero/idle_back.png";
 import idle_url from "../assets/sprites/hero/idle.png";
-import slash_url from "../assets/sprites/hero/slash.png";
 import swing_0_url from "../assets/sprites/hero/swing_0.png";
 import swing_1_url from "../assets/sprites/hero/swing_1.png";
 import swing_2_url from "../assets/sprites/hero/swing_2.png";
@@ -21,7 +20,13 @@ export const HERO = {
     swing_1: swing_1_url,
     swing_2: swing_2_url,
     swing_3: swing_3_url,
-    slash: slash_url,
+  },
+  slash_arc: {
+    center: { x: 32, y: 36 },
+    radii: { x: 29, y: 20.5 },
+    band_width: 6,
+    start_deg: -55,
+    end_deg: 145,
   },
   abilities: [{ id: "swing", damage: 1, cooldown: 0.18, reach: 68 }],
 };
