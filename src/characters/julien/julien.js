@@ -4,7 +4,6 @@ import draw_back_url from "./draw_back.png";
 import idle_url from "./idle.png";
 import idle_back_url from "./idle_back.png";
 import release_url from "./release.png";
-import volley_draw_url from "./volley_draw.png";
 
 export const JULIEN = {
   id: "julien",
@@ -20,7 +19,6 @@ export const JULIEN = {
     draw: draw_url,
     draw_back: draw_back_url,
     release: release_url,
-    volley_draw: volley_draw_url,
   },
   abilities: [
     {
