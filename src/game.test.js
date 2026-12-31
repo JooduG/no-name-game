@@ -13,13 +13,14 @@ const SWING_ARC_DEGREES = COWEN_BASIC_ATTACK.arc_degrees;
 const CHARGE_HOLD_THRESHOLD = COWEN_CHARGE_ATTACK.hold_threshold;
 const CHARGE_MIN_RADIUS = COWEN_CHARGE_ATTACK.min_radius;
 const CHARGE_MAX_RADIUS = COWEN_CHARGE_ATTACK.max_radius;
-const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.windup;
-const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.windup_move_speed_scale;
+const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.windup.duration;
+const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.windup.move_speed_scale;
 const CHARGE_COOLDOWN = COWEN_CHARGE_ATTACK.cooldown;
-const CHARGE_ACTIVE_DURATION = COWEN_CHARGE_ATTACK.active;
-const CHARGE_RECOVERY_DURATION = COWEN_CHARGE_ATTACK.recovery;
+const CHARGE_ACTIVE_DURATION = COWEN_CHARGE_ATTACK.active.duration;
+const CHARGE_RECOVERY_DURATION = COWEN_CHARGE_ATTACK.recovery.duration;
 const CHARGE_RELEASE_FRAME_INTERVAL = CHARGE_ACTIVE_DURATION / COWEN.sprites.spin.length;
-const CHARGE_RELEASE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery_move_speed_scale;
+const CHARGE_ACTIVE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.active.move_speed_scale;
+const CHARGE_RECOVERY_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery.move_speed_scale;
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
 import {
   CAMERA_ZOOM,
@@ -295,7 +296,7 @@ describe("sword swing and target dummy", () => {
   it("scales movement speed during basic_attack active window only", () => {
     const normal = create_game_state();
     const swinging = create_game_state();
-    const scale = get_ability(COWEN, "basic_attack").active_move_speed_scale;
+    const scale = get_ability(COWEN, "basic_attack").active.move_speed_scale;
 
     update_game_state(normal, new Set(["KeyD"]), 0.04);
     const normal_dx = normal.player.x - ROOM_WORLD_WIDTH / 2;
@@ -471,21 +472,21 @@ describe("hold-to-charge circle attack", () => {
     expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
   });
 
-  it("auto-releases into active spin after windup + windup_grace with full locked radius", () => {
+  it("auto-releases into active spin after windup + max_hold with full locked radius", () => {
     const state = create_game_state();
-    const windup_grace = COWEN_CHARGE_ATTACK.windup_grace;
-    expect(windup_grace).toBe(0.7);
+    const max_hold = COWEN_CHARGE_ATTACK.windup.max_hold;
+    expect(max_hold).toBe(0.7);
 
     start_attack_hold(state);
     advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + CHARGE_GROW_DURATION + 0.05);
     expect(state.charge.phase).toBe("charging");
     expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
 
-    // Grace window: still charging just before windup + windup_grace
-    advance_time(state, new Set(), windup_grace - 0.1);
+    // Grace window: still charging just before windup + max_hold
+    advance_time(state, new Set(), max_hold - 0.1);
     expect(state.charge.phase).toBe("charging");
 
-    // Past windup + windup_grace: auto-releases into active
+    // Past windup + max_hold: auto-releases into active
     advance_time(state, new Set(), 0.1);
     expect(state.charge.phase).toBe("active");
     expect(state.charge.release_radius).toBe(CHARGE_MAX_RADIUS);
@@ -649,14 +650,14 @@ describe("hold-to-charge circle attack", () => {
 
     const active_start_x = spinning.player.x;
     update_game_state(spinning, new Set(["KeyD"]), 0.04);
-    expect(spinning.player.x - active_start_x).toBeCloseTo(normal_dx * CHARGE_RELEASE_MOVE_SPEED_SCALE, 5);
+    expect(spinning.player.x - active_start_x).toBeCloseTo(normal_dx * CHARGE_ACTIVE_MOVE_SPEED_SCALE, 5);
 
     advance_time(spinning, new Set(), CHARGE_ACTIVE_DURATION);
     expect(spinning.charge.phase).toBe("recovery");
 
     const recovery_start_x = spinning.player.x;
     update_game_state(spinning, new Set(["KeyD"]), 0.04);
-    expect(spinning.player.x - recovery_start_x).toBeCloseTo(normal_dx * CHARGE_RELEASE_MOVE_SPEED_SCALE, 5);
+    expect(spinning.player.x - recovery_start_x).toBeCloseTo(normal_dx * CHARGE_RECOVERY_MOVE_SPEED_SCALE, 5);
 
     advance_time(spinning, new Set(), CHARGE_RECOVERY_DURATION);
     expect(spinning.charge.phase).toBe("cooldown");

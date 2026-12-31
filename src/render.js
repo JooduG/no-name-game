@@ -128,8 +128,8 @@ function draw_charge_ring(context, foot_x, foot_y, charge, ability) {
   }
 
   if (charge.phase === "active") {
-    const t = Math.min(Math.max(charge.release_elapsed / ability.active, 0), 1);
-    const radius = charge.release_radius * (1 + (ability.active_telegraph_expand_scale - 1) * t);
+    const t = Math.min(Math.max(charge.release_elapsed / ability.active.duration, 0), 1);
+    const radius = charge.release_radius * (1 + (ability.active.telegraph_expand_scale - 1) * t);
     const inner = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH - CHARGE_RING_STEEL_WIDTH);
     const alpha = CHARGE_FLASH_ALPHA * (1 - t);
 

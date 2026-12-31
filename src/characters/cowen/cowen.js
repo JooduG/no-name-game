@@ -28,28 +28,34 @@ export const COWEN = {
     {
       id: "basic_attack",
       damage: 1,
-      windup: 0.15,
-      active: 0.15,
-      recovery: 0.15,
       cooldown: 0.2,
       radius: 68,
       arc_degrees: 70,
-      active_move_speed_scale: 0.25,
+      windup: { duration: 0.15 },
+      active: { duration: 0.15, move_speed_scale: 0.25 },
+      recovery: { duration: 0.15 },
     },
     {
       id: "charge_attack",
       damage: 1,
+      cooldown: 0.6,
       hold_threshold: 0.25, // how long you hold before it counts as a charge instead of a quick swing
-      windup: 0.8, // time to grow from min_radius to max_radius
-      windup_grace: 0.7, // extra time you can hold at full charge (still at windup speed) before it auto-releases
-      active: 0.5, // spin duration where enemies inside the ring take damage
-      recovery: 0.15, // brief follow-through pause after the spin ends
-      cooldown: 0.6, // wait time after recovery before you can attack again
       min_radius: 40, // starting ring size when charge begins
       max_radius: 120, // biggest ring size at full charge
-      windup_move_speed_scale: 0.5, // half speed while charging
-      recovery_move_speed_scale: 0.25, // quarter speed during spin & recovery
-      active_telegraph_expand_scale: 1.15, // visual-only ring pop during active (does not increase hitbox)
+      windup: {
+        duration: 0.8, // time to grow from min_radius to max_radius
+        max_hold: 0.7, // max extra time at full charge before auto-release
+        move_speed_scale: 0.5, // half speed while charging and holding
+      },
+      active: {
+        duration: 0.5, // spin duration where enemies inside the ring take damage
+        move_speed_scale: 0.25, // quarter speed during spin
+        telegraph_expand_scale: 1.15, // visual-only ring pop during active (does not increase hitbox)
+      },
+      recovery: {
+        duration: 0.15, // brief follow-through pause after the spin ends
+        move_speed_scale: 0.25, // quarter speed during recovery
+      },
     },
   ],
 };
@@ -63,13 +69,13 @@ export function is_basic_attack_active(swing, ability = COWEN_BASIC_ATTACK) {
 }
 
 export function compute_charge_attack_radius(charge_elapsed, ability = COWEN_CHARGE_ATTACK) {
-  const t = Math.min(Math.max(charge_elapsed / ability.windup, 0), 1);
+  const t = Math.min(Math.max(charge_elapsed / ability.windup.duration, 0), 1);
   return ability.min_radius + (ability.max_radius - ability.min_radius) * t;
 }
 
 export function get_charge_attack_release_frame(charge, frame_count = COWEN.sprites.spin.length, ability = COWEN_CHARGE_ATTACK) {
   const start = charge.release_base_facing < 0 ? 2 : 0;
-  const frame_interval = ability.active / frame_count;
+  const frame_interval = ability.active.duration / frame_count;
   const step = Math.min(Math.floor(charge.release_elapsed / frame_interval), frame_count - 1);
   return (start + step) % frame_count;
 }

@@ -1,4 +1,4 @@
-import { check_basic_attack_hit, check_charge_attack_hit, compute_charge_attack_radius, is_basic_attack_active } from "./characters/cowen/cowen.js";
+import { check_basic_attack_hit, check_charge_attack_hit, compute_charge_attack_radius } from "./characters/cowen/cowen.js";
 import { COWEN, DUMMY } from "./characters/index.js";
 import { get_ability, get_ability_duration } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
@@ -180,20 +180,20 @@ function advance_charge(charge, player, delta) {
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
     charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
-    if (ability.windup_grace !== undefined && charge.elapsed >= ability.windup + ability.windup_grace) {
+    if (ability.windup.max_hold !== undefined && charge.elapsed >= ability.windup.duration + ability.windup.max_hold) {
       begin_charge_active(charge, player);
     }
   } else if (charge.phase === "active") {
     // spin window where the locked ring deals damage once
     charge.release_elapsed += delta;
-    if (charge.release_elapsed >= ability.active) {
+    if (charge.release_elapsed >= ability.active.duration) {
       // keep release_elapsed running so the sprite holds its last spin frame through recovery
       charge.phase = "recovery";
     }
   } else if (charge.phase === "recovery") {
     // brief follow-through pause after the spin before cooldown starts
     charge.release_elapsed += delta;
-    if (charge.release_elapsed >= ability.active + ability.recovery) {
+    if (charge.release_elapsed >= ability.active.duration + ability.recovery.duration) {
       charge.release_elapsed = 0;
       charge.cooldown = ability.cooldown;
       charge.phase = charge.cooldown > 0 ? "cooldown" : "idle";
@@ -220,16 +220,24 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const is_moving = direction.x !== 0 || direction.y !== 0;
   const is_swinging = state.swing.phase === "swinging";
   const basic_ability = get_ability(player.def, "basic_attack");
-  const is_basic_active = is_basic_attack_active(state.swing, basic_ability);
   const is_charging = state.charge.phase === "charging";
   const is_spinning = state.charge.phase === "active" || state.charge.phase === "recovery";
-  const speed_scale = is_charging
-    ? charge_ability.windup_move_speed_scale
-    : is_spinning
-      ? charge_ability.recovery_move_speed_scale
-      : is_basic_active
-        ? (basic_ability.active_move_speed_scale ?? 1)
-        : 1;
+  let speed_scale = 1;
+  if (is_charging) {
+    speed_scale = charge_ability.windup.move_speed_scale ?? 1;
+  } else if (state.charge.phase === "active") {
+    speed_scale = charge_ability.active.move_speed_scale ?? 1;
+  } else if (state.charge.phase === "recovery") {
+    speed_scale = charge_ability.recovery.move_speed_scale ?? 1;
+  } else if (is_swinging) {
+    if (state.swing.elapsed < basic_ability.windup.duration) {
+      speed_scale = basic_ability.windup.move_speed_scale ?? 1;
+    } else if (state.swing.elapsed < basic_ability.windup.duration + basic_ability.active.duration) {
+      speed_scale = basic_ability.active.move_speed_scale ?? 1;
+    } else {
+      speed_scale = basic_ability.recovery.move_speed_scale ?? 1;
+    }
+  }
   const speed = player.def.speed * speed_scale;
 
   player.is_moving = is_moving;
