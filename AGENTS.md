@@ -5,6 +5,7 @@
 - **Toolchain:** Svelte 5 + **Vite+** (`vite-plus` / `vp` CLI) + plain JavaScript. No TypeScript, no SvelteKit, no Tailwind, no game engine, no extra runtime dependencies.
 - **Commands:** `npm run dev` (`vp dev`, port `5173`), `npm run check:fix` (`vp check --fix`), `npm run verify` (`vp check && vp test run && aislop ci`), `npm run build` (`vp build`).
 - **NgenSprite daemon:** After any task that starts the NgenSprite server (`ngensprite serve`), stop it before reporting done. Never leave it running in the background.
+- **Shell note:** If `vp` is not on the global `PATH`, invoke via `npx vp` (or `npm run ...`).
 
 ## Architecture Invariants
 
@@ -12,6 +13,9 @@
 - **Ability slots & combat boundary:** Use shared slot IDs (`basic_attack`, `charge_attack`) with all tuning data on each character's `abilities` entries and character-specific functions in `src/characters/<name>/<name>.js`. `src/combat.js` holds only shared rules (`get_ability`, `apply_hit`, `is_in_arc`) and imports nothing from `src/characters/`.
 - **Definitions vs. instances:** Character definitions are immutable recipes. `src/game.js` creates plain JS live instances carrying `def` (`player.def`, `dummy.def`) — **never** Svelte reactive state (`state.svelte.js`) for the 60fps loop.
 - **Separation of concerns:** `src/world/world.js` (room, tiles, `PROJECTION_Y`, bounds, co-located with `floor.png`/`wall.png`), `src/combat.js` (shared hit/arc/ability lookup rules), `src/characters/cowen/cowen.js` (hero tuning + ability functions), `src/game.js` (plain JS state + update rules), `src/render.js` (pure Canvas 2D drawing + image loading), `src/App.svelte` (canvas, keyboard, startup load, RAF loop only).
+- **Store decisions, derive everything else:** Character and ability definitions store only raw tuning decisions—never derived values. Store phase lengths (`windup`, `active`, `recovery`, `cooldown`) instead of timeline timestamps (`duration`, `active_start`, `active_end`), `arc_degrees` instead of radians, and derive frame intervals from `recovery / sprites.spin.length`. Put shared derivation helpers (`get_ability_duration`, `get_active_window`, `half_arc_radians`) in `src/combat.js`.
+- **Unified ability & sprite conventions:** Group ability fields by unit (`id`/`damage` → time in seconds → distance/angle → scales). Use `radius` (not `reach`) for attack distance, phase-prefixed speed scales (`windup_move_speed_scale`, `recovery_move_speed_scale`), multi-frame sprite animations as arrays (`swing: [...]`, `spin: [...]`) with named poses (`idle`, `idle_back`) as separate keys, and slot-based names for character functions and renderer sprite keys (`basic_attack` / `charge_attack`).
+- **One commit per idea:** Keep refactors, renames, and tuning tweaks in separate focused commits rather than bundling unrelated changes.
 
 ## Visuals & Perspective
 
