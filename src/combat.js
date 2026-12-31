@@ -11,6 +11,10 @@ export function apply_hit(target, damage) {
   }
 }
 
+export function half_arc_radians(arc_degrees) {
+  return (arc_degrees * Math.PI) / 360;
+}
+
 export function is_in_arc(origin, aim_angle, target, reach, half_arc) {
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;

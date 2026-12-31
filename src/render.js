@@ -1,5 +1,5 @@
 import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
-import { get_ability } from "./combat.js";
+import { get_ability, half_arc_radians } from "./combat.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
 function load_image(url) {
@@ -62,7 +62,7 @@ export async function load_game_sprites(hero, dummy) {
     hero: hero_idle,
     hero_back,
     hero_swing: [swing_0, swing_1, swing_2, swing_3],
-    hero_spin: [spin_0, spin_1, spin_2, spin_3],
+    hero_charge_attack: [spin_0, spin_1, spin_2, spin_3],
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
     floor,
@@ -94,8 +94,9 @@ function draw_slash_sector(context, foot_x, foot_y, swing, ability) {
     alpha = SLASH_ALPHA_ACTIVE_END * (1 - linger_t);
   }
 
-  const start_angle = swing.aim_angle - ability.half_arc;
-  const end_angle = swing.aim_angle + ability.half_arc;
+  const half_arc = half_arc_radians(ability.arc_degrees);
+  const start_angle = swing.aim_angle - half_arc;
+  const end_angle = swing.aim_angle + half_arc;
 
   context.save();
   context.globalAlpha = alpha;
@@ -248,7 +249,7 @@ function draw_player(context, player, swing, charge, sprites) {
   let player_sprite;
   let facing = player.facing;
   if (charge.phase === "releasing") {
-    player_sprite = sprites.hero_spin[get_charge_attack_release_frame(charge, sprites.hero_spin.length, charge_ability)];
+    player_sprite = sprites.hero_charge_attack[get_charge_attack_release_frame(charge, sprites.hero_charge_attack.length, charge_ability)];
     facing = 1;
   } else {
     player_sprite = get_player_sprite(player, swing, charge, swing_ability, sprites);

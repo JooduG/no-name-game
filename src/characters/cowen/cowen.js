@@ -1,4 +1,4 @@
-import { apply_hit, get_ability, is_in_arc } from "../../combat.js";
+import { apply_hit, get_ability, half_arc_radians, is_in_arc } from "../../combat.js";
 import idle_back_url from "./idle_back.png";
 import idle_url from "./idle.png";
 import spin_0_url from "./spin_0.png";
@@ -33,7 +33,7 @@ export const COWEN = {
       active_end: 0.3,
       cooldown: 0.18,
       reach: 68,
-      half_arc: (7 * Math.PI) / 36,
+      arc_degrees: 70,
     },
     {
       id: "charge_attack",
@@ -41,7 +41,6 @@ export const COWEN = {
       hold_threshold: 0.25,
       grow_duration: 0.8,
       release_duration: 0.5,
-      release_frame_interval: 0.125,
       cooldown: 0.6,
       min_radius: 40,
       max_radius: 120,
@@ -64,9 +63,10 @@ export function compute_charge_attack_radius(charge_elapsed, ability = COWEN_CHA
   return ability.min_radius + (ability.max_radius - ability.min_radius) * t;
 }
 
-export function get_charge_attack_release_frame(charge, frame_count = 4, ability = COWEN_CHARGE_ATTACK) {
+export function get_charge_attack_release_frame(charge, frame_count = COWEN.sprites.spin.length, ability = COWEN_CHARGE_ATTACK) {
   const start = charge.release_base_facing < 0 ? 2 : 0;
-  const step = Math.min(Math.floor(charge.release_elapsed / ability.release_frame_interval), frame_count - 1);
+  const frame_interval = ability.release_duration / frame_count;
+  const step = Math.min(Math.floor(charge.release_elapsed / frame_interval), frame_count - 1);
   return (start + step) % frame_count;
 }
 
@@ -83,7 +83,7 @@ export function check_basic_attack_hit(state) {
   const { player, swing, dummy } = state;
   const ability = get_ability(player.def, "basic_attack");
   if (!ability || !is_basic_attack_active(swing, ability) || swing.has_hit || dummy.hp === 0) return;
-  if (!is_in_arc(player, swing.aim_angle, dummy, ability.reach, ability.half_arc)) return;
+  if (!is_in_arc(player, swing.aim_angle, dummy, ability.reach, half_arc_radians(ability.arc_degrees))) return;
 
   swing.has_hit = true;
   apply_hit(dummy, ability.damage);
