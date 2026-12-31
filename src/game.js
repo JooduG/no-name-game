@@ -54,7 +54,13 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY) {
       flash_timer: 0,
       respawn_timer: 0,
     },
+    events: [],
+    last_walk_step: -1,
   };
+}
+
+export function drain_events(state) {
+  return state.events.splice(0, state.events.length);
 }
 
 export function switch_character(state, next_def) {
@@ -79,6 +85,7 @@ export function switch_character(state, next_def) {
   state.charge.release_shot_count = 0;
   state.charge.has_hit = false;
   state.projectiles.length = 0;
+  state.last_walk_step = -1;
 }
 
 export function update_aim(state, world_x, world_y) {
@@ -102,10 +109,16 @@ export function update_aim(state, world_x, world_y) {
 
 export function start_swing(state) {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
+  const basic_ability = get_ability(state.player.def, "basic_attack");
   state.swing.aim_angle = state.player.aim_angle;
   state.swing.phase = "swinging";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
+  if (basic_ability?.kind === "slash") {
+    state.events.push({ type: "sword_swing", volume: 1 });
+  } else if (basic_ability?.kind === "shot") {
+    state.events.push({ type: "bow_draw", volume: 0.7 });
+  }
   return true;
 }
 
@@ -120,8 +133,9 @@ export function start_attack_hold(state) {
   return true;
 }
 
-function begin_charge_active(charge, player) {
+function begin_charge_active(charge, player, events) {
   // lock in the ring size / volley shot count at release; damage happens during the active ticks
+  const charge_ability = get_ability(player.def, "charge_attack");
   charge.release_radius = charge.radius;
   charge.release_aim_angle = player.aim_angle;
   charge.release_shot_count = charge.shot_count;
@@ -132,6 +146,9 @@ function begin_charge_active(charge, player) {
   charge.cooldown = 0;
   charge.hold_elapsed = 0;
   charge.elapsed = 0;
+  if (charge_ability?.kind === "spin") {
+    events.push({ type: "sword_swing", volume: 1.15 });
+  }
 }
 
 export function release_attack_hold(state) {
@@ -143,7 +160,7 @@ export function release_attack_hold(state) {
     return "swing";
   }
   if (charge.phase === "charging") {
-    begin_charge_active(charge, state.player);
+    begin_charge_active(charge, state.player, state.events);
     return "charge";
   }
   return null;
@@ -175,7 +192,7 @@ export function compute_movement_vector(pressed_keys) {
   return { x, y };
 }
 
-function advance_dummy_timers(dummy, delta) {
+function advance_dummy_timers(dummy, delta, events) {
   if (dummy.flash_timer > 0) {
     dummy.flash_timer = Math.max(0, dummy.flash_timer - delta);
   }
@@ -184,6 +201,7 @@ function advance_dummy_timers(dummy, delta) {
     if (dummy.respawn_timer <= 0) {
       dummy.respawn_timer = 0;
       dummy.hp = dummy.max_hp;
+      events.push({ type: "dummy_respawn" });
     }
   }
 }
@@ -206,7 +224,7 @@ function advance_swing(swing, player, delta) {
   }
 }
 
-function advance_charge(charge, player, delta) {
+function advance_charge(charge, player, delta, events) {
   const ability = get_ability(player.def, "charge_attack");
   if (charge.phase === "holding") {
     charge.hold_elapsed += delta;
@@ -215,6 +233,7 @@ function advance_charge(charge, player, delta) {
       charge.elapsed = charge.hold_elapsed - ability.hold_threshold;
       if (ability.kind === "volley") {
         charge.shot_count = get_volley_shot_count(charge.elapsed, ability);
+        events.push({ type: "bow_draw", volume: 1 });
       } else if (ability.kind === "spin") {
         charge.radius = get_spin_radius(charge.elapsed, ability);
       }
@@ -227,7 +246,7 @@ function advance_charge(charge, player, delta) {
       charge.radius = get_spin_radius(charge.elapsed, ability);
     }
     if (ability.windup.max_hold !== undefined && charge.elapsed >= ability.windup.duration + ability.windup.max_hold) {
-      begin_charge_active(charge, player);
+      begin_charge_active(charge, player, events);
     }
   } else if (charge.phase === "active") {
     charge.release_elapsed += delta;
@@ -274,6 +293,7 @@ function advance_projectiles(state, delta) {
       if (!projectile.volley.hit_targets.has(dummy)) {
         projectile.volley.hit_targets.add(dummy);
         apply_hit(dummy, projectile.damage);
+        state.events.push({ type: "arrow_hit" });
       }
       projectiles.splice(i, 1);
     }
@@ -285,9 +305,9 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const player = state.player;
   const charge_ability = get_ability(player.def, "charge_attack");
 
-  advance_dummy_timers(state.dummy, clamped_delta);
+  advance_dummy_timers(state.dummy, clamped_delta, state.events);
   advance_swing(state.swing, player, clamped_delta);
-  advance_charge(state.charge, player, clamped_delta);
+  advance_charge(state.charge, player, clamped_delta, state.events);
 
   const direction = compute_movement_vector(pressed_keys);
   const is_moving = direction.x !== 0 || direction.y !== 0;
@@ -331,24 +351,46 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     player.idle_time = is_swinging || is_charging || is_releasing ? 0 : player.idle_time + clamped_delta;
   }
 
+  if (is_moving && !is_swinging && !is_charging && !is_releasing) {
+    const step_interval = (player.def.walk_cycle_duration ?? 0.6) / 4;
+    const step = Math.floor(player.walk_time / step_interval) % 4;
+    if (step !== state.last_walk_step) {
+      state.last_walk_step = step;
+      if (step === 0) state.events.push({ type: "footstep", is_left: true });
+      else if (step === 2) state.events.push({ type: "footstep", is_left: false });
+    }
+  } else {
+    state.last_walk_step = -1;
+  }
+
   clamp_to_room(player, player.def.radius);
 
+  const prev_dummy_hits = state.dummy.hit_count;
   if (basic_ability?.kind === "shot") {
     if (state.swing.phase === "swinging" && state.swing.elapsed >= basic_ability.windup.duration && !state.swing.has_hit) {
       state.swing.has_hit = true;
       spawn_projectiles(state, state.swing.aim_angle, 1, basic_ability);
+      state.events.push({ type: "arrow_release", volume: 1 });
     }
   } else if (basic_ability?.kind === "slash") {
     check_slash_hit(state);
+    if (state.dummy.hit_count > prev_dummy_hits) {
+      state.events.push({ type: "dummy_hit", strength: 1 });
+    }
   }
 
+  const prev_spin_hits = state.dummy.hit_count;
   if (charge_ability?.kind === "volley") {
     if (state.charge.phase === "active" && !state.charge.has_hit) {
       state.charge.has_hit = true;
       spawn_projectiles(state, state.charge.release_aim_angle, state.charge.release_shot_count, charge_ability);
+      state.events.push({ type: "arrow_release", volume: 1.1 });
     }
   } else if (charge_ability?.kind === "spin") {
     check_spin_hit(state);
+    if (state.dummy.hit_count > prev_spin_hits) {
+      state.events.push({ type: "dummy_hit", strength: 1.25 });
+    }
   }
 
   advance_projectiles(state, clamped_delta);

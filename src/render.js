@@ -1,6 +1,7 @@
 import { get_spin_frame } from "./characters/cowen/cowen.js";
 import { get_volley_angles } from "./characters/julien/julien.js";
 import { get_ability, get_active_window, half_arc_radians } from "./combat.js";
+import { is_muted } from "./sound.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
 function load_image(url) {
@@ -387,7 +388,7 @@ function draw_hud(context, state) {
   context.font = "14px ui-monospace, SFMono-Regular, Menlo, monospace";
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
-  context.fillText(`Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]`, 16, 26);
+  context.fillText(`Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]  |  ${is_muted() ? "Muted" : "Sound"} [M]`, 16, 26);
 }
 
 export function render_game(context, state, sprites, camera) {

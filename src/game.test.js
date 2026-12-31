@@ -25,6 +25,7 @@ const CHARGE_RECOVERY_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery.move_speed
 import {
   compute_movement_vector,
   create_game_state,
+  drain_events,
   release_attack_hold,
   start_attack_hold,
   start_swing,
@@ -33,6 +34,7 @@ import {
   update_game_state,
 } from "./game.js";
 import { get_player_sprite } from "./render.js";
+import { is_muted, set_muted, toggle_mute } from "./sound.js";
 import {
   CAMERA_ZOOM,
   FLOOR_TILE,
@@ -952,5 +954,61 @@ describe("walk cycle and hurt frame", () => {
     advance_time(state, new Set(), COWEN.hurt_duration + 0.02);
     expect(state.player.hurt_timer).toBe(0);
     expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
+  });
+});
+
+describe("sound events and mute toggle", () => {
+  it("emits sword_swing, dummy_hit, and dummy_respawn for Cowen", () => {
+    const state = create_game_state(COWEN, DUMMY);
+    state.player.x = state.dummy.x - 40;
+    state.player.y = state.dummy.y;
+    update_aim(state, state.dummy.x, state.dummy.y);
+
+    start_swing(state);
+    expect(drain_events(state)).toEqual([{ type: "sword_swing", volume: 1 }]);
+
+    advance_time(state, new Set(), get_ability(COWEN, "basic_attack").windup.duration + 0.05);
+    expect(drain_events(state).some((event) => event.type === "dummy_hit")).toBe(true);
+
+    state.dummy.hp = 0;
+    state.dummy.respawn_timer = 0.05;
+    advance_time(state, new Set(), 0.1);
+    expect(drain_events(state).some((event) => event.type === "dummy_respawn")).toBe(true);
+  });
+
+  it("emits bow_draw, arrow_release, and arrow_hit for Julien", () => {
+    const state = create_game_state(JULIEN, DUMMY);
+    state.player.x = state.dummy.x - 80;
+    state.player.y = state.dummy.y;
+    update_aim(state, state.dummy.x, state.dummy.y);
+
+    start_swing(state);
+    expect(drain_events(state).some((event) => event.type === "bow_draw")).toBe(true);
+
+    advance_time(state, new Set(), get_ability(JULIEN, "basic_attack").windup.duration + 0.25);
+    const types = drain_events(state).map((event) => event.type);
+    expect(types).toContain("arrow_release");
+    expect(types).toContain("arrow_hit");
+  });
+
+  it("emits alternating left/right footsteps on walk frame transitions only", () => {
+    const state = create_game_state(COWEN, DUMMY);
+    advance_time(state, new Set(), 0.3);
+    expect(drain_events(state).filter((event) => event.type === "footstep")).toHaveLength(0);
+
+    advance_time(state, new Set(["KeyD"]), COWEN.walk_cycle_duration);
+    const footsteps = drain_events(state).filter((event) => event.type === "footstep");
+    expect(footsteps.length).toBeGreaterThanOrEqual(2);
+    expect(footsteps[0].is_left).toBe(true);
+    expect(footsteps[1].is_left).toBe(false);
+  });
+
+  it("toggles mute state cleanly", () => {
+    set_muted(false);
+    expect(is_muted()).toBe(false);
+    expect(toggle_mute()).toBe(true);
+    expect(is_muted()).toBe(true);
+    expect(toggle_mute()).toBe(false);
+    expect(is_muted()).toBe(false);
   });
 });

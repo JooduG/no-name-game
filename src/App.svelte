@@ -1,7 +1,28 @@
 <script>
   import { COWEN, DUMMY, PLAYABLE_CHARACTERS } from "./characters/index.js";
-  import { cancel_attack_hold, create_game_state, release_attack_hold, start_attack_hold, switch_character, update_aim, update_game_state } from "./game.js";
+  import {
+    cancel_attack_hold,
+    create_game_state,
+    drain_events,
+    release_attack_hold,
+    start_attack_hold,
+    switch_character,
+    update_aim,
+    update_game_state,
+  } from "./game.js";
   import { load_game_sprites, render_game } from "./render.js";
+  import {
+    destroy_audio,
+    play_arrow_release,
+    play_bow_draw,
+    play_dummy_hit,
+    play_dummy_respawn,
+    play_footstep,
+    play_player_hurt,
+    play_sword_swing,
+    toggle_mute,
+    unlock_audio,
+  } from "./sound.js";
   import { client_to_world, compute_camera } from "./world/world.js";
 
   let canvas_element = $state(null);
@@ -30,6 +51,11 @@
     }
 
     function handle_key_down(event) {
+      unlock_audio();
+      if (event.code === "KeyM") {
+        toggle_mute();
+        return;
+      }
       if (event.code === "Tab") {
         event.preventDefault();
         const current_index = PLAYABLE_CHARACTERS.findIndex((hero) => hero.id === state.player.def.id);
@@ -49,6 +75,7 @@
     }
 
     function handle_pointer_down(event) {
+      unlock_audio();
       if (event.button !== 0) return;
       last_pointer = { x: event.clientX, y: event.clientY };
       const world = client_to_world(event.clientX, event.clientY, canvas.getBoundingClientRect(), get_camera());
@@ -74,6 +101,19 @@
       cancel_attack_hold(state);
     }
 
+    function flush_sound_events() {
+      for (const event of drain_events(state)) {
+        if (event.type === "sword_swing") play_sword_swing(event.volume);
+        else if (event.type === "dummy_hit") play_dummy_hit(1, event.strength);
+        else if (event.type === "arrow_hit") play_dummy_hit(0.65, 0.8);
+        else if (event.type === "player_hurt") play_player_hurt(1);
+        else if (event.type === "footstep") play_footstep(1, event.is_left);
+        else if (event.type === "dummy_respawn") play_dummy_respawn(1);
+        else if (event.type === "bow_draw") play_bow_draw(event.volume);
+        else if (event.type === "arrow_release") play_arrow_release(event.volume);
+      }
+    }
+
     function tick(now) {
       const delta_seconds = (now - previous_time) / 1000;
       previous_time = now;
@@ -83,6 +123,7 @@
         update_aim(state, world.x, world.y);
       }
       update_game_state(state, pressed_keys, delta_seconds);
+      flush_sound_events();
       render_game(context, state, sprites, get_camera());
       frame_id = requestAnimationFrame(tick);
     }
@@ -93,6 +134,7 @@
     window.addEventListener("keyup", handle_key_up);
     window.addEventListener("blur", handle_blur);
     window.addEventListener("pointerup", handle_pointer_up);
+    window.addEventListener("pagehide", destroy_audio);
     canvas.addEventListener("pointermove", handle_pointer_move);
     canvas.addEventListener("pointerdown", handle_pointer_down);
 
@@ -107,11 +149,13 @@
     return () => {
       is_cancelled = true;
       cancelAnimationFrame(frame_id);
+      destroy_audio();
       window.removeEventListener("resize", resize_canvas);
       window.removeEventListener("keydown", handle_key_down);
       window.removeEventListener("keyup", handle_key_up);
       window.removeEventListener("blur", handle_blur);
       window.removeEventListener("pointerup", handle_pointer_up);
+      window.removeEventListener("pagehide", destroy_audio);
       canvas.removeEventListener("pointermove", handle_pointer_move);
       canvas.removeEventListener("pointerdown", handle_pointer_down);
     };
