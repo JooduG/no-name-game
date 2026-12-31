@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { get_charge_release_frame } from "./characters/cowen/cowen.js";
+import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
 import { CHARACTERS, COWEN, DUMMY } from "./characters/index.js";
 import { get_ability } from "./combat.js";
 
@@ -499,18 +499,18 @@ describe("hold-to-charge circle attack", () => {
     expect(CHARGE_RELEASE_FRAME_INTERVAL).toBe(0.125);
 
     const right = { release_base_facing: 1, release_elapsed: 0 };
-    expect(get_charge_release_frame({ ...right, release_elapsed: 0 })).toBe(0);
-    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
-    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
-    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
-    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(3);
+    expect(get_charge_attack_release_frame({ ...right, release_elapsed: 0 })).toBe(0);
+    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
+    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
+    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
+    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(3);
 
     const left = { release_base_facing: -1, release_elapsed: 0 };
-    expect(get_charge_release_frame({ ...left, release_elapsed: 0 })).toBe(2);
-    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
-    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
-    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
-    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(1);
+    expect(get_charge_attack_release_frame({ ...left, release_elapsed: 0 })).toBe(2);
+    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
+    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
+    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
+    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(1);
   });
 
   it("slows movement to 25% during release spin and restores full speed afterwards", () => {

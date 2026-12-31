@@ -55,16 +55,16 @@ export const COWEN = {
 const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
 const COWEN_CHARGE_ATTACK = get_ability(COWEN, "charge_attack");
 
-export function is_swing_active(swing, ability = COWEN_BASIC_ATTACK) {
+export function is_basic_attack_active(swing, ability = COWEN_BASIC_ATTACK) {
   return swing.phase === "swinging" && swing.elapsed >= ability.active_start && swing.elapsed < ability.active_end;
 }
 
-export function compute_charge_radius(charge_elapsed, ability = COWEN_CHARGE_ATTACK) {
+export function compute_charge_attack_radius(charge_elapsed, ability = COWEN_CHARGE_ATTACK) {
   const t = Math.min(Math.max(charge_elapsed / ability.grow_duration, 0), 1);
   return ability.min_radius + (ability.max_radius - ability.min_radius) * t;
 }
 
-export function get_charge_release_frame(charge, frame_count = 4, ability = COWEN_CHARGE_ATTACK) {
+export function get_charge_attack_release_frame(charge, frame_count = 4, ability = COWEN_CHARGE_ATTACK) {
   const start = charge.release_base_facing < 0 ? 2 : 0;
   const step = Math.min(Math.floor(charge.release_elapsed / ability.release_frame_interval), frame_count - 1);
   return (start + step) % frame_count;
@@ -79,10 +79,10 @@ export function fire_charge_attack(state, radius) {
   return true;
 }
 
-export function check_swing_hit(state) {
+export function check_basic_attack_hit(state) {
   const { player, swing, dummy } = state;
   const ability = get_ability(player.def, "basic_attack");
-  if (!ability || !is_swing_active(swing, ability) || swing.has_hit || dummy.hp === 0) return;
+  if (!ability || !is_basic_attack_active(swing, ability) || swing.has_hit || dummy.hp === 0) return;
   if (!is_in_arc(player, swing.aim_angle, dummy, ability.reach, ability.half_arc)) return;
 
   swing.has_hit = true;

@@ -1,4 +1,4 @@
-import { get_charge_release_frame } from "./characters/cowen/cowen.js";
+import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
 import { get_ability } from "./combat.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
@@ -248,7 +248,7 @@ function draw_player(context, player, swing, charge, sprites) {
   let player_sprite;
   let facing = player.facing;
   if (charge.phase === "releasing") {
-    player_sprite = sprites.hero_spin[get_charge_release_frame(charge, sprites.hero_spin.length, charge_ability)];
+    player_sprite = sprites.hero_spin[get_charge_attack_release_frame(charge, sprites.hero_spin.length, charge_ability)];
     facing = 1;
   } else {
     player_sprite = get_player_sprite(player, swing, charge, swing_ability, sprites);

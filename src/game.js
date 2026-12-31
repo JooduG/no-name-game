@@ -1,4 +1,4 @@
-import { check_swing_hit, compute_charge_radius, fire_charge_attack } from "./characters/cowen/cowen.js";
+import { check_basic_attack_hit, compute_charge_attack_radius, fire_charge_attack } from "./characters/cowen/cowen.js";
 import { COWEN, DUMMY } from "./characters/index.js";
 import { get_ability } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
@@ -169,11 +169,11 @@ function advance_charge(charge, player, delta) {
     if (charge.hold_elapsed >= ability.hold_threshold) {
       charge.phase = "charging";
       charge.elapsed = charge.hold_elapsed - ability.hold_threshold;
-      charge.radius = compute_charge_radius(charge.elapsed, ability);
+      charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
     }
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
-    charge.radius = compute_charge_radius(charge.elapsed, ability);
+    charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
   } else if (charge.phase === "releasing") {
     charge.release_elapsed += delta;
     charge.cooldown = Math.max(0, charge.cooldown - delta);
@@ -226,5 +226,5 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     clamp_to_room(player, player.def.radius);
   }
 
-  check_swing_hit(state);
+  check_basic_attack_hit(state);
 }
