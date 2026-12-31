@@ -10,7 +10,10 @@ export const CHARGE_GROW_DURATION = 0.8;
 export const CHARGE_MOVE_SPEED_SCALE = 0.5;
 export const CHARGE_COOLDOWN = 0.6;
 export const CHARGE_DAMAGE = 1;
-export const CHARGE_RELEASE_FLASH_DURATION = 0.25;
+export const CHARGE_RELEASE_DURATION = 0.35;
+export const CHARGE_RELEASE_FLIP_INTERVAL = 0.07;
+export const CHARGE_RELEASE_EXPAND_SCALE = 1.15;
+export const CHARGE_RELEASE_MOVE_SPEED_SCALE = 0.25;
 
 export function get_ability(character, id) {
   return character.abilities?.find((entry) => entry.id === id);
@@ -44,6 +47,14 @@ function apply_hit(target, damage) {
 export function compute_charge_radius(charge_elapsed) {
   const t = Math.min(Math.max(charge_elapsed / CHARGE_GROW_DURATION, 0), 1);
   return CHARGE_MIN_RADIUS + (CHARGE_MAX_RADIUS - CHARGE_MIN_RADIUS) * t;
+}
+
+export function get_charge_release_pose(charge) {
+  const step = Math.floor(charge.release_elapsed / CHARGE_RELEASE_FLIP_INTERVAL);
+  const facing = step % 2 === 0 ? charge.release_base_facing : -charge.release_base_facing;
+  const is_follow_through = charge.release_elapsed >= CHARGE_RELEASE_DURATION - CHARGE_RELEASE_FLIP_INTERVAL;
+  const frame = is_follow_through ? 3 : step % 2 === 0 ? 1 : 2;
+  return { frame, facing };
 }
 
 export function fire_charge_attack(state, radius) {

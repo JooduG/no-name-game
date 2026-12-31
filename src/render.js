@@ -1,4 +1,11 @@
-import { CHARGE_RELEASE_FLASH_DURATION, SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_HALF_ARC } from "./abilities.js";
+import {
+  CHARGE_RELEASE_DURATION,
+  CHARGE_RELEASE_EXPAND_SCALE,
+  SWING_ACTIVE_END,
+  SWING_ACTIVE_START,
+  SWING_HALF_ARC,
+  get_charge_release_pose,
+} from "./abilities.js";
 import { load_image, make_white_silhouette } from "./sprites.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world.js";
 
@@ -81,28 +88,34 @@ function draw_slash_sector(context, foot_x, foot_y, swing) {
 }
 
 function draw_charge_ring(context, foot_x, foot_y, charge) {
-  let radius;
-  let alpha;
   if (charge.phase === "charging") {
-    radius = charge.radius;
-    alpha = CHARGE_RING_ALPHA;
-  } else if (charge.flash_elapsed > 0) {
-    radius = charge.flash_radius;
-    alpha = CHARGE_FLASH_ALPHA * (charge.flash_elapsed / CHARGE_RELEASE_FLASH_DURATION);
-  } else {
+    const radius = charge.radius;
+    const mid = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH);
+    const inner = Math.max(0, mid - CHARGE_RING_STEEL_WIDTH);
+
+    context.save();
+    context.globalAlpha = CHARGE_RING_ALPHA;
+    context.translate(foot_x, foot_y);
+    context.scale(1, PROJECTION_Y);
+    fill_annular_sector(context, inner, mid, 0, Math.PI * 2, SLASH_COLOR_STEEL);
+    fill_annular_sector(context, mid, radius, 0, Math.PI * 2, SLASH_COLOR_WHITE);
+    context.restore();
     return;
   }
 
-  const mid = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH);
-  const inner = Math.max(0, mid - CHARGE_RING_STEEL_WIDTH);
+  if (charge.phase === "releasing") {
+    const t = Math.min(Math.max(charge.release_elapsed / CHARGE_RELEASE_DURATION, 0), 1);
+    const radius = charge.release_radius * (1 + (CHARGE_RELEASE_EXPAND_SCALE - 1) * t);
+    const inner = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH - CHARGE_RING_STEEL_WIDTH);
+    const alpha = CHARGE_FLASH_ALPHA * (1 - t);
 
-  context.save();
-  context.globalAlpha = alpha;
-  context.translate(foot_x, foot_y);
-  context.scale(1, PROJECTION_Y);
-  fill_annular_sector(context, inner, mid, 0, Math.PI * 2, SLASH_COLOR_STEEL);
-  fill_annular_sector(context, mid, radius, 0, Math.PI * 2, SLASH_COLOR_WHITE);
-  context.restore();
+    context.save();
+    context.globalAlpha = alpha;
+    context.translate(foot_x, foot_y);
+    context.scale(1, PROJECTION_Y);
+    fill_annular_sector(context, inner, radius, 0, Math.PI * 2, SLASH_COLOR_WHITE);
+    context.restore();
+  }
 }
 
 function draw_shadow(context, foot_x, foot_y) {
@@ -201,7 +214,8 @@ function draw_player(context, player, swing, charge, sprites) {
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
   const walk_bob = player.is_moving ? Math.round(Math.abs(Math.sin(player.walk_phase)) * 4) : 0;
-  const idle_bob = !player.is_moving && swing.phase !== "swinging" && charge.phase !== "charging" ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
+  const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "releasing";
+  const idle_bob = !player.is_moving && !is_busy ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
   const bob = walk_bob + idle_bob;
 
   draw_shadow(context, foot_x, foot_y);
@@ -209,7 +223,15 @@ function draw_player(context, player, swing, charge, sprites) {
   draw_charge_ring(context, foot_x, foot_y, charge);
   context.imageSmoothingEnabled = false;
 
-  const hero_sprite = get_hero_sprite(player, swing, charge, sprites);
+  let hero_sprite;
+  let facing = player.facing;
+  if (charge.phase === "releasing") {
+    const pose = get_charge_release_pose(charge);
+    hero_sprite = sprites.hero_swing[pose.frame];
+    facing = pose.facing;
+  } else {
+    hero_sprite = get_hero_sprite(player, swing, charge, sprites);
+  }
   const scale = player.def.scale;
   const hero_width = hero_sprite.width * scale;
   const hero_height = hero_sprite.height * scale;
@@ -217,7 +239,7 @@ function draw_player(context, player, swing, charge, sprites) {
   const draw_y = -Math.round(hero_height * player.def.anchor.y);
   context.save();
   context.translate(foot_x, foot_y - bob);
-  context.scale(player.facing, 1);
+  context.scale(facing, 1);
   context.imageSmoothingEnabled = false;
   context.drawImage(hero_sprite, draw_x, draw_y, hero_width, hero_height);
   context.restore();

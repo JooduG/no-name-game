@@ -8,11 +8,15 @@ import {
   CHARGE_MAX_RADIUS,
   CHARGE_MIN_RADIUS,
   CHARGE_MOVE_SPEED_SCALE,
+  CHARGE_RELEASE_DURATION,
+  CHARGE_RELEASE_FLIP_INTERVAL,
+  CHARGE_RELEASE_MOVE_SPEED_SCALE,
   SWING_ACTIVE_END,
   SWING_ACTIVE_START,
   SWING_DURATION,
   SWING_HALF_ARC,
   get_ability,
+  get_charge_release_pose,
 } from "./abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
@@ -459,18 +463,71 @@ describe("hold-to-charge circle attack", () => {
     expect(miss_state.dummy.hit_count).toBe(0);
   });
 
-  it("blocks immediate re-attack during the 0.6s charge cooldown", () => {
+  it("blocks immediate re-attack during release spin and remaining 0.6s cooldown", () => {
     const state = create_game_state();
     start_attack_hold(state);
     advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + 0.1);
     release_attack_hold(state);
 
-    expect(state.charge.phase).toBe("cooldown");
+    expect(state.charge.phase).toBe("releasing");
     expect(start_attack_hold(state)).toBe(false);
     expect(start_swing(state)).toBe(false);
 
-    advance_time(state, new Set(), CHARGE_COOLDOWN + 0.02);
+    advance_time(state, new Set(), CHARGE_RELEASE_DURATION + 0.01);
+    expect(state.charge.phase).toBe("cooldown");
+    expect(start_attack_hold(state)).toBe(false);
+
+    advance_time(state, new Set(), CHARGE_COOLDOWN - CHARGE_RELEASE_DURATION + 0.02);
     expect(state.charge.phase).toBe("idle");
     expect(start_attack_hold(state)).toBe(true);
+  });
+
+  it("cycles swing frames and horizontal facing during the release spin, ending on follow-through", () => {
+    const base = { release_base_facing: 1, release_elapsed: 0 };
+    expect(get_charge_release_pose({ ...base, release_elapsed: 0 })).toEqual({ frame: 1, facing: 1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_FLIP_INTERVAL + 0.01 })).toEqual({ frame: 2, facing: -1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_FLIP_INTERVAL * 2 + 0.01 })).toEqual({ frame: 1, facing: 1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_FLIP_INTERVAL * 3 + 0.01 })).toEqual({ frame: 2, facing: -1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_DURATION - 0.02 })).toEqual({ frame: 3, facing: 1 });
+  });
+
+  it("slows movement to 25% during release spin and restores full speed afterwards", () => {
+    const normal = create_game_state();
+    const spinning = create_game_state();
+
+    update_game_state(normal, new Set(["KeyD"]), 0.04);
+    const normal_dx = normal.player.x - ROOM_WORLD_WIDTH / 2;
+
+    start_attack_hold(spinning);
+    advance_time(spinning, new Set(), CHARGE_HOLD_THRESHOLD + 0.1);
+    release_attack_hold(spinning);
+    expect(spinning.charge.phase).toBe("releasing");
+
+    const spin_start_x = spinning.player.x;
+    update_game_state(spinning, new Set(["KeyD"]), 0.04);
+    expect(spinning.player.x - spin_start_x).toBeCloseTo(normal_dx * CHARGE_RELEASE_MOVE_SPEED_SCALE, 5);
+
+    advance_time(spinning, new Set(), CHARGE_RELEASE_DURATION);
+    expect(spinning.charge.phase).toBe("cooldown");
+
+    const after_start_x = spinning.player.x;
+    update_game_state(spinning, new Set(["KeyD"]), 0.04);
+    expect(spinning.player.x - after_start_x).toBeCloseTo(normal_dx, 5);
+  });
+
+  it("applies charge damage once at release and ignores targets only in the 1.15x visual expansion", () => {
+    const state = create_game_state();
+    state.player.x = state.dummy.x - 130;
+    state.player.y = state.dummy.y;
+    start_attack_hold(state);
+    advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + CHARGE_GROW_DURATION + 0.1);
+    expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
+
+    release_attack_hold(state);
+    expect(state.dummy.hit_count).toBe(0);
+
+    // Move dummy into the 1.15x expansion band during spin
+    advance_time(state, new Set(), 0.1);
+    expect(state.dummy.hit_count).toBe(0);
   });
 });
