@@ -116,28 +116,10 @@ describe("sprites and definitions", () => {
     assert_valid_png(HERO.sprites.swing_1, 64, 64);
     assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_png(HERO.sprites.swing_3, 64, 64);
+    assert_valid_png(HERO.sprites.slash, 64, 64);
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
-  });
-
-  it("defines valid per-frame blade trail coordinates for hero swing frames", () => {
-    expect(HERO.swing_trails).toHaveLength(4);
-    expect(HERO.swing_trails[0]).toBeNull();
-    for (let i = 1; i <= 3; i += 1) {
-      const trail = HERO.swing_trails[i];
-      expect(trail).toBeTypeOf("object");
-      for (const point of [trail.guard, trail.tip]) {
-        expect(Number.isFinite(point.x)).toBe(true);
-        expect(Number.isFinite(point.y)).toBe(true);
-        expect(point.x).toBeGreaterThanOrEqual(0);
-        expect(point.x).toBeLessThanOrEqual(63);
-        expect(point.y).toBeGreaterThanOrEqual(0);
-        expect(point.y).toBeLessThanOrEqual(63);
-      }
-      expect(Number.isFinite(trail.bulge.x)).toBe(true);
-      expect(Number.isFinite(trail.bulge.y)).toBe(true);
-    }
   });
 
   it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {
