@@ -1,6 +1,6 @@
 <script>
-  import { COWEN, DUMMY } from "./characters/index.js";
-  import { cancel_attack_hold, create_game_state, release_attack_hold, start_attack_hold, update_aim, update_game_state } from "./game.js";
+  import { COWEN, DUMMY, PLAYABLE_CHARACTERS } from "./characters/index.js";
+  import { cancel_attack_hold, create_game_state, release_attack_hold, start_attack_hold, switch_character, update_aim, update_game_state } from "./game.js";
   import { load_game_sprites, render_game } from "./render.js";
   import { client_to_world, compute_camera } from "./world/world.js";
 
@@ -30,6 +30,13 @@
     }
 
     function handle_key_down(event) {
+      if (event.code === "Tab") {
+        event.preventDefault();
+        const current_index = PLAYABLE_CHARACTERS.findIndex((hero) => hero.id === state.player.def.id);
+        const next_hero = PLAYABLE_CHARACTERS[(current_index + 1) % PLAYABLE_CHARACTERS.length];
+        switch_character(state, next_hero);
+        return;
+      }
       if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD") {
         pressed_keys.add(event.code);
       }
@@ -89,7 +96,7 @@
     canvas.addEventListener("pointermove", handle_pointer_move);
     canvas.addEventListener("pointerdown", handle_pointer_down);
 
-    load_game_sprites(COWEN, DUMMY).then((loaded_sprites) => {
+    load_game_sprites(PLAYABLE_CHARACTERS, DUMMY).then((loaded_sprites) => {
       if (is_cancelled) return;
       sprites = loaded_sprites;
       previous_time = performance.now();

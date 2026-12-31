@@ -1,0 +1,95 @@
+import { half_arc_radians } from "../../combat.js";
+import draw_url from "./draw.png";
+import idle_url from "./idle.png";
+import idle_back_url from "./idle_back.png";
+import release_url from "./release.png";
+
+export const JULIEN = {
+  id: "julien",
+  name: "Julien",
+  hp: 10,
+  speed: 240,
+  scale: 1,
+  anchor: { x: 0.5, y: 61 / 64 },
+  radius: { x: 16, y: 12 },
+  sprites: {
+    idle: idle_url,
+    idle_back: idle_back_url,
+    draw: draw_url,
+    release: release_url,
+  },
+  abilities: [
+    {
+      id: "basic_attack",
+      kind: "projectile",
+      damage: 1,
+      cooldown: 0.2,
+      projectile_speed: 480,
+      max_range: 360,
+      windup: { duration: 0.15 },
+      active: { duration: 0.1, move_speed_scale: 0.25 },
+      recovery: { duration: 0.15 },
+    },
+    {
+      id: "charge_attack",
+      kind: "multishot",
+      damage: 1,
+      cooldown: 0.6,
+      hold_threshold: 0.25,
+      projectile_speed: 480,
+      max_range: 360,
+      arc_degrees: 40,
+      stages: [3, 5],
+      windup: {
+        duration: 0.8,
+        max_hold: 0.7,
+        move_speed_scale: 0.5,
+      },
+      active: {
+        duration: 0.1,
+        move_speed_scale: 0.25,
+      },
+      recovery: {
+        duration: 0.15,
+        move_speed_scale: 0.25,
+      },
+    },
+  ],
+};
+
+const JULIEN_CHARGE_ATTACK = JULIEN.abilities.find((entry) => entry.id === "charge_attack");
+
+export function get_multishot_arrow_count(charge_elapsed, ability = JULIEN_CHARGE_ATTACK) {
+  return charge_elapsed >= ability.windup.duration ? ability.stages[1] : ability.stages[0];
+}
+
+export function compute_multishot_angles(aim_angle, count, arc_degrees = JULIEN_CHARGE_ATTACK.arc_degrees) {
+  if (count <= 1) return [aim_angle];
+  const half_arc = half_arc_radians(arc_degrees);
+  const start = aim_angle - half_arc;
+  const step = (half_arc * 2) / (count - 1);
+  const angles = [];
+  for (let i = 0; i < count; i += 1) {
+    angles.push(start + step * i);
+  }
+  return angles;
+}
+
+export function spawn_arrows(state, aim_angle, count, ability) {
+  const angles = compute_multishot_angles(aim_angle, count, ability.arc_degrees);
+  const volley = { hit_targets: new Set() };
+  for (const angle of angles) {
+    state.projectiles.push({
+      x: state.player.x,
+      y: state.player.y,
+      vx: Math.cos(angle) * ability.projectile_speed,
+      vy: Math.sin(angle) * ability.projectile_speed,
+      angle,
+      speed: ability.projectile_speed,
+      distance_traveled: 0,
+      max_range: ability.max_range,
+      damage: ability.damage,
+      volley,
+    });
+  }
+}

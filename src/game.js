@@ -1,13 +1,16 @@
 import { check_basic_attack_hit, check_charge_attack_hit, compute_charge_attack_radius } from "./characters/cowen/cowen.js";
 import { COWEN, DUMMY } from "./characters/index.js";
-import { get_ability, get_ability_duration } from "./combat.js";
+import { get_multishot_arrow_count, spawn_arrows } from "./characters/julien/julien.js";
+import { apply_hit, get_ability, get_ability_duration } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
 const MAX_DELTA_SECONDS = 0.05;
+const DUMMY_HIT_RADIUS = 20;
 export const DUMMY_X = 460;
 export const DUMMY_Y = 256;
 
 export function create_game_state(player_def = COWEN, dummy = DUMMY) {
+  const charge_ability = get_ability(player_def, "charge_attack");
   return {
     player: {
       def: player_def,
@@ -27,13 +30,17 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY) {
       phase: "idle",
       hold_elapsed: 0,
       elapsed: 0,
-      radius: get_ability(player_def, "charge_attack").min_radius,
+      radius: charge_ability?.min_radius ?? 0,
+      arrow_count: 0,
       cooldown: 0,
       release_elapsed: 0,
       release_radius: 0,
+      release_aim_angle: 0,
+      release_arrow_count: 0,
       release_base_facing: 1,
       has_hit: false,
     },
+    projectiles: [],
     dummy: {
       def: dummy,
       x: DUMMY_X,
@@ -45,6 +52,27 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY) {
       respawn_timer: 0,
     },
   };
+}
+
+export function switch_character(state, next_def) {
+  const charge_ability = get_ability(next_def, "charge_attack");
+  state.player.def = next_def;
+  state.player.hp = next_def.hp;
+  state.player.max_hp = next_def.hp;
+  state.swing.phase = "idle";
+  state.swing.elapsed = 0;
+  state.swing.has_hit = false;
+  state.charge.phase = "idle";
+  state.charge.hold_elapsed = 0;
+  state.charge.elapsed = 0;
+  state.charge.radius = charge_ability?.min_radius ?? 0;
+  state.charge.arrow_count = 0;
+  state.charge.cooldown = 0;
+  state.charge.release_elapsed = 0;
+  state.charge.release_radius = 0;
+  state.charge.release_arrow_count = 0;
+  state.charge.has_hit = false;
+  state.projectiles.length = 0;
 }
 
 export function update_aim(state, world_x, world_y) {
@@ -77,16 +105,20 @@ export function start_swing(state) {
 
 export function start_attack_hold(state) {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
+  const charge_ability = get_ability(state.player.def, "charge_attack");
   state.charge.phase = "holding";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
-  state.charge.radius = get_ability(state.player.def, "charge_attack").min_radius;
+  state.charge.radius = charge_ability?.min_radius ?? 0;
+  state.charge.arrow_count = 0;
   return true;
 }
 
 function begin_charge_active(charge, player) {
-  // lock in the ring size at release; damage happens during the active spin ticks
+  // lock in the ring size / multishot stage at release; damage happens during the active ticks
   charge.release_radius = charge.radius;
+  charge.release_aim_angle = player.aim_angle;
+  charge.release_arrow_count = charge.arrow_count;
   charge.release_elapsed = 0;
   charge.has_hit = false;
   charge.release_base_facing = player.facing;
@@ -175,11 +207,19 @@ function advance_charge(charge, player, delta) {
     if (charge.hold_elapsed >= ability.hold_threshold) {
       charge.phase = "charging";
       charge.elapsed = charge.hold_elapsed - ability.hold_threshold;
-      charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
+      if (ability.kind === "multishot") {
+        charge.arrow_count = get_multishot_arrow_count(charge.elapsed, ability);
+      } else {
+        charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
+      }
     }
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
-    charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
+    if (ability.kind === "multishot") {
+      charge.arrow_count = get_multishot_arrow_count(charge.elapsed, ability);
+    } else {
+      charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
+    }
     if (ability.windup.max_hold !== undefined && charge.elapsed >= ability.windup.duration + ability.windup.max_hold) {
       begin_charge_active(charge, player);
     }
@@ -203,6 +243,35 @@ function advance_charge(charge, player, delta) {
     if (charge.cooldown <= 0) {
       charge.cooldown = 0;
       charge.phase = "idle";
+    }
+  }
+}
+
+function advance_projectiles(state, delta) {
+  const { projectiles, dummy } = state;
+  for (let i = projectiles.length - 1; i >= 0; i -= 1) {
+    const projectile = projectiles[i];
+    projectile.x += projectile.vx * delta;
+    projectile.y += projectile.vy * delta;
+    projectile.distance_traveled += projectile.speed * delta;
+
+    if (
+      projectile.distance_traveled >= projectile.max_range ||
+      projectile.x < 0 ||
+      projectile.x > ROOM_WORLD_WIDTH ||
+      projectile.y < 0 ||
+      projectile.y > ROOM_WORLD_HEIGHT
+    ) {
+      projectiles.splice(i, 1);
+      continue;
+    }
+
+    if (dummy.hp > 0 && Math.hypot(projectile.x - dummy.x, projectile.y - dummy.y) <= DUMMY_HIT_RADIUS) {
+      if (!projectile.volley.hit_targets.has(dummy)) {
+        projectile.volley.hit_targets.add(dummy);
+        apply_hit(dummy, projectile.damage);
+      }
+      projectiles.splice(i, 1);
     }
   }
 }
@@ -254,6 +323,23 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
 
   clamp_to_room(player, player.def.radius);
 
-  check_basic_attack_hit(state);
-  check_charge_attack_hit(state);
+  if (basic_ability?.kind === "projectile") {
+    if (state.swing.phase === "swinging" && state.swing.elapsed >= basic_ability.windup.duration && !state.swing.has_hit) {
+      state.swing.has_hit = true;
+      spawn_arrows(state, state.swing.aim_angle, 1, basic_ability);
+    }
+  } else {
+    check_basic_attack_hit(state);
+  }
+
+  if (charge_ability?.kind === "multishot") {
+    if (state.charge.phase === "active" && !state.charge.has_hit) {
+      state.charge.has_hit = true;
+      spawn_arrows(state, state.charge.release_aim_angle, state.charge.release_arrow_count, charge_ability);
+    }
+  } else {
+    check_charge_attack_hit(state);
+  }
+
+  advance_projectiles(state, clamped_delta);
 }

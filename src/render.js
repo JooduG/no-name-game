@@ -1,4 +1,5 @@
 import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
+import { compute_multishot_angles } from "./characters/julien/julien.js";
 import { get_ability, get_active_window, half_arc_radians } from "./combat.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
@@ -42,27 +43,38 @@ const CHARGE_RING_STEEL_WIDTH = 16;
 const CHARGE_RING_ALPHA = 0.55;
 const CHARGE_FLASH_ALPHA = 1;
 
-export async function load_game_sprites(hero, dummy) {
-  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, spin_0, spin_1, spin_2, spin_3, dummy_idle, floor, wall] = await Promise.all([
-    load_image(hero.sprites.idle),
-    load_image(hero.sprites.idle_back),
-    load_image(hero.sprites.swing[0]),
-    load_image(hero.sprites.swing[1]),
-    load_image(hero.sprites.swing[2]),
-    load_image(hero.sprites.swing[3]),
-    load_image(hero.sprites.spin[0]),
-    load_image(hero.sprites.spin[1]),
-    load_image(hero.sprites.spin[2]),
-    load_image(hero.sprites.spin[3]),
+const MULTISHOT_TELEGRAPH_RADIUS = 72;
+const MULTISHOT_TELEGRAPH_ALPHA = 0.6;
+const ARROW_DRAW_HEIGHT = 24;
+const ARROW_LENGTH = 18;
+const ARROW_HEAD_LENGTH = 6;
+const ARROW_COLOR = "#eef4fa";
+
+async function load_character_sprites(character) {
+  const loaded = {};
+  const entries = Object.entries(character.sprites);
+  await Promise.all(
+    entries.map(async ([key, value]) => {
+      if (Array.isArray(value)) {
+        loaded[key] = await Promise.all(value.map((url) => load_image(url)));
+      } else {
+        loaded[key] = await load_image(value);
+      }
+    }),
+  );
+  return loaded;
+}
+
+export async function load_game_sprites(heroes, dummy) {
+  const hero_list = Array.isArray(heroes) ? heroes : [heroes];
+  const [hero_entries, dummy_idle, floor, wall] = await Promise.all([
+    Promise.all(hero_list.map(async (hero) => [hero.id, await load_character_sprites(hero)])),
     load_image(dummy.sprites.idle),
     load_image(FLOOR_TILE),
     load_image(WALL_TILE),
   ]);
   return {
-    hero: hero_idle,
-    hero_back,
-    hero_basic_attack: [swing_0, swing_1, swing_2, swing_3],
-    hero_charge_attack: [spin_0, spin_1, spin_2, spin_3],
+    characters: Object.fromEntries(hero_entries),
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
     floor,
@@ -140,6 +152,67 @@ function draw_charge_ring(context, foot_x, foot_y, charge, ability) {
     fill_annular_sector(context, inner, radius, 0, Math.PI * 2, SLASH_COLOR_WHITE);
     context.restore();
   }
+}
+
+function draw_multishot_telegraph(context, foot_x, foot_y, player, charge, ability) {
+  if (!ability || charge.phase !== "charging" || charge.arrow_count <= 0) return;
+  const angles = compute_multishot_angles(player.aim_angle, charge.arrow_count, ability.arc_degrees);
+  const half_arc = half_arc_radians(ability.arc_degrees);
+
+  context.save();
+  context.globalAlpha = MULTISHOT_TELEGRAPH_ALPHA;
+  context.translate(foot_x, foot_y);
+  context.scale(1, PROJECTION_Y);
+  context.strokeStyle = SLASH_COLOR_WHITE;
+  context.lineWidth = 2;
+
+  context.beginPath();
+  context.arc(0, 0, MULTISHOT_TELEGRAPH_RADIUS, player.aim_angle - half_arc, player.aim_angle + half_arc);
+  context.stroke();
+
+  context.strokeStyle = SLASH_COLOR_STEEL;
+  context.lineWidth = 1.5;
+  for (const angle of angles) {
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(Math.cos(angle) * MULTISHOT_TELEGRAPH_RADIUS, Math.sin(angle) * MULTISHOT_TELEGRAPH_RADIUS);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function draw_projectiles(context, projectiles) {
+  if (projectiles.length === 0) return;
+  context.save();
+  context.strokeStyle = ARROW_COLOR;
+  context.fillStyle = ARROW_COLOR;
+  context.lineWidth = 2;
+  for (const projectile of projectiles) {
+    const tip_x = projectile.x;
+    const tip_y = projectile.y * PROJECTION_Y - ARROW_DRAW_HEIGHT;
+    const dir_x = Math.cos(projectile.angle);
+    const dir_y = Math.sin(projectile.angle) * PROJECTION_Y;
+    const len = Math.hypot(dir_x, dir_y) || 1;
+    const ux = dir_x / len;
+    const uy = dir_y / len;
+    const tail_x = tip_x - ux * ARROW_LENGTH;
+    const tail_y = tip_y - uy * ARROW_LENGTH;
+
+    context.beginPath();
+    context.moveTo(tail_x, tail_y);
+    context.lineTo(tip_x, tip_y);
+    context.stroke();
+
+    const perp_x = -uy;
+    const perp_y = ux;
+    context.beginPath();
+    context.moveTo(tip_x, tip_y);
+    context.lineTo(tip_x - ux * ARROW_HEAD_LENGTH + perp_x * 3, tip_y - uy * ARROW_HEAD_LENGTH + perp_y * 3);
+    context.lineTo(tip_x - ux * ARROW_HEAD_LENGTH - perp_x * 3, tip_y - uy * ARROW_HEAD_LENGTH - perp_y * 3);
+    context.closePath();
+    context.fill();
+  }
+  context.restore();
 }
 
 function draw_shadow(context, foot_x, foot_y) {
@@ -220,19 +293,27 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
-function get_player_sprite(player, swing, charge, swing_ability, sprites) {
+function get_player_sprite(player, swing, charge, swing_ability, hero_sprites) {
+  if (hero_sprites.draw && hero_sprites.release) {
+    if (charge.phase === "charging") return hero_sprites.draw;
+    if (charge.phase === "active" || charge.phase === "recovery") return hero_sprites.release;
+    if (swing.phase === "swinging") {
+      return swing.elapsed < swing_ability.windup.duration ? hero_sprites.draw : hero_sprites.release;
+    }
+    return player.is_facing_up ? hero_sprites.idle_back : hero_sprites.idle;
+  }
   if (charge.phase === "charging") {
-    return sprites.hero_basic_attack[0];
+    return hero_sprites.swing[0];
   }
   if (swing.phase !== "swinging") {
-    return player.is_facing_up ? sprites.hero_back : sprites.hero;
+    return player.is_facing_up ? hero_sprites.idle_back : hero_sprites.idle;
   }
   const { start: active_start, end: active_end } = get_active_window(swing_ability);
   const active_mid = (active_start + active_end) / 2;
-  if (swing.elapsed < active_start) return sprites.hero_basic_attack[0];
-  if (swing.elapsed < active_mid) return sprites.hero_basic_attack[1];
-  if (swing.elapsed < active_end) return sprites.hero_basic_attack[2];
-  return sprites.hero_basic_attack[3];
+  if (swing.elapsed < active_start) return hero_sprites.swing[0];
+  if (swing.elapsed < active_mid) return hero_sprites.swing[1];
+  if (swing.elapsed < active_end) return hero_sprites.swing[2];
+  return hero_sprites.swing[3];
 }
 
 function draw_player(context, player, swing, charge, sprites) {
@@ -244,19 +325,24 @@ function draw_player(context, player, swing, charge, sprites) {
   const bob = walk_bob + idle_bob;
   const swing_ability = get_ability(player.def, "basic_attack");
   const charge_ability = get_ability(player.def, "charge_attack");
+  const hero_sprites = sprites.characters[player.def.id];
 
   draw_shadow(context, foot_x, foot_y);
-  draw_slash_sector(context, foot_x, foot_y, swing, swing_ability);
-  draw_charge_ring(context, foot_x, foot_y, charge, charge_ability);
+  if (charge_ability?.kind === "multishot") {
+    draw_multishot_telegraph(context, foot_x, foot_y, player, charge, charge_ability);
+  } else {
+    draw_slash_sector(context, foot_x, foot_y, swing, swing_ability);
+    draw_charge_ring(context, foot_x, foot_y, charge, charge_ability);
+  }
   context.imageSmoothingEnabled = false;
 
   let player_sprite;
   let facing = player.facing;
-  if (charge.phase === "active" || charge.phase === "recovery") {
-    player_sprite = sprites.hero_charge_attack[get_charge_attack_release_frame(charge, sprites.hero_charge_attack.length, charge_ability)];
+  if ((charge.phase === "active" || charge.phase === "recovery") && hero_sprites.spin) {
+    player_sprite = hero_sprites.spin[get_charge_attack_release_frame(charge, hero_sprites.spin.length, charge_ability)];
     facing = 1;
   } else {
-    player_sprite = get_player_sprite(player, swing, charge, swing_ability, sprites);
+    player_sprite = get_player_sprite(player, swing, charge, swing_ability, hero_sprites);
   }
   const scale = player.def.scale;
   const player_width = player_sprite.width * scale;
@@ -271,12 +357,12 @@ function draw_player(context, player, swing, charge, sprites) {
   context.restore();
 }
 
-function draw_hud(context, dummy) {
+function draw_hud(context, state) {
   context.fillStyle = "#cfd6e4";
   context.font = "14px ui-monospace, SFMono-Regular, Menlo, monospace";
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
-  context.fillText(`Hits: ${dummy.hit_count}`, 16, 26);
+  context.fillText(`Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]`, 16, 26);
 }
 
 export function render_game(context, state, sprites, camera) {
@@ -300,7 +386,9 @@ export function render_game(context, state, sprites, camera) {
     draw_dummy(context, state.dummy, sprites);
   }
 
+  draw_projectiles(context, state.projectiles);
+
   context.restore();
 
-  draw_hud(context, state.dummy);
+  draw_hud(context, state);
 }

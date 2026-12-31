@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
-import { CHARACTERS, COWEN, DUMMY } from "./characters/index.js";
+import { CHARACTERS, COWEN, DUMMY, JULIEN, PLAYABLE_CHARACTERS } from "./characters/index.js";
+import { compute_multishot_angles, get_multishot_arrow_count } from "./characters/julien/julien.js";
 import { get_ability, get_ability_duration, get_active_window } from "./combat.js";
 
 const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
@@ -21,7 +22,16 @@ const CHARGE_RECOVERY_DURATION = COWEN_CHARGE_ATTACK.recovery.duration;
 const CHARGE_RELEASE_FRAME_INTERVAL = CHARGE_ACTIVE_DURATION / COWEN.sprites.spin.length;
 const CHARGE_ACTIVE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.active.move_speed_scale;
 const CHARGE_RECOVERY_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery.move_speed_scale;
-import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
+import {
+  compute_movement_vector,
+  create_game_state,
+  release_attack_hold,
+  start_attack_hold,
+  start_swing,
+  switch_character,
+  update_aim,
+  update_game_state,
+} from "./game.js";
 import {
   CAMERA_ZOOM,
   FLOOR_TILE,
@@ -129,6 +139,10 @@ describe("sprites and definitions", () => {
       assert_valid_png(url, 64, 64);
     }
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
+    assert_valid_png(JULIEN.sprites.idle, 64, 64);
+    assert_valid_png(JULIEN.sprites.idle_back, 64, 64);
+    assert_valid_png(JULIEN.sprites.draw, 64, 64);
+    assert_valid_png(JULIEN.sprites.release, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
   });
@@ -679,5 +693,119 @@ describe("hold-to-charge circle attack", () => {
     expect(state.charge.release_radius).toBe(CHARGE_MAX_RADIUS);
     advance_time(state, new Set(), 0.2);
     expect(state.dummy.hit_count).toBe(0);
+  });
+});
+
+describe("julien bow and multishot", () => {
+  const basic = get_ability(JULIEN, "basic_attack");
+  const charge = get_ability(JULIEN, "charge_attack");
+
+  it("fires one arrow projectile straight toward aim, hits dummy for 1 damage, and despawns", () => {
+    const state = create_game_state(JULIEN, DUMMY);
+    state.player.x = state.dummy.x - 100;
+    state.player.y = state.dummy.y;
+    update_aim(state, state.dummy.x, state.dummy.y);
+
+    start_swing(state);
+    advance_time(state, new Set(), basic.windup.duration + 0.01);
+    expect(state.projectiles).toHaveLength(1);
+    const arrow = state.projectiles[0];
+    expect(arrow.vx).toBeCloseTo(basic.projectile_speed, 4);
+    expect(arrow.vy).toBeCloseTo(0, 4);
+
+    advance_time(state, new Set(), 0.3);
+    expect(state.dummy.hit_count).toBe(1);
+    expect(state.dummy.hp).toBe(DUMMY.hp - 1);
+    expect(state.projectiles).toHaveLength(0);
+  });
+
+  it("despawns arrows at max_range and at room bounds", () => {
+    const range_state = create_game_state(JULIEN, DUMMY);
+    range_state.player.x = 100;
+    range_state.player.y = 400;
+    update_aim(range_state, 500, 400);
+    start_swing(range_state);
+    advance_time(range_state, new Set(), basic.windup.duration + 0.01);
+    expect(range_state.projectiles).toHaveLength(1);
+    advance_time(range_state, new Set(), basic.max_range / basic.projectile_speed + 0.05);
+    expect(range_state.projectiles).toHaveLength(0);
+
+    const bounds_state = create_game_state(JULIEN, DUMMY);
+    bounds_state.player.x = ROOM_WORLD_WIDTH - 30;
+    bounds_state.player.y = 400;
+    update_aim(bounds_state, ROOM_WORLD_WIDTH + 100, 400);
+    start_swing(bounds_state);
+    advance_time(bounds_state, new Set(), basic.windup.duration + 0.01);
+    expect(bounds_state.projectiles).toHaveLength(1);
+    advance_time(bounds_state, new Set(), 0.2);
+    expect(bounds_state.projectiles).toHaveLength(0);
+  });
+
+  it("scales multishot stage counts 1 -> 3 -> 5 and spreads arrows evenly around aim", () => {
+    const quick = create_game_state(JULIEN, DUMMY);
+    update_aim(quick, quick.player.x + 100, quick.player.y);
+    start_attack_hold(quick);
+    advance_time(quick, new Set(), charge.hold_threshold - 0.05);
+    expect(release_attack_hold(quick)).toBe("swing");
+    advance_time(quick, new Set(), basic.windup.duration + 0.01);
+    expect(quick.projectiles).toHaveLength(1);
+
+    const mid = create_game_state(JULIEN, DUMMY);
+    update_aim(mid, mid.player.x + 100, mid.player.y);
+    start_attack_hold(mid);
+    advance_time(mid, new Set(), charge.hold_threshold + 0.1);
+    expect(mid.charge.arrow_count).toBe(3);
+    expect(get_multishot_arrow_count(0.1, charge)).toBe(3);
+    expect(compute_multishot_angles(0, 3, 40)).toHaveLength(3);
+    expect(release_attack_hold(mid)).toBe("charge");
+    advance_time(mid, new Set(), 0.02);
+    expect(mid.projectiles).toHaveLength(3);
+    expect(mid.projectiles[1].angle).toBeCloseTo(0, 6);
+
+    const full = create_game_state(JULIEN, DUMMY);
+    update_aim(full, full.player.x + 100, full.player.y);
+    start_attack_hold(full);
+    advance_time(full, new Set(), charge.hold_threshold + charge.windup.duration + 0.05);
+    expect(full.charge.arrow_count).toBe(5);
+    expect(get_multishot_arrow_count(charge.windup.duration, charge)).toBe(5);
+    expect(compute_multishot_angles(0, 5, 40)).toHaveLength(5);
+    expect(release_attack_hold(full)).toBe("charge");
+    advance_time(full, new Set(), 0.02);
+    expect(full.projectiles).toHaveLength(5);
+    expect(full.projectiles[2].angle).toBeCloseTo(0, 6);
+  });
+
+  it("caps multishot volley at 1 hit per target and despawns extra arrows on contact", () => {
+    const state = create_game_state(JULIEN, DUMMY);
+    state.player.x = state.dummy.x - 10;
+    state.player.y = state.dummy.y;
+    update_aim(state, state.dummy.x, state.dummy.y);
+    start_attack_hold(state);
+    advance_time(state, new Set(), charge.hold_threshold + charge.windup.duration + 0.05);
+    release_attack_hold(state);
+    advance_time(state, new Set(), 0.05);
+    expect(state.dummy.hit_count).toBe(1);
+    expect(state.dummy.hp).toBe(DUMMY.hp - 1);
+    expect(state.projectiles).toHaveLength(0);
+  });
+
+  it("switches playable character definition while preserving position and dummy state", () => {
+    expect(PLAYABLE_CHARACTERS).toEqual([COWEN, JULIEN]);
+    const state = create_game_state(COWEN, DUMMY);
+    state.player.x = 180;
+    state.player.y = 220;
+    state.dummy.hit_count = 3;
+    state.dummy.hp = DUMMY.hp - 3;
+    start_swing(state);
+
+    switch_character(state, JULIEN);
+    expect(state.player.def).toBe(JULIEN);
+    expect(state.player.x).toBe(180);
+    expect(state.player.y).toBe(220);
+    expect(state.dummy.hit_count).toBe(3);
+    expect(state.dummy.hp).toBe(DUMMY.hp - 3);
+    expect(state.swing.phase).toBe("idle");
+    expect(state.charge.phase).toBe("idle");
+    expect(state.projectiles).toHaveLength(0);
   });
 });
