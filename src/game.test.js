@@ -5,17 +5,16 @@ import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION, get_ability } fro
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
 import { compute_movement_vector, create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
 import {
-  CANVAS_HEIGHT,
-  CANVAS_WIDTH,
+  CAMERA_ZOOM,
   FLOOR_TILE,
   PROJECTION_Y,
-  ROOM_LEFT,
-  ROOM_PALETTE,
-  ROOM_TOP,
+  ROOM_SCREEN_HEIGHT,
   ROOM_WORLD_HEIGHT,
   ROOM_WORLD_WIDTH,
+  WALL_HEIGHT,
   WALL_TILE,
   client_to_world,
+  compute_camera,
 } from "./world.js";
 
 describe("compute_movement_vector", () => {
@@ -112,20 +111,20 @@ function assert_valid_png(url, expected_width, expected_height) {
 describe("sprites and definitions", () => {
   it("defines valid character sprites for hero, slash, dummy, floor, and wall", () => {
     assert_valid_png(HERO.sprites.idle, 64, 64);
+    assert_valid_png(HERO.sprites.idle_back, 64, 64);
     assert_valid_png(HERO.sprites.swing_0, 64, 64);
     assert_valid_png(HERO.sprites.swing_1, 64, 64);
     assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_grid(HERO.sprites.slash, 24, 28, HERO.palette);
-    assert_valid_grid(DUMMY.sprites.idle, 16, 16, DUMMY.palette);
-    assert_valid_grid(DUMMY.sprites.broken, 16, 16, DUMMY.palette);
-    assert_valid_grid(FLOOR_TILE, 16, 11, ROOM_PALETTE);
-    assert_valid_grid(WALL_TILE, 16, 16, ROOM_PALETTE);
+    assert_valid_png(DUMMY.sprites.idle, 64, 64);
+    assert_valid_png(FLOOR_TILE, 64, 64);
+    assert_valid_png(WALL_TILE, 64, 64);
   });
 
   it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(2);
     expect(HERO.scale).toBe(1);
-    expect(DUMMY.scale).toBe(4);
+    expect(DUMMY.scale).toBe(1);
     for (const character of CHARACTERS) {
       expect(typeof character.id).toBe("string");
       expect(typeof character.name).toBe("string");
@@ -135,7 +134,6 @@ describe("sprites and definitions", () => {
       expect(character.anchor.x).toBeLessThanOrEqual(1);
       expect(character.anchor.y).toBeGreaterThanOrEqual(0);
       expect(character.anchor.y).toBeLessThanOrEqual(1);
-      expect(character.palette).toBeTypeOf("object");
       expect(character.sprites).toBeTypeOf("object");
       for (const entry of Object.values(character.sprites)) {
         if (typeof entry === "string") {
@@ -160,20 +158,67 @@ function advance_time(state, pressed_keys, seconds) {
 }
 
 describe("twin-stick aim and coordinate conversion", () => {
-  it("converts screen coordinates to world coordinates with projection inversion and CSS scaling", () => {
-    const unscaled_rect = { left: 10, top: 20, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
-    const origin = client_to_world(10 + ROOM_LEFT, 20 + ROOM_TOP, unscaled_rect);
-    expect(origin.x).toBeCloseTo(0, 6);
-    expect(origin.y).toBeCloseTo(0, 6);
+  it("converts screen coordinates to world coordinates with camera zoom and projection inversion", () => {
+    const camera = { x: 200, y: 100, zoom: CAMERA_ZOOM, viewport_width: 800, viewport_height: 600 };
+    const unscaled_rect = { left: 0, top: 0, width: 800, height: 600 };
+    const center = client_to_world(400, 300, unscaled_rect, camera);
+    expect(center.x).toBeCloseTo(200, 6);
+    expect(center.y).toBeCloseTo(100 / PROJECTION_Y, 6);
 
-    const projected = client_to_world(10 + ROOM_LEFT + 120, 20 + ROOM_TOP + 100 * PROJECTION_Y, unscaled_rect);
-    expect(projected.x).toBeCloseTo(120, 6);
-    expect(projected.y).toBeCloseTo(100, 6);
+    const offset = client_to_world(400 + 80 * CAMERA_ZOOM, 300 + 50 * PROJECTION_Y * CAMERA_ZOOM, unscaled_rect, camera);
+    expect(offset.x).toBeCloseTo(280, 6);
+    expect(offset.y).toBeCloseTo(100 / PROJECTION_Y + 50, 6);
 
-    const scaled_rect = { left: 50, top: 40, width: CANVAS_WIDTH / 2, height: CANVAS_HEIGHT / 2 };
-    const scaled = client_to_world(50 + (ROOM_LEFT + 80) / 2, 40 + (ROOM_TOP + 64 * PROJECTION_Y) / 2, scaled_rect);
-    expect(scaled.x).toBeCloseTo(80, 6);
-    expect(scaled.y).toBeCloseTo(64, 6);
+    const scaled_rect = { left: 10, top: 20, width: 400, height: 300 };
+    const scaled = client_to_world(10 + 200, 20 + 150, scaled_rect, camera);
+    expect(scaled.x).toBeCloseTo(200, 6);
+    expect(scaled.y).toBeCloseTo(100 / PROJECTION_Y, 6);
+  });
+
+  it("centers camera when viewport exceeds room and clamps to room edges when smaller", () => {
+    const state = create_game_state();
+    const wide = compute_camera(state.player, 1920, 1080, CAMERA_ZOOM);
+    expect(wide.x).toBeCloseTo(ROOM_WORLD_WIDTH / 2, 6);
+    expect(wide.y).toBeCloseTo((-WALL_HEIGHT + ROOM_SCREEN_HEIGHT) / 2, 6);
+
+    state.player.x = 0;
+    state.player.y = 0;
+    const clamped = compute_camera(state.player, 640, 480, CAMERA_ZOOM);
+    expect(clamped.x).toBeCloseTo(160, 6);
+    expect(clamped.y).toBeCloseTo(-WALL_HEIGHT + 120, 6);
+  });
+
+  it("toggles is_facing_up with hysteresis when aiming up and back down", () => {
+    const state = create_game_state();
+    expect(state.player.is_facing_up).toBe(false);
+
+    update_aim(state, state.player.x, state.player.y - 100);
+    expect(state.player.is_facing_up).toBe(true);
+
+    // Stay in hysteresis band (-30 deg = -0.167*PI)
+    const band_angle = -Math.PI * 0.17;
+    update_aim(state, state.player.x + Math.cos(band_angle) * 100, state.player.y + Math.sin(band_angle) * 100);
+    expect(state.player.is_facing_up).toBe(true);
+
+    // Exit band (0 deg = straight right)
+    update_aim(state, state.player.x + 100, state.player.y);
+    expect(state.player.is_facing_up).toBe(false);
+  });
+
+  it("advances idle_time when standing still and resets it when moving or swinging", () => {
+    const state = create_game_state();
+    update_game_state(state, new Set(), 0.05);
+    expect(state.player.idle_time).toBeGreaterThan(0);
+
+    update_game_state(state, new Set(["KeyD"]), 0.05);
+    expect(state.player.idle_time).toBe(0);
+
+    update_game_state(state, new Set(), 0.05);
+    expect(state.player.idle_time).toBeGreaterThan(0);
+
+    start_swing(state);
+    update_game_state(state, new Set(), 0.05);
+    expect(state.player.idle_time).toBe(0);
   });
 
   it("computes world-space aim angle, flips facing from mouse side, and locks facing during swing", () => {

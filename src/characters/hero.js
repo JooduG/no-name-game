@@ -1,3 +1,4 @@
+import idle_back_url from "../assets/sprites/hero/idle_back.png";
 import idle_url from "../assets/sprites/hero/idle.png";
 import swing_0_url from "../assets/sprites/hero/swing_0.png";
 import swing_1_url from "../assets/sprites/hero/swing_1.png";
@@ -17,6 +18,7 @@ export const HERO = {
   },
   sprites: {
     idle: idle_url,
+    idle_back: idle_back_url,
     swing_0: swing_0_url,
     swing_1: swing_1_url,
     swing_2: swing_2_url,

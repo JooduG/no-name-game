@@ -15,6 +15,8 @@ export function create_game_state(hero = HERO, dummy = DUMMY) {
       hp: hero.hp,
       max_hp: hero.hp,
       facing: 1,
+      is_facing_up: false,
+      idle_time: 0,
       aim_angle: 0,
       walk_phase: 0,
       is_moving: false,
@@ -39,8 +41,16 @@ export function update_aim(state, world_x, world_y) {
   if (dx === 0 && dy === 0) return;
 
   state.player.aim_angle = Math.atan2(dy, dx);
-  if (state.swing.phase !== "swinging" && dx !== 0) {
-    state.player.facing = dx < 0 ? -1 : 1;
+  if (state.swing.phase !== "swinging") {
+    if (dx !== 0) {
+      state.player.facing = dx < 0 ? -1 : 1;
+    }
+    const angle = state.player.aim_angle;
+    if (!state.player.is_facing_up && angle > -Math.PI * 0.8 && angle < -Math.PI * 0.2) {
+      state.player.is_facing_up = true;
+    } else if (state.player.is_facing_up && (angle <= -Math.PI * 0.85 || angle >= -Math.PI * 0.15)) {
+      state.player.is_facing_up = false;
+    }
   }
 }
 
@@ -110,6 +120,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   if (state.swing.phase === "swinging") {
     player.is_moving = false;
     player.walk_phase = 0;
+    player.idle_time = 0;
   } else {
     const direction = compute_movement_vector(pressed_keys);
     const is_moving = direction.x !== 0 || direction.y !== 0;
@@ -120,8 +131,10 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
       player.x += direction.x * player.def.speed * clamped_delta;
       player.y += direction.y * player.def.speed * clamped_delta;
       player.walk_phase += clamped_delta * 10;
+      player.idle_time = 0;
     } else {
       player.walk_phase = 0;
+      player.idle_time += clamped_delta;
     }
 
     clamp_to_room(player, player.def.radius);

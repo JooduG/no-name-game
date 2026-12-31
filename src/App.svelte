@@ -3,7 +3,7 @@
   import { DUMMY, HERO } from "./characters/index.js";
   import { create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
   import { load_game_sprites, render_game } from "./render.js";
-  import { CANVAS_HEIGHT, CANVAS_WIDTH, client_to_world } from "./world.js";
+  import { client_to_world, compute_camera } from "./world.js";
 
   let canvas_element = null;
 
@@ -11,15 +11,23 @@
     if (!canvas_element) return;
 
     const context = canvas_element.getContext("2d");
-    context.imageSmoothingEnabled = false;
-
     const state = create_game_state(HERO, DUMMY);
     const pressed_keys = new SvelteSet();
     let frame_id = 0;
     let previous_time = performance.now();
-    let mouse_world = null;
+    let last_pointer = null;
     let sprites = null;
     let is_cancelled = false;
+
+    function resize_canvas() {
+      canvas_element.width = window.innerWidth;
+      canvas_element.height = window.innerHeight;
+      context.imageSmoothingEnabled = false;
+    }
+
+    function get_camera() {
+      return compute_camera(state.player, canvas_element.width, canvas_element.height);
+    }
 
     function handle_key_down(event) {
       if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD") {
@@ -28,14 +36,16 @@
     }
 
     function handle_pointer_move(event) {
-      mouse_world = client_to_world(event.clientX, event.clientY, canvas_element.getBoundingClientRect());
-      update_aim(state, mouse_world.x, mouse_world.y);
+      last_pointer = { x: event.clientX, y: event.clientY };
+      const world = client_to_world(event.clientX, event.clientY, canvas_element.getBoundingClientRect(), get_camera());
+      update_aim(state, world.x, world.y);
     }
 
     function handle_pointer_down(event) {
       if (event.button !== 0) return;
-      mouse_world = client_to_world(event.clientX, event.clientY, canvas_element.getBoundingClientRect());
-      update_aim(state, mouse_world.x, mouse_world.y);
+      last_pointer = { x: event.clientX, y: event.clientY };
+      const world = client_to_world(event.clientX, event.clientY, canvas_element.getBoundingClientRect(), get_camera());
+      update_aim(state, world.x, world.y);
       start_swing(state);
     }
 
@@ -51,14 +61,18 @@
       const delta_seconds = (now - previous_time) / 1000;
       previous_time = now;
 
-      if (mouse_world) {
-        update_aim(state, mouse_world.x, mouse_world.y);
+      const camera = get_camera();
+      if (last_pointer) {
+        const world = client_to_world(last_pointer.x, last_pointer.y, canvas_element.getBoundingClientRect(), camera);
+        update_aim(state, world.x, world.y);
       }
       update_game_state(state, pressed_keys, delta_seconds);
-      render_game(context, state, sprites);
+      render_game(context, state, sprites, camera);
       frame_id = requestAnimationFrame(tick);
     }
 
+    resize_canvas();
+    window.addEventListener("resize", resize_canvas);
     window.addEventListener("keydown", handle_key_down);
     window.addEventListener("keyup", handle_key_up);
     window.addEventListener("blur", handle_blur);
@@ -69,13 +83,14 @@
       if (is_cancelled) return;
       sprites = loaded_sprites;
       previous_time = performance.now();
-      render_game(context, state, sprites);
+      render_game(context, state, sprites, get_camera());
       frame_id = requestAnimationFrame(tick);
     });
 
     return () => {
       is_cancelled = true;
       cancelAnimationFrame(frame_id);
+      window.removeEventListener("resize", resize_canvas);
       window.removeEventListener("keydown", handle_key_down);
       window.removeEventListener("keyup", handle_key_up);
       window.removeEventListener("blur", handle_blur);
@@ -85,38 +100,21 @@
   });
 </script>
 
-<main class="stage">
-  <canvas
-    bind:this={canvas_element}
-    class="game-canvas"
-    width={CANVAS_WIDTH}
-    height={CANVAS_HEIGHT}
-    style="width: {CANVAS_WIDTH}px; height: {CANVAS_HEIGHT}px;"
-    aria-label="Game canvas"
-  ></canvas>
-</main>
+<canvas bind:this={canvas_element} class="game-canvas" aria-label="Game canvas"></canvas>
 
 <style>
   :global(body) {
     margin: 0;
-    background: #101218;
+    overflow: hidden;
+    background: #14171f;
     color: #e8ecf2;
     font-family: system-ui, sans-serif;
   }
 
-  .stage {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    box-sizing: border-box;
-  }
-
   .game-canvas {
     display: block;
-    border-radius: 6px;
-    box-shadow: 0 20px 50px rgb(0 0 0 / 50%);
+    width: 100vw;
+    height: 100vh;
     image-rendering: pixelated;
     cursor: crosshair;
   }
