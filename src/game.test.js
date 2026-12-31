@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION, get_ability } from "./abilities.js";
+import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION, SWING_HALF_ARC, get_ability } from "./abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
 import { compute_movement_vector, create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
 import {
@@ -99,14 +99,13 @@ function assert_valid_png(url, expected_width, expected_height) {
 }
 
 describe("sprites and definitions", () => {
-  it("defines valid character sprites for hero, slash, dummy, floor, and wall", () => {
+  it("defines valid character sprites for hero, dummy, floor, and wall", () => {
     assert_valid_png(HERO.sprites.idle, 64, 64);
     assert_valid_png(HERO.sprites.idle_back, 64, 64);
     assert_valid_png(HERO.sprites.swing_0, 64, 64);
     assert_valid_png(HERO.sprites.swing_1, 64, 64);
     assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_png(HERO.sprites.swing_3, 64, 64);
-    assert_valid_png(HERO.sprites.slash, 64, 64);
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
@@ -268,6 +267,7 @@ describe("sword swing and target dummy", () => {
     expect(SWING_ACTIVE_START).toBe(0.16);
     expect(SWING_ACTIVE_END).toBe(0.3);
     expect(SWING_DURATION).toBe(0.45);
+    expect(SWING_HALF_ARC).toBeCloseTo((7 * Math.PI) / 36, 6);
     expect(get_ability(HERO, "swing").cooldown).toBe(0.18);
   });
 
@@ -327,16 +327,26 @@ describe("sword swing and target dummy", () => {
     }
   });
 
-  it("misses when dummy is outside the 60-degree half-arc", () => {
-    const state = create_game_state();
-    state.player.x = state.dummy.x - 40;
-    state.player.y = state.dummy.y;
-    // Aim straight up (90 degrees away from dummy to the right)
-    update_aim(state, state.player.x, state.player.y - 40);
+  it("hits at 30 degrees and misses at 40 degrees off aim within reach", () => {
+    const distance = 50;
 
-    start_swing(state);
-    advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
-    expect(state.dummy.hit_count).toBe(0);
+    const hit_state = create_game_state();
+    hit_state.player.x = hit_state.dummy.x - distance;
+    hit_state.player.y = hit_state.dummy.y;
+    const hit_angle = (30 * Math.PI) / 180;
+    update_aim(hit_state, hit_state.player.x + Math.cos(hit_angle) * distance, hit_state.player.y + Math.sin(hit_angle) * distance);
+    start_swing(hit_state);
+    advance_time(hit_state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
+    expect(hit_state.dummy.hit_count).toBe(1);
+
+    const miss_state = create_game_state();
+    miss_state.player.x = miss_state.dummy.x - distance;
+    miss_state.player.y = miss_state.dummy.y;
+    const miss_angle = (40 * Math.PI) / 180;
+    update_aim(miss_state, miss_state.player.x + Math.cos(miss_angle) * distance, miss_state.player.y + Math.sin(miss_angle) * distance);
+    start_swing(miss_state);
+    advance_time(miss_state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
+    expect(miss_state.dummy.hit_count).toBe(0);
   });
 
   it("locks swing aim angle at start so moving mouse mid-swing does not steer it", () => {

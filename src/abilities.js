@@ -1,7 +1,7 @@
 export const SWING_DURATION = 0.45;
 export const SWING_ACTIVE_START = 0.16;
 export const SWING_ACTIVE_END = 0.3;
-export const SWING_HALF_ARC = Math.PI / 3;
+export const SWING_HALF_ARC = (7 * Math.PI) / 36;
 
 export function get_ability(character, id) {
   return character.abilities?.find((entry) => entry.id === id);
