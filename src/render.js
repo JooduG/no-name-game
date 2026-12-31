@@ -1,4 +1,4 @@
-import { SWING_ACTIVE_END, SWING_ACTIVE_START, is_swing_active } from "./abilities.js";
+import { SWING_ACTIVE_END, SWING_ACTIVE_START } from "./abilities.js";
 import { load_image, make_white_silhouette } from "./sprites.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world.js";
 
@@ -6,11 +6,12 @@ const SHADOW_RADIUS_X = 24;
 const SHADOW_RADIUS_Y = 8;
 const SHADOW_COLOR = "rgba(10, 12, 16, 0.42)";
 
-const SLASH_DRAW_SCALE = 1;
-const SLASH_OFFSET_START = 46;
-const SLASH_DRIFT_DISTANCE = 14;
+const SLASH_DRAW_SCALE = 0.75;
+const SLASH_OFFSET_START = 48;
+const SLASH_DRIFT_DISTANCE = 7;
 const SLASH_ALPHA_START = 0.95;
-const SLASH_ALPHA_END = 0.3;
+const SLASH_ALPHA_ACTIVE_END = 0.45;
+const SLASH_LINGER_END = 0.4;
 
 export async function load_game_sprites(hero, dummy) {
   const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, slash, dummy_idle, floor, wall] = await Promise.all([
@@ -149,14 +150,23 @@ function draw_player(context, player, swing, sprites) {
   context.drawImage(hero_sprite, draw_x, draw_y, hero_width, hero_height);
   context.restore();
 
-  if (is_swing_active(swing)) {
-    const t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_START) / (SWING_ACTIVE_END - SWING_ACTIVE_START), 0), 1);
+  if (swing.phase === "swinging" && swing.elapsed >= SWING_ACTIVE_START && swing.elapsed < SLASH_LINGER_END) {
+    let slash_offset;
+    let slash_alpha;
+    if (swing.elapsed < SWING_ACTIVE_END) {
+      const t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_START) / (SWING_ACTIVE_END - SWING_ACTIVE_START), 0), 1);
+      slash_offset = SLASH_OFFSET_START + SLASH_DRIFT_DISTANCE * t;
+      slash_alpha = SLASH_ALPHA_START + (SLASH_ALPHA_ACTIVE_END - SLASH_ALPHA_START) * t;
+    } else {
+      const linger_t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_END) / (SLASH_LINGER_END - SWING_ACTIVE_END), 0), 1);
+      slash_offset = SLASH_OFFSET_START + SLASH_DRIFT_DISTANCE;
+      slash_alpha = SLASH_ALPHA_ACTIVE_END * (1 - linger_t);
+    }
     const screen_angle = Math.atan2(Math.sin(swing.aim_angle) * PROJECTION_Y, Math.cos(swing.aim_angle));
-    const slash_width = sprites.slash.width * SLASH_DRAW_SCALE;
-    const slash_height = sprites.slash.height * SLASH_DRAW_SCALE;
-    const slash_offset = SLASH_OFFSET_START + SLASH_DRIFT_DISTANCE * t;
+    const slash_width = Math.round(sprites.slash.width * SLASH_DRAW_SCALE);
+    const slash_height = Math.round(sprites.slash.height * SLASH_DRAW_SCALE);
     context.save();
-    context.globalAlpha = SLASH_ALPHA_START + (SLASH_ALPHA_END - SLASH_ALPHA_START) * t;
+    context.globalAlpha = slash_alpha;
     context.translate(foot_x, foot_y - bob - Math.round(hero_height * 0.45));
     context.rotate(screen_angle);
     context.imageSmoothingEnabled = false;
