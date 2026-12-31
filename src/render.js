@@ -296,11 +296,11 @@ function draw_dummy(context, dummy, sprites) {
 export function get_player_sprite(player, swing, charge, swing_ability, charge_ability, hero_sprites) {
   if (hero_sprites.draw && hero_sprites.release) {
     if (charge.phase === "charging") {
-      if (charge_ability && charge.shot_count >= charge_ability.max_shots && hero_sprites.volley_draw) {
-        return hero_sprites.volley_draw;
-      }
       if (player.is_facing_up && hero_sprites.draw_back) {
         return hero_sprites.draw_back;
+      }
+      if (charge_ability && charge.shot_count >= charge_ability.max_shots && hero_sprites.volley_draw) {
+        return hero_sprites.volley_draw;
       }
       return hero_sprites.draw;
     }

@@ -824,7 +824,7 @@ describe("julien bow and multishot", () => {
     state.player.is_facing_up = false;
     expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("volley_draw");
     state.player.is_facing_up = true;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("volley_draw");
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("draw_back");
 
     state.charge.phase = "active";
     expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("release");
