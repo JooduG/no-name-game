@@ -1,4 +1,4 @@
-import { SWING_ACTIVE_END, SWING_ACTIVE_START, is_swing_active } from "./abilities.js";
+import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION } from "./abilities.js";
 import { SPRITE_SCALE, bake_sprite, load_image, make_white_silhouette } from "./sprites.js";
 import {
   FLOOR_TILE,
@@ -18,14 +18,13 @@ function resolve_sprite(source, palette) {
 }
 
 export async function load_game_sprites(hero, dummy) {
-  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, slash, dummy_idle, floor, wall] = await Promise.all([
+  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, dummy_idle, floor, wall] = await Promise.all([
     resolve_sprite(hero.sprites.idle, hero.palette),
     resolve_sprite(hero.sprites.idle_back, hero.palette),
     resolve_sprite(hero.sprites.swing_0, hero.palette),
     resolve_sprite(hero.sprites.swing_1, hero.palette),
     resolve_sprite(hero.sprites.swing_2, hero.palette),
     resolve_sprite(hero.sprites.swing_3, hero.palette),
-    resolve_sprite(hero.sprites.slash, hero.palette),
     resolve_sprite(dummy.sprites.idle, dummy.palette),
     resolve_sprite(FLOOR_TILE),
     resolve_sprite(WALL_TILE),
@@ -34,7 +33,6 @@ export async function load_game_sprites(hero, dummy) {
     hero: hero_idle,
     hero_back,
     hero_swing: [swing_0, swing_1, swing_2, swing_3],
-    slash,
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
     floor,
@@ -116,15 +114,58 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
+function get_swing_frame_index(swing) {
+  const active_mid = (SWING_ACTIVE_START + SWING_ACTIVE_END) / 2;
+  if (swing.elapsed < SWING_ACTIVE_START) return 0;
+  if (swing.elapsed < active_mid) return 1;
+  if (swing.elapsed < SWING_ACTIVE_END) return 2;
+  return 3;
+}
+
+function get_trail_alpha(swing, frame_index) {
+  if (frame_index === 1) return 0.75;
+  if (frame_index === 2) return 0.55;
+  if (frame_index === 3) {
+    const progress = (swing.elapsed - SWING_ACTIVE_END) / (SWING_DURATION - SWING_ACTIVE_END);
+    return Math.max(0, 0.35 * (1 - progress));
+  }
+  return 0;
+}
+
+function draw_blade_trail(context, trail, alpha, draw_x, draw_y, scale) {
+  if (!trail || alpha <= 0) return;
+
+  const gx = draw_x + (trail.guard.x + 0.5) * scale;
+  const gy = draw_y + (trail.guard.y + 0.5) * scale;
+  const tx = draw_x + (trail.tip.x + 0.5) * scale;
+  const ty = draw_y + (trail.tip.y + 0.5) * scale;
+  const cx = (gx + tx) / 2 + trail.bulge.x * scale;
+  const cy = (gy + ty) / 2 + trail.bulge.y * scale;
+
+  context.save();
+  context.globalAlpha = alpha;
+  context.beginPath();
+  context.moveTo(gx, gy);
+  context.lineTo(tx, ty);
+  context.quadraticCurveTo(cx, cy, gx, gy);
+  context.closePath();
+  context.fillStyle = "#eef4fa";
+  context.fill();
+
+  context.beginPath();
+  context.moveTo(tx, ty);
+  context.quadraticCurveTo(cx, cy, gx, gy);
+  context.strokeStyle = "#9fb0c2";
+  context.lineWidth = 1.5 * scale;
+  context.stroke();
+  context.restore();
+}
+
 function get_hero_sprite(player, swing, sprites) {
   if (swing.phase !== "swinging") {
     return player.is_facing_up ? sprites.hero_back : sprites.hero;
   }
-  const active_mid = (SWING_ACTIVE_START + SWING_ACTIVE_END) / 2;
-  if (swing.elapsed < SWING_ACTIVE_START) return sprites.hero_swing[0];
-  if (swing.elapsed < active_mid) return sprites.hero_swing[1];
-  if (swing.elapsed < SWING_ACTIVE_END) return sprites.hero_swing[2];
-  return sprites.hero_swing[3];
+  return sprites.hero_swing[get_swing_frame_index(swing)];
 }
 
 function draw_player(context, player, swing, sprites) {
@@ -150,12 +191,11 @@ function draw_player(context, player, swing, sprites) {
   context.scale(player.facing, 1);
   context.imageSmoothingEnabled = false;
   context.drawImage(hero_sprite, draw_x, draw_y, hero_width, hero_height);
-  if (is_swing_active(swing)) {
-    const slash_width = sprites.slash.width * scale;
-    const slash_height = sprites.slash.height * scale;
-    const slash_x = -Math.round(slash_width * player.def.anchor.x);
-    const slash_y = -Math.round(slash_height * player.def.anchor.y);
-    context.drawImage(sprites.slash, slash_x, slash_y, slash_width, slash_height);
+  if (swing.phase === "swinging") {
+    const frame_index = get_swing_frame_index(swing);
+    const trail = player.def.swing_trails?.[frame_index];
+    const alpha = get_trail_alpha(swing, frame_index);
+    draw_blade_trail(context, trail, alpha, draw_x, draw_y, scale);
   }
   context.restore();
 }
