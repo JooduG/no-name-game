@@ -1,5 +1,5 @@
-import { check_swing_hit, compute_charge_radius, fire_charge_attack } from "./characters/hero/hero.js";
-import { DUMMY, HERO } from "./characters/index.js";
+import { check_swing_hit, compute_charge_radius, fire_charge_attack } from "./characters/cowen/cowen.js";
+import { COWEN, DUMMY } from "./characters/index.js";
 import { get_ability } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
@@ -7,7 +7,7 @@ const MAX_DELTA_SECONDS = 0.05;
 export const DUMMY_X = 460;
 export const DUMMY_Y = 256;
 
-export function create_game_state(hero = HERO, dummy = DUMMY) {
+export function create_game_state(hero = COWEN, dummy = DUMMY) {
   return {
     player: {
       def: hero,
@@ -27,7 +27,7 @@ export function create_game_state(hero = HERO, dummy = DUMMY) {
       phase: "idle",
       hold_elapsed: 0,
       elapsed: 0,
-      radius: get_ability(hero, "charge").min_radius,
+      radius: get_ability(hero, "charge_attack").min_radius,
       cooldown: 0,
       release_elapsed: 0,
       release_radius: 0,
@@ -79,7 +79,7 @@ export function start_attack_hold(state) {
   state.charge.phase = "holding";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
-  state.charge.radius = get_ability(state.player.def, "charge").min_radius;
+  state.charge.radius = get_ability(state.player.def, "charge_attack").min_radius;
   return true;
 }
 
@@ -97,7 +97,7 @@ export function release_attack_hold(state) {
     charge.release_elapsed = 0;
     charge.release_base_facing = state.player.facing;
     charge.phase = "releasing";
-    charge.cooldown = get_ability(state.player.def, "charge").cooldown;
+    charge.cooldown = get_ability(state.player.def, "charge_attack").cooldown;
     charge.hold_elapsed = 0;
     charge.elapsed = 0;
     return "charge";
@@ -145,7 +145,7 @@ function advance_dummy_timers(dummy, delta) {
 }
 
 function advance_swing(swing, player, delta) {
-  const ability = get_ability(player.def, "swing");
+  const ability = get_ability(player.def, "basic_attack");
   if (swing.phase === "swinging") {
     swing.elapsed += delta;
     if (swing.elapsed >= ability.duration) {
@@ -163,7 +163,7 @@ function advance_swing(swing, player, delta) {
 }
 
 function advance_charge(charge, player, delta) {
-  const ability = get_ability(player.def, "charge");
+  const ability = get_ability(player.def, "charge_attack");
   if (charge.phase === "holding") {
     charge.hold_elapsed += delta;
     if (charge.hold_elapsed >= ability.hold_threshold) {
@@ -193,7 +193,7 @@ function advance_charge(charge, player, delta) {
 export function update_game_state(state, pressed_keys, delta_seconds) {
   const clamped_delta = Math.min(Math.max(delta_seconds, 0), MAX_DELTA_SECONDS);
   const player = state.player;
-  const charge_ability = get_ability(player.def, "charge");
+  const charge_ability = get_ability(player.def, "charge_attack");
 
   advance_dummy_timers(state.dummy, clamped_delta);
   advance_swing(state.swing, player, clamped_delta);

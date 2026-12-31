@@ -10,9 +10,9 @@ import swing_1_url from "./swing_1.png";
 import swing_2_url from "./swing_2.png";
 import swing_3_url from "./swing_3.png";
 
-export const HERO = {
-  id: "hero",
-  name: "Hero",
+export const COWEN = {
+  id: "cowen",
+  name: "Cowen",
   hp: 10,
   speed: 240,
   scale: 1,
@@ -29,7 +29,7 @@ export const HERO = {
   },
   abilities: [
     {
-      id: "swing",
+      id: "basic_attack",
       damage: 1,
       cooldown: 0.18,
       reach: 68,
@@ -39,7 +39,7 @@ export const HERO = {
       half_arc: (7 * Math.PI) / 36,
     },
     {
-      id: "charge",
+      id: "charge_attack",
       damage: 1,
       cooldown: 0.6,
       hold_threshold: 0.25,
@@ -55,19 +55,19 @@ export const HERO = {
   ],
 };
 
-const HERO_SWING = get_ability(HERO, "swing");
-const HERO_CHARGE = get_ability(HERO, "charge");
+const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
+const COWEN_CHARGE_ATTACK = get_ability(COWEN, "charge_attack");
 
-export function is_swing_active(swing, ability = HERO_SWING) {
+export function is_swing_active(swing, ability = COWEN_BASIC_ATTACK) {
   return swing.phase === "swinging" && swing.elapsed >= ability.active_start && swing.elapsed < ability.active_end;
 }
 
-export function compute_charge_radius(charge_elapsed, ability = HERO_CHARGE) {
+export function compute_charge_radius(charge_elapsed, ability = COWEN_CHARGE_ATTACK) {
   const t = Math.min(Math.max(charge_elapsed / ability.grow_duration, 0), 1);
   return ability.min_radius + (ability.max_radius - ability.min_radius) * t;
 }
 
-export function get_charge_release_frame(charge, frame_count = 4, ability = HERO_CHARGE) {
+export function get_charge_release_frame(charge, frame_count = 4, ability = COWEN_CHARGE_ATTACK) {
   const start = charge.release_base_facing < 0 ? 2 : 0;
   const step = Math.min(Math.floor(charge.release_elapsed / ability.release_frame_interval), frame_count - 1);
   return (start + step) % frame_count;
@@ -75,7 +75,7 @@ export function get_charge_release_frame(charge, frame_count = 4, ability = HERO
 
 export function fire_charge_attack(state, radius) {
   const { player, dummy } = state;
-  const ability = get_ability(player.def, "charge");
+  const ability = get_ability(player.def, "charge_attack");
   if (!ability || dummy.hp === 0) return false;
   if (Math.hypot(dummy.x - player.x, dummy.y - player.y) > radius) return false;
   apply_hit(dummy, ability.damage);
@@ -84,7 +84,7 @@ export function fire_charge_attack(state, radius) {
 
 export function check_swing_hit(state) {
   const { player, swing, dummy } = state;
-  const ability = get_ability(player.def, "swing");
+  const ability = get_ability(player.def, "basic_attack");
   if (!ability || !is_swing_active(swing, ability) || swing.has_hit || dummy.hp === 0) return;
   if (!is_in_arc(player, swing.aim_angle, dummy, ability.reach, ability.half_arc)) return;
 

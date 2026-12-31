@@ -1,5 +1,5 @@
+import { COWEN } from "./cowen/cowen.js";
 import { DUMMY } from "./dummy/dummy.js";
-import { HERO } from "./hero/hero.js";
 
-export { HERO, DUMMY };
-export const CHARACTERS = [HERO, DUMMY];
+export { COWEN, DUMMY };
+export const CHARACTERS = [COWEN, DUMMY];

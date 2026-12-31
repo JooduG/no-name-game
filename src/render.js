@@ -1,4 +1,4 @@
-import { get_charge_release_frame } from "./characters/hero/hero.js";
+import { get_charge_release_frame } from "./characters/cowen/cowen.js";
 import { get_ability } from "./combat.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
@@ -237,8 +237,8 @@ function draw_player(context, player, swing, charge, sprites) {
   const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "releasing";
   const idle_bob = !player.is_moving && !is_busy ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
   const bob = walk_bob + idle_bob;
-  const swing_ability = get_ability(player.def, "swing");
-  const charge_ability = get_ability(player.def, "charge");
+  const swing_ability = get_ability(player.def, "basic_attack");
+  const charge_ability = get_ability(player.def, "charge_attack");
 
   draw_shadow(context, foot_x, foot_y);
   draw_slash_sector(context, foot_x, foot_y, swing, swing_ability);

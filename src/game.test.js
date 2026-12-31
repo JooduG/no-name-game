@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { get_charge_release_frame } from "./characters/hero/hero.js";
-import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
+import { get_charge_release_frame } from "./characters/cowen/cowen.js";
+import { CHARACTERS, COWEN, DUMMY } from "./characters/index.js";
 import { get_ability } from "./combat.js";
 
-const HERO_SWING = get_ability(HERO, "swing");
-const HERO_CHARGE = get_ability(HERO, "charge");
+const HERO_SWING = get_ability(COWEN, "basic_attack");
+const HERO_CHARGE = get_ability(COWEN, "charge_attack");
 const SWING_DURATION = HERO_SWING.duration;
 const SWING_ACTIVE_START = HERO_SWING.active_start;
 const SWING_ACTIVE_END = HERO_SWING.active_end;
@@ -85,14 +85,14 @@ describe("update_game_state", () => {
     for (let i = 0; i < 200; i += 1) {
       update_game_state(state, new Set(["KeyA", "KeyW"]), 0.05);
     }
-    expect(state.player.x).toBe(HERO.radius.x);
-    expect(state.player.y).toBe(HERO.radius.y);
+    expect(state.player.x).toBe(COWEN.radius.x);
+    expect(state.player.y).toBe(COWEN.radius.y);
 
     for (let i = 0; i < 200; i += 1) {
       update_game_state(state, new Set(["KeyD", "KeyS"]), 0.05);
     }
-    expect(state.player.x).toBe(ROOM_WORLD_WIDTH - HERO.radius.x);
-    expect(state.player.y).toBe(ROOM_WORLD_HEIGHT - HERO.radius.y);
+    expect(state.player.x).toBe(ROOM_WORLD_WIDTH - COWEN.radius.x);
+    expect(state.player.y).toBe(ROOM_WORLD_HEIGHT - COWEN.radius.y);
   });
 });
 
@@ -117,14 +117,14 @@ function assert_valid_png(url, expected_width, expected_height) {
 
 describe("sprites and definitions", () => {
   it("defines valid character sprites for hero, dummy, floor, and wall", () => {
-    assert_valid_png(HERO.sprites.idle, 64, 64);
-    assert_valid_png(HERO.sprites.idle_back, 64, 64);
-    assert_valid_png(HERO.sprites.swing_0, 64, 64);
-    assert_valid_png(HERO.sprites.swing_1, 64, 64);
-    assert_valid_png(HERO.sprites.swing_2, 64, 64);
-    assert_valid_png(HERO.sprites.swing_3, 64, 64);
-    expect(HERO.sprites.spin).toHaveLength(4);
-    for (const url of HERO.sprites.spin) {
+    assert_valid_png(COWEN.sprites.idle, 64, 64);
+    assert_valid_png(COWEN.sprites.idle_back, 64, 64);
+    assert_valid_png(COWEN.sprites.swing_0, 64, 64);
+    assert_valid_png(COWEN.sprites.swing_1, 64, 64);
+    assert_valid_png(COWEN.sprites.swing_2, 64, 64);
+    assert_valid_png(COWEN.sprites.swing_3, 64, 64);
+    expect(COWEN.sprites.spin).toHaveLength(4);
+    for (const url of COWEN.sprites.spin) {
       assert_valid_png(url, 64, 64);
     }
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
@@ -134,7 +134,7 @@ describe("sprites and definitions", () => {
 
   it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(2);
-    expect(HERO.scale).toBe(1);
+    expect(COWEN.scale).toBe(1);
     expect(DUMMY.scale).toBe(1);
     for (const character of CHARACTERS) {
       expect(typeof character.id).toBe("string");
@@ -256,7 +256,7 @@ describe("twin-stick aim and coordinate conversion", () => {
 });
 
 describe("sword swing and target dummy", () => {
-  const swing_cooldown = get_ability(HERO, "swing").cooldown;
+  const swing_cooldown = get_ability(COWEN, "basic_attack").cooldown;
 
   it("transitions idle -> swinging -> cooldown -> idle and blocks restart until idle", () => {
     const state = create_game_state();
@@ -296,7 +296,7 @@ describe("sword swing and target dummy", () => {
     expect(SWING_ACTIVE_END).toBe(0.3);
     expect(SWING_DURATION).toBe(0.45);
     expect(SWING_HALF_ARC).toBeCloseTo((7 * Math.PI) / 36, 6);
-    expect(get_ability(HERO, "swing").cooldown).toBe(0.18);
+    expect(get_ability(COWEN, "basic_attack").cooldown).toBe(0.18);
   });
 
   it("hits dummy once per swing when inside the active hitbox", () => {

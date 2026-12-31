@@ -10,7 +10,7 @@
 
 - **Character-first plain JS:** Each character is one plain JS object co-located with its PNGs in `src/characters/<name>/<name>.js` (`id`, `name`, `hp`, `scale`, `anchor`, `sprites`, `abilities`, plus `speed`/`radius` or `hit_flash`/`respawn_delay`) registered in `src/characters/index.js`. No `.svelte` per character, no ECS, no OOP classes.
 - **Definitions vs. instances:** Character definitions are immutable recipes. `src/game.js` creates plain JS live instances carrying `def` (`player.def`, `dummy.def`) — **never** Svelte reactive state (`state.svelte.js`) for the 60fps loop.
-- **Separation of concerns:** `src/world/world.js` (room, tiles, `PROJECTION_Y`, bounds, co-located with `floor.png`/`wall.png`), `src/combat.js` (shared hit/arc/ability lookup rules), `src/characters/hero/hero.js` (hero tuning + ability functions), `src/game.js` (plain JS state + update rules), `src/render.js` (pure Canvas 2D drawing + image loading), `src/App.svelte` (canvas, keyboard, startup load, RAF loop only).
+- **Separation of concerns:** `src/world/world.js` (room, tiles, `PROJECTION_Y`, bounds, co-located with `floor.png`/`wall.png`), `src/combat.js` (shared hit/arc/ability lookup rules), `src/characters/cowen/cowen.js` (hero tuning + ability functions), `src/game.js` (plain JS state + update rules), `src/render.js` (pure Canvas 2D drawing + image loading), `src/App.svelte` (canvas, keyboard, startup load, RAF loop only).
 
 ## Visuals & Perspective
 

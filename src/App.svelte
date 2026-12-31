@@ -1,6 +1,6 @@
 <script>
   import { SvelteSet } from "svelte/reactivity";
-  import { DUMMY, HERO } from "./characters/index.js";
+  import { COWEN, DUMMY } from "./characters/index.js";
   import { cancel_attack_hold, create_game_state, release_attack_hold, start_attack_hold, update_aim, update_game_state } from "./game.js";
   import { load_game_sprites, render_game } from "./render.js";
   import { client_to_world, compute_camera } from "./world/world.js";
@@ -11,7 +11,7 @@
     if (!canvas_element) return;
 
     const context = canvas_element.getContext("2d");
-    const state = create_game_state(HERO, DUMMY);
+    const state = create_game_state(COWEN, DUMMY);
     const pressed_keys = new SvelteSet();
     let frame_id = 0;
     let previous_time = performance.now();
@@ -90,7 +90,7 @@
     canvas_element.addEventListener("pointermove", handle_pointer_move);
     canvas_element.addEventListener("pointerdown", handle_pointer_down);
 
-    load_game_sprites(HERO, DUMMY).then((loaded_sprites) => {
+    load_game_sprites(COWEN, DUMMY).then((loaded_sprites) => {
       if (is_cancelled) return;
       sprites = loaded_sprites;
       previous_time = performance.now();
