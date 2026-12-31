@@ -3,11 +3,12 @@ export function get_ability(character, id) {
 }
 
 export function get_ability_duration(ability) {
-  return ability.duration ?? ability.windup.duration + ability.active.duration + ability.recovery.duration;
+  return ability.duration ?? (ability.windup?.duration ?? 0) + (ability.active?.duration ?? 0) + (ability.recovery?.duration ?? 0);
 }
 
 export function get_active_window(ability) {
-  return { start: ability.windup.duration, end: ability.windup.duration + ability.active.duration };
+  const start = ability.windup?.duration ?? 0;
+  return { start, end: start + (ability.active?.duration ?? 0) };
 }
 
 export function apply_hit(target, damage) {
