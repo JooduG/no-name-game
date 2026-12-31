@@ -41,7 +41,7 @@ export const COWEN = {
       damage: 1,
       hold_threshold: 0.25, // how long you hold before it counts as a charge instead of a quick swing
       windup: 0.8, // time to grow from min_radius to max_radius
-      max_windup: 1.5, // max time you can hold at full charge before it auto-releases
+      windup_grace: 0.7, // extra time you can hold at full charge (still at windup speed) before it auto-releases
       active: 0.5, // spin duration where enemies inside the ring take damage
       recovery: 0.15, // brief follow-through pause after the spin ends
       cooldown: 0.6, // wait time after recovery before you can attack again

@@ -471,21 +471,21 @@ describe("hold-to-charge circle attack", () => {
     expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
   });
 
-  it("auto-releases into active spin at max_windup with full locked radius", () => {
+  it("auto-releases into active spin after windup + windup_grace with full locked radius", () => {
     const state = create_game_state();
-    const max_windup = COWEN_CHARGE_ATTACK.max_windup;
-    expect(max_windup).toBe(1.5);
+    const windup_grace = COWEN_CHARGE_ATTACK.windup_grace;
+    expect(windup_grace).toBe(0.7);
 
     start_attack_hold(state);
     advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + CHARGE_GROW_DURATION + 0.05);
     expect(state.charge.phase).toBe("charging");
     expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
 
-    // Grace window: still charging just before max_windup
-    advance_time(state, new Set(), max_windup - CHARGE_GROW_DURATION - 0.1);
+    // Grace window: still charging just before windup + windup_grace
+    advance_time(state, new Set(), windup_grace - 0.1);
     expect(state.charge.phase).toBe("charging");
 
-    // Past max_windup: auto-releases into active
+    // Past windup + windup_grace: auto-releases into active
     advance_time(state, new Set(), 0.1);
     expect(state.charge.phase).toBe("active");
     expect(state.charge.release_radius).toBe(CHARGE_MAX_RADIUS);

@@ -180,7 +180,7 @@ function advance_charge(charge, player, delta) {
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
     charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
-    if (ability.max_windup !== undefined && charge.elapsed >= ability.max_windup) {
+    if (ability.windup_grace !== undefined && charge.elapsed >= ability.windup + ability.windup_grace) {
       begin_charge_active(charge, player);
     }
   } else if (charge.phase === "active") {
