@@ -116,29 +116,10 @@ describe("sprites and definitions", () => {
     assert_valid_png(HERO.sprites.swing_1, 64, 64);
     assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_png(HERO.sprites.swing_3, 64, 64);
+    assert_valid_grid(HERO.sprites.slash, 24, 28, HERO.palette);
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
-  });
-
-  it("defines valid progressive elliptical slash_arc geometry for hero", () => {
-    const arc = HERO.slash_arc;
-    expect(arc).toBeTypeOf("object");
-    expect(Number.isFinite(arc.center.x)).toBe(true);
-    expect(Number.isFinite(arc.center.y)).toBe(true);
-    expect(arc.center.x).toBeGreaterThanOrEqual(0);
-    expect(arc.center.x).toBeLessThanOrEqual(63);
-    expect(arc.center.y).toBeGreaterThanOrEqual(0);
-    expect(arc.center.y).toBeLessThanOrEqual(63);
-    expect(Number.isFinite(arc.radii.x)).toBe(true);
-    expect(Number.isFinite(arc.radii.y)).toBe(true);
-    expect(arc.radii.x).toBeGreaterThan(0);
-    expect(arc.radii.y).toBeGreaterThan(0);
-    expect(Number.isFinite(arc.band_width)).toBe(true);
-    expect(arc.band_width).toBeGreaterThan(0);
-    expect(Number.isFinite(arc.start_deg)).toBe(true);
-    expect(Number.isFinite(arc.end_deg)).toBe(true);
-    expect(arc.end_deg).toBeGreaterThan(arc.start_deg);
   });
 
   it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {
