@@ -14,5 +14,5 @@
 
 ## Visuals & Perspective
 
-- **45° asymmetric three-quarter view (straight rotation):** `PROJECTION_Y = Math.SQRT1_2`, `800×520` canvas, `10×8` tiles (`1 tile = 64px = 16 sprite px` at `4×` integer scale), `imageSmoothingEnabled = false`, `image-rendering: pixelated`, `0/0` ruler at bottom-left.
-- **Art:** Character-grid pixel sprites in code (array of strings + palette object, `.` transparent), baked once at startup. No image files, no in-app sprite editor.
+- **45° asymmetric three-quarter view (straight rotation):** `PROJECTION_Y = Math.SQRT1_2`, full-window (`100vw × 100vh`) responsive canvas, `CAMERA_ZOOM = 2` (integer 2×) clamped to room bounds, `10×8` tiles (`1 tile = 64px`), `imageSmoothingEnabled = false`, `image-rendering: pixelated`, no debug rulers.
+- **Art:** `64×64` 16-color RGBA PNG sprites in `src/assets/sprites/{hero,dummy,world}/` imported statically in character/world definitions, with per-character `scale` and `anchor` (no hardcoded `* 4` or pixel offsets in `src/render.js`). No in-app sprite editor.

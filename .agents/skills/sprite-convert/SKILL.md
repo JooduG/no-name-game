@@ -1,0 +1,49 @@
+---
+name: sprite-convert
+description: >-
+  Convert mockup images and magenta-background sprite sheets into 64x64 16-color
+  RGBA PNG sprites and seamless tiles using NgenSprite, with shared palette
+  locking, stray-island QC, enlarged preview inspection, and mandatory daemon teardown.
+---
+
+# Sprite Convert Workflow (`no-name-game`)
+
+Use this workflow whenever converting character art or tile textures into `src/assets/sprites/{hero,dummy,world}/`.
+
+## Steps
+
+1. **Start NgenSprite server** (only for the duration of the conversion):
+   ```powershell
+   ngensprite serve
+   ```
+   Run with `IsDaemon: true` using `C:\Users\johng\.local\bin\ngensprite.exe`.
+
+2. **Prepare character sprites (magenta background):**
+   - Use **border flood-fill chroma-key** (`r > 170, g < 110, b > 130`) plus 1px adjacent magenta-fringe cleanup (`r > 120, b > 90, g < min(r, b) - 45`) so interior pink blush/highlights are never erased.
+   - If splitting a multi-pose sheet, cut at the lowest-density vertical column valleys between poses.
+   - Tight-crop each pose to its non-transparent bounding box, then bottom-align on a square transparent canvas with ~4% padding.
+   - Convert:
+     ```powershell
+     ngensprite convert <input.png> -s 64x64 --colors 16 --transparent -o <tmp_dir>
+     ```
+
+3. **Lock multi-frame palettes:**
+   - For additional poses of the same character (`swing_*`, `idle_back`), re-quantize each converted frame to `idle.png`'s exact 16-color palette using redmean-weighted RGB distance while preserving binary `0/255` alpha.
+
+4. **Convert seamless tiles (no magenta):**
+   - Skip chroma-keying and convert directly with `--seamless`:
+     ```powershell
+     ngensprite convert <tile.webp> -s 64x64 --colors 16 --seamless -o <tmp_dir>
+     ```
+   - Verify seamlessness in a `2×2` tiled preview.
+
+5. **QC & Preview:**
+   - Check 8-connected alpha components to catch and remove any stray pixel islands from neighbouring frames.
+   - Validate each final PNG:
+     ```powershell
+     ngensprite convert <final.png> --validate-only -s 64x64 --colors 16
+     ```
+   - Render an enlarged nearest-neighbour preview (`4×–8×`) on `#14171f` and visually inspect it with `read_file` before committing.
+
+6. **Mandatory teardown:**
+   - Stop the `ngensprite serve` daemon (`manage_task` `kill`) **before** reporting done. Never leave it running in the background.
