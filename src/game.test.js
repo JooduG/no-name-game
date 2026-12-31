@@ -292,11 +292,11 @@ describe("sword swing and target dummy", () => {
   });
 
   it("uses heavier greatsword swing and cooldown timings", () => {
-    expect(SWING_ACTIVE_START).toBe(0.16);
+    expect(SWING_ACTIVE_START).toBe(0.15);
     expect(SWING_ACTIVE_END).toBe(0.3);
     expect(SWING_DURATION).toBe(0.45);
     expect(SWING_ARC_DEGREES).toBe(70);
-    expect(get_ability(COWEN, "basic_attack").cooldown).toBe(0.18);
+    expect(get_ability(COWEN, "basic_attack").cooldown).toBe(0.2);
   });
 
   it("hits dummy once per swing when inside the active hitbox", () => {

@@ -61,7 +61,7 @@ export async function load_game_sprites(hero, dummy) {
   return {
     hero: hero_idle,
     hero_back,
-    hero_swing: [swing_0, swing_1, swing_2, swing_3],
+    hero_basic_attack: [swing_0, swing_1, swing_2, swing_3],
     hero_charge_attack: [spin_0, spin_1, spin_2, spin_3],
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
@@ -219,16 +219,16 @@ function draw_dummy(context, dummy, sprites) {
 
 function get_player_sprite(player, swing, charge, swing_ability, sprites) {
   if (charge.phase === "charging") {
-    return sprites.hero_swing[0];
+    return sprites.hero_basic_attack[0];
   }
   if (swing.phase !== "swinging") {
     return player.is_facing_up ? sprites.hero_back : sprites.hero;
   }
   const active_mid = (swing_ability.active_start + swing_ability.active_end) / 2;
-  if (swing.elapsed < swing_ability.active_start) return sprites.hero_swing[0];
-  if (swing.elapsed < active_mid) return sprites.hero_swing[1];
-  if (swing.elapsed < swing_ability.active_end) return sprites.hero_swing[2];
-  return sprites.hero_swing[3];
+  if (swing.elapsed < swing_ability.active_start) return sprites.hero_basic_attack[0];
+  if (swing.elapsed < active_mid) return sprites.hero_basic_attack[1];
+  if (swing.elapsed < swing_ability.active_end) return sprites.hero_basic_attack[2];
+  return sprites.hero_basic_attack[3];
 }
 
 function draw_player(context, player, swing, charge, sprites) {
