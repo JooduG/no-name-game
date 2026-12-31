@@ -152,8 +152,8 @@ function draw_room(context, sprites) {
 
   context.imageSmoothingEnabled = false;
 
-  for (let col = 0; col < ROOM_COLUMNS; col += 1) {
-    context.drawImage(sprites.wall, col * TILE_SIZE, -WALL_HEIGHT, TILE_SIZE, WALL_HEIGHT);
+  for (let column = 0; column < ROOM_COLUMNS; column += 1) {
+    context.drawImage(sprites.wall, column * TILE_SIZE, -WALL_HEIGHT, TILE_SIZE, WALL_HEIGHT);
   }
 
   context.save();
@@ -162,8 +162,8 @@ function draw_room(context, sprites) {
   context.clip();
   for (let row = 0; row < floor_rows; row += 1) {
     const tile_y = row * floor_tile_height;
-    for (let col = 0; col < ROOM_COLUMNS; col += 1) {
-      context.drawImage(sprites.floor, col * TILE_SIZE, tile_y, TILE_SIZE, floor_tile_height);
+    for (let column = 0; column < ROOM_COLUMNS; column += 1) {
+      context.drawImage(sprites.floor, column * TILE_SIZE, tile_y, TILE_SIZE, floor_tile_height);
     }
   }
   context.restore();
@@ -216,7 +216,7 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
-function get_hero_sprite(player, swing, charge, swing_ability, sprites) {
+function get_player_sprite(player, swing, charge, swing_ability, sprites) {
   if (charge.phase === "charging") {
     return sprites.hero_swing[0];
   }
@@ -245,24 +245,24 @@ function draw_player(context, player, swing, charge, sprites) {
   draw_charge_ring(context, foot_x, foot_y, charge, charge_ability);
   context.imageSmoothingEnabled = false;
 
-  let hero_sprite;
+  let player_sprite;
   let facing = player.facing;
   if (charge.phase === "releasing") {
-    hero_sprite = sprites.hero_spin[get_charge_release_frame(charge, sprites.hero_spin.length, charge_ability)];
+    player_sprite = sprites.hero_spin[get_charge_release_frame(charge, sprites.hero_spin.length, charge_ability)];
     facing = 1;
   } else {
-    hero_sprite = get_hero_sprite(player, swing, charge, swing_ability, sprites);
+    player_sprite = get_player_sprite(player, swing, charge, swing_ability, sprites);
   }
   const scale = player.def.scale;
-  const hero_width = hero_sprite.width * scale;
-  const hero_height = hero_sprite.height * scale;
-  const draw_x = -Math.round(hero_width * player.def.anchor.x);
-  const draw_y = -Math.round(hero_height * player.def.anchor.y);
+  const player_width = player_sprite.width * scale;
+  const player_height = player_sprite.height * scale;
+  const draw_x = -Math.round(player_width * player.def.anchor.x);
+  const draw_y = -Math.round(player_height * player.def.anchor.y);
   context.save();
   context.translate(foot_x, foot_y - bob);
   context.scale(facing, 1);
   context.imageSmoothingEnabled = false;
-  context.drawImage(hero_sprite, draw_x, draw_y, hero_width, hero_height);
+  context.drawImage(player_sprite, draw_x, draw_y, player_width, player_height);
   context.restore();
 }
 

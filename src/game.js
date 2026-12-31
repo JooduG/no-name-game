@@ -7,14 +7,14 @@ const MAX_DELTA_SECONDS = 0.05;
 export const DUMMY_X = 460;
 export const DUMMY_Y = 256;
 
-export function create_game_state(hero = COWEN, dummy = DUMMY) {
+export function create_game_state(player_def = COWEN, dummy = DUMMY) {
   return {
     player: {
-      def: hero,
+      def: player_def,
       x: ROOM_WORLD_WIDTH / 2,
       y: ROOM_WORLD_HEIGHT / 2,
-      hp: hero.hp,
-      max_hp: hero.hp,
+      hp: player_def.hp,
+      max_hp: player_def.hp,
       facing: 1,
       is_facing_up: false,
       idle_time: 0,
@@ -27,7 +27,7 @@ export function create_game_state(hero = COWEN, dummy = DUMMY) {
       phase: "idle",
       hold_elapsed: 0,
       elapsed: 0,
-      radius: get_ability(hero, "charge_attack").min_radius,
+      radius: get_ability(player_def, "charge_attack").min_radius,
       cooldown: 0,
       release_elapsed: 0,
       release_radius: 0,

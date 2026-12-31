@@ -5,21 +5,21 @@ import { get_charge_release_frame } from "./characters/cowen/cowen.js";
 import { CHARACTERS, COWEN, DUMMY } from "./characters/index.js";
 import { get_ability } from "./combat.js";
 
-const HERO_SWING = get_ability(COWEN, "basic_attack");
-const HERO_CHARGE = get_ability(COWEN, "charge_attack");
-const SWING_DURATION = HERO_SWING.duration;
-const SWING_ACTIVE_START = HERO_SWING.active_start;
-const SWING_ACTIVE_END = HERO_SWING.active_end;
-const SWING_HALF_ARC = HERO_SWING.half_arc;
-const CHARGE_HOLD_THRESHOLD = HERO_CHARGE.hold_threshold;
-const CHARGE_MIN_RADIUS = HERO_CHARGE.min_radius;
-const CHARGE_MAX_RADIUS = HERO_CHARGE.max_radius;
-const CHARGE_GROW_DURATION = HERO_CHARGE.grow_duration;
-const CHARGE_MOVE_SPEED_SCALE = HERO_CHARGE.move_speed_scale;
-const CHARGE_COOLDOWN = HERO_CHARGE.cooldown;
-const CHARGE_RELEASE_DURATION = HERO_CHARGE.release_duration;
-const CHARGE_RELEASE_FRAME_INTERVAL = HERO_CHARGE.release_frame_interval;
-const CHARGE_RELEASE_MOVE_SPEED_SCALE = HERO_CHARGE.release_move_speed_scale;
+const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
+const COWEN_CHARGE_ATTACK = get_ability(COWEN, "charge_attack");
+const SWING_DURATION = COWEN_BASIC_ATTACK.duration;
+const SWING_ACTIVE_START = COWEN_BASIC_ATTACK.active_start;
+const SWING_ACTIVE_END = COWEN_BASIC_ATTACK.active_end;
+const SWING_HALF_ARC = COWEN_BASIC_ATTACK.half_arc;
+const CHARGE_HOLD_THRESHOLD = COWEN_CHARGE_ATTACK.hold_threshold;
+const CHARGE_MIN_RADIUS = COWEN_CHARGE_ATTACK.min_radius;
+const CHARGE_MAX_RADIUS = COWEN_CHARGE_ATTACK.max_radius;
+const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.grow_duration;
+const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.move_speed_scale;
+const CHARGE_COOLDOWN = COWEN_CHARGE_ATTACK.cooldown;
+const CHARGE_RELEASE_DURATION = COWEN_CHARGE_ATTACK.release_duration;
+const CHARGE_RELEASE_FRAME_INTERVAL = COWEN_CHARGE_ATTACK.release_frame_interval;
+const CHARGE_RELEASE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.release_move_speed_scale;
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
 import {
   CAMERA_ZOOM,

@@ -22,16 +22,16 @@ export function clamp_to_room(entity, radius) {
 }
 
 export function compute_camera(player, viewport_width, viewport_height, zoom = CAMERA_ZOOM) {
-  const half_w = viewport_width / (2 * zoom);
-  const half_h = viewport_height / (2 * zoom);
+  const half_width = viewport_width / (2 * zoom);
+  const half_height = viewport_height / (2 * zoom);
   const min_x = 0;
   const max_x = ROOM_WORLD_WIDTH;
   const min_y = -WALL_HEIGHT;
   const max_y = ROOM_SCREEN_HEIGHT;
 
-  const x = half_w * 2 >= max_x - min_x ? (min_x + max_x) / 2 : Math.min(Math.max(player.x, min_x + half_w), max_x - half_w);
+  const x = half_width * 2 >= max_x - min_x ? (min_x + max_x) / 2 : Math.min(Math.max(player.x, min_x + half_width), max_x - half_width);
   const target_y = player.y * PROJECTION_Y;
-  const y = half_h * 2 >= max_y - min_y ? (min_y + max_y) / 2 : Math.min(Math.max(target_y, min_y + half_h), max_y - half_h);
+  const y = half_height * 2 >= max_y - min_y ? (min_y + max_y) / 2 : Math.min(Math.max(target_y, min_y + half_height), max_y - half_height);
 
   return { x, y, zoom, viewport_width, viewport_height };
 }
