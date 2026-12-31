@@ -116,7 +116,7 @@ describe("sprites and definitions", () => {
     assert_valid_png(HERO.sprites.swing_1, 64, 64);
     assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_png(HERO.sprites.swing_3, 64, 64);
-    assert_valid_grid(HERO.sprites.slash, 24, 28, HERO.palette);
+    assert_valid_png(HERO.sprites.slash, 64, 64);
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);

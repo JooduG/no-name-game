@@ -150,20 +150,14 @@ function draw_player(context, player, swing, sprites) {
   context.scale(player.facing, 1);
   context.imageSmoothingEnabled = false;
   context.drawImage(hero_sprite, draw_x, draw_y, hero_width, hero_height);
-  context.restore();
-
   if (is_swing_active(swing)) {
-    const screen_angle = Math.atan2(Math.sin(swing.aim_angle) * PROJECTION_Y, Math.cos(swing.aim_angle));
-    const slash_scale = SPRITE_SCALE / 2;
-    const slash_width = sprites.slash.width * slash_scale;
-    const slash_height = sprites.slash.height * slash_scale;
-    context.save();
-    context.translate(foot_x, foot_y - bob - Math.round(hero_height * 0.45));
-    context.rotate(screen_angle);
-    context.imageSmoothingEnabled = false;
-    context.drawImage(sprites.slash, Math.round(hero_width * 0.375), -Math.round(slash_height / 2), slash_width, slash_height);
-    context.restore();
+    const slash_width = sprites.slash.width * scale;
+    const slash_height = sprites.slash.height * scale;
+    const slash_x = -Math.round(slash_width * player.def.anchor.x);
+    const slash_y = -Math.round(slash_height * player.def.anchor.y);
+    context.drawImage(sprites.slash, slash_x, slash_y, slash_width, slash_height);
   }
+  context.restore();
 }
 
 function draw_hud(context, dummy) {
