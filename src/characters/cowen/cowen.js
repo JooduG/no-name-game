@@ -27,6 +27,7 @@ export const COWEN = {
   abilities: [
     {
       id: "basic_attack",
+      kind: "slash",
       damage: 1,
       cooldown: 0.2,
       radius: 68,
@@ -37,6 +38,7 @@ export const COWEN = {
     },
     {
       id: "charge_attack",
+      kind: "spin",
       damage: 1,
       cooldown: 0.6,
       hold_threshold: 0.25, // how long you hold before it counts as a charge instead of a quick swing

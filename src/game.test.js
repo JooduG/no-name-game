@@ -710,7 +710,7 @@ describe("julien bow and multishot", () => {
     advance_time(state, new Set(), basic.windup.duration + 0.01);
     expect(state.projectiles).toHaveLength(1);
     const arrow = state.projectiles[0];
-    expect(arrow.vx).toBeCloseTo(basic.projectile_speed, 4);
+    expect(arrow.vx).toBeCloseTo(basic.projectile.speed, 4);
     expect(arrow.vy).toBeCloseTo(0, 4);
 
     advance_time(state, new Set(), 0.3);
@@ -727,7 +727,7 @@ describe("julien bow and multishot", () => {
     start_swing(range_state);
     advance_time(range_state, new Set(), basic.windup.duration + 0.01);
     expect(range_state.projectiles).toHaveLength(1);
-    advance_time(range_state, new Set(), basic.max_range / basic.projectile_speed + 0.05);
+    advance_time(range_state, new Set(), basic.projectile.range / basic.projectile.speed + 0.05);
     expect(range_state.projectiles).toHaveLength(0);
 
     const bounds_state = create_game_state(JULIEN, DUMMY);
