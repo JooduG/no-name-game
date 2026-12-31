@@ -119,10 +119,10 @@ describe("sprites and definitions", () => {
   it("defines valid character sprites for hero, dummy, floor, and wall", () => {
     assert_valid_png(COWEN.sprites.idle, 64, 64);
     assert_valid_png(COWEN.sprites.idle_back, 64, 64);
-    assert_valid_png(COWEN.sprites.swing_0, 64, 64);
-    assert_valid_png(COWEN.sprites.swing_1, 64, 64);
-    assert_valid_png(COWEN.sprites.swing_2, 64, 64);
-    assert_valid_png(COWEN.sprites.swing_3, 64, 64);
+    expect(COWEN.sprites.swing).toHaveLength(4);
+    for (const url of COWEN.sprites.swing) {
+      assert_valid_png(url, 64, 64);
+    }
     expect(COWEN.sprites.spin).toHaveLength(4);
     for (const url of COWEN.sprites.spin) {
       assert_valid_png(url, 64, 64);

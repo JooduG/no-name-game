@@ -21,10 +21,7 @@ export const COWEN = {
   sprites: {
     idle: idle_url,
     idle_back: idle_back_url,
-    swing_0: swing_0_url,
-    swing_1: swing_1_url,
-    swing_2: swing_2_url,
-    swing_3: swing_3_url,
+    swing: [swing_0_url, swing_1_url, swing_2_url, swing_3_url],
     spin: [spin_0_url, spin_1_url, spin_2_url, spin_3_url],
   },
   abilities: [
