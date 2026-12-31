@@ -17,7 +17,7 @@ import {
   SWING_HALF_ARC,
   get_ability,
   get_charge_release_frame,
-} from "./abilities.js";
+} from "./characters/abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
 import {

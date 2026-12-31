@@ -5,7 +5,7 @@ import {
   SWING_ACTIVE_START,
   SWING_HALF_ARC,
   get_charge_release_frame,
-} from "./abilities.js";
+} from "./characters/abilities.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
 function load_image(url) {

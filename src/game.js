@@ -10,7 +10,7 @@ import {
   compute_charge_radius,
   fire_charge_attack,
   get_ability,
-} from "./abilities.js";
+} from "./characters/abilities.js";
 import { DUMMY, HERO } from "./characters/index.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
