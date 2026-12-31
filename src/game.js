@@ -1,6 +1,6 @@
 import { check_basic_attack_hit, compute_charge_attack_radius, fire_charge_attack } from "./characters/cowen/cowen.js";
 import { COWEN, DUMMY } from "./characters/index.js";
-import { get_ability } from "./combat.js";
+import { get_ability, get_ability_duration } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
 const MAX_DELTA_SECONDS = 0.05;
@@ -148,7 +148,7 @@ function advance_swing(swing, player, delta) {
   const ability = get_ability(player.def, "basic_attack");
   if (swing.phase === "swinging") {
     swing.elapsed += delta;
-    if (swing.elapsed >= ability.duration) {
+    if (swing.elapsed >= get_ability_duration(ability)) {
       swing.phase = "cooldown";
       swing.elapsed = 0;
     }
@@ -208,7 +208,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     const is_moving = direction.x !== 0 || direction.y !== 0;
     const is_charging = state.charge.phase === "charging";
     const is_releasing = state.charge.phase === "releasing";
-    const speed_scale = is_charging ? charge_ability.charge_move_speed_scale : is_releasing ? charge_ability.release_move_speed_scale : 1;
+    const speed_scale = is_charging ? charge_ability.chargeup_move_speed_scale : is_releasing ? charge_ability.release_move_speed_scale : 1;
     const speed = player.def.speed * speed_scale;
 
     player.is_moving = is_moving;

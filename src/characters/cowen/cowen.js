@@ -1,4 +1,4 @@
-import { apply_hit, get_ability, half_arc_radians, is_in_arc } from "../../combat.js";
+import { apply_hit, get_ability, get_active_window, half_arc_radians, is_in_arc } from "../../combat.js";
 import idle_back_url from "./idle_back.png";
 import idle_url from "./idle.png";
 import spin_0_url from "./spin_0.png";
@@ -28,10 +28,10 @@ export const COWEN = {
     {
       id: "basic_attack",
       damage: 1,
-      duration: 0.45,
+      windup: 0.15,
+      active: 0.15,
+      recovery: 0.15,
       cooldown: 0.2,
-      active_start: 0.15,
-      active_end: 0.3,
       radius: 68,
       arc_degrees: 70,
     },
@@ -41,10 +41,10 @@ export const COWEN = {
       duration: 0.5,
       cooldown: 0.6,
       hold_threshold: 0.25,
-      charge_duration: 0.8,
+      chargeup: 0.8,
       min_radius: 40,
       max_radius: 120,
-      charge_move_speed_scale: 0.5,
+      chargeup_move_speed_scale: 0.5,
       release_move_speed_scale: 0.25,
       release_expand_scale: 1.15,
     },
@@ -55,11 +55,12 @@ const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
 const COWEN_CHARGE_ATTACK = get_ability(COWEN, "charge_attack");
 
 export function is_basic_attack_active(swing, ability = COWEN_BASIC_ATTACK) {
-  return swing.phase === "swinging" && swing.elapsed >= ability.active_start && swing.elapsed < ability.active_end;
+  const { start, end } = get_active_window(ability);
+  return swing.phase === "swinging" && swing.elapsed >= start && swing.elapsed < end;
 }
 
 export function compute_charge_attack_radius(charge_elapsed, ability = COWEN_CHARGE_ATTACK) {
-  const t = Math.min(Math.max(charge_elapsed / ability.charge_duration, 0), 1);
+  const t = Math.min(Math.max(charge_elapsed / ability.chargeup, 0), 1);
   return ability.min_radius + (ability.max_radius - ability.min_radius) * t;
 }
 

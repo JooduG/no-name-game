@@ -3,19 +3,18 @@ import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
 import { CHARACTERS, COWEN, DUMMY } from "./characters/index.js";
-import { get_ability } from "./combat.js";
+import { get_ability, get_ability_duration, get_active_window } from "./combat.js";
 
 const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
 const COWEN_CHARGE_ATTACK = get_ability(COWEN, "charge_attack");
-const SWING_DURATION = COWEN_BASIC_ATTACK.duration;
-const SWING_ACTIVE_START = COWEN_BASIC_ATTACK.active_start;
-const SWING_ACTIVE_END = COWEN_BASIC_ATTACK.active_end;
+const SWING_DURATION = get_ability_duration(COWEN_BASIC_ATTACK);
+const { start: SWING_ACTIVE_START, end: SWING_ACTIVE_END } = get_active_window(COWEN_BASIC_ATTACK);
 const SWING_ARC_DEGREES = COWEN_BASIC_ATTACK.arc_degrees;
 const CHARGE_HOLD_THRESHOLD = COWEN_CHARGE_ATTACK.hold_threshold;
 const CHARGE_MIN_RADIUS = COWEN_CHARGE_ATTACK.min_radius;
 const CHARGE_MAX_RADIUS = COWEN_CHARGE_ATTACK.max_radius;
-const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.charge_duration;
-const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.charge_move_speed_scale;
+const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.chargeup;
+const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.chargeup_move_speed_scale;
 const CHARGE_COOLDOWN = COWEN_CHARGE_ATTACK.cooldown;
 const CHARGE_RELEASE_DURATION = COWEN_CHARGE_ATTACK.duration;
 const CHARGE_RELEASE_FRAME_INTERVAL = CHARGE_RELEASE_DURATION / COWEN.sprites.spin.length;
@@ -294,7 +293,7 @@ describe("sword swing and target dummy", () => {
   it("uses heavier greatsword swing and cooldown timings", () => {
     expect(SWING_ACTIVE_START).toBe(0.15);
     expect(SWING_ACTIVE_END).toBe(0.3);
-    expect(SWING_DURATION).toBe(0.45);
+    expect(SWING_DURATION).toBeCloseTo(0.45, 6);
     expect(SWING_ARC_DEGREES).toBe(70);
     expect(get_ability(COWEN, "basic_attack").cooldown).toBe(0.2);
   });

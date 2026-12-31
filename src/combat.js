@@ -2,6 +2,14 @@ export function get_ability(character, id) {
   return character.abilities?.find((entry) => entry.id === id);
 }
 
+export function get_ability_duration(ability) {
+  return ability.duration ?? ability.windup + ability.active + ability.recovery;
+}
+
+export function get_active_window(ability) {
+  return { start: ability.windup, end: ability.windup + ability.active };
+}
+
 export function apply_hit(target, damage) {
   target.hp = Math.max(0, target.hp - damage);
   target.hit_count += 1;

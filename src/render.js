@@ -1,5 +1,5 @@
 import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
-import { get_ability, half_arc_radians } from "./combat.js";
+import { get_ability, get_active_window, half_arc_radians } from "./combat.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
 function load_image(url) {
@@ -35,7 +35,7 @@ const SLASH_COLOR_STEEL = "#9fb0c2";
 const SLASH_COLOR_WHITE = "#eef4fa";
 const SLASH_ALPHA_START = 0.95;
 const SLASH_ALPHA_ACTIVE_END = 0.45;
-const SLASH_LINGER_END = 0.4;
+const SLASH_LINGER_DURATION = 0.1;
 
 const CHARGE_RING_WHITE_WIDTH = 10;
 const CHARGE_RING_STEEL_WIDTH = 16;
@@ -80,16 +80,19 @@ function fill_annular_sector(context, inner_radius, outer_radius, start_angle, e
 }
 
 function draw_slash_sector(context, foot_x, foot_y, swing, ability) {
-  if (!ability || swing.phase !== "swinging" || swing.elapsed < ability.active_start || swing.elapsed >= SLASH_LINGER_END) return;
+  if (!ability || swing.phase !== "swinging") return;
+  const { start: active_start, end: active_end } = get_active_window(ability);
+  const linger_end = active_end + SLASH_LINGER_DURATION;
+  if (swing.elapsed < active_start || swing.elapsed >= linger_end) return;
 
   let shift;
   let alpha;
-  if (swing.elapsed < ability.active_end) {
-    const t = Math.min(Math.max((swing.elapsed - ability.active_start) / (ability.active_end - ability.active_start), 0), 1);
+  if (swing.elapsed < active_end) {
+    const t = Math.min(Math.max((swing.elapsed - active_start) / (active_end - active_start), 0), 1);
     shift = -SLASH_DRIFT_DISTANCE * (1 - t);
     alpha = SLASH_ALPHA_START + (SLASH_ALPHA_ACTIVE_END - SLASH_ALPHA_START) * t;
   } else {
-    const linger_t = Math.min(Math.max((swing.elapsed - ability.active_end) / (SLASH_LINGER_END - ability.active_end), 0), 1);
+    const linger_t = Math.min(Math.max((swing.elapsed - active_end) / (linger_end - active_end), 0), 1);
     shift = 0;
     alpha = SLASH_ALPHA_ACTIVE_END * (1 - linger_t);
   }
@@ -224,10 +227,11 @@ function get_player_sprite(player, swing, charge, swing_ability, sprites) {
   if (swing.phase !== "swinging") {
     return player.is_facing_up ? sprites.hero_back : sprites.hero;
   }
-  const active_mid = (swing_ability.active_start + swing_ability.active_end) / 2;
-  if (swing.elapsed < swing_ability.active_start) return sprites.hero_basic_attack[0];
+  const { start: active_start, end: active_end } = get_active_window(swing_ability);
+  const active_mid = (active_start + active_end) / 2;
+  if (swing.elapsed < active_start) return sprites.hero_basic_attack[0];
   if (swing.elapsed < active_mid) return sprites.hero_basic_attack[1];
-  if (swing.elapsed < swing_ability.active_end) return sprites.hero_basic_attack[2];
+  if (swing.elapsed < active_end) return sprites.hero_basic_attack[2];
   return sprites.hero_basic_attack[3];
 }
 
