@@ -1,4 +1,4 @@
-import { check_basic_attack_hit, check_charge_attack_hit, compute_charge_attack_radius } from "./characters/cowen/cowen.js";
+import { check_basic_attack_hit, check_charge_attack_hit, compute_charge_attack_radius, is_basic_attack_active } from "./characters/cowen/cowen.js";
 import { COWEN, DUMMY } from "./characters/index.js";
 import { get_ability, get_ability_duration } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
@@ -212,9 +212,17 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const direction = compute_movement_vector(pressed_keys);
   const is_moving = direction.x !== 0 || direction.y !== 0;
   const is_swinging = state.swing.phase === "swinging";
+  const basic_ability = get_ability(player.def, "basic_attack");
+  const is_basic_active = is_basic_attack_active(state.swing, basic_ability);
   const is_charging = state.charge.phase === "charging";
   const is_spinning = state.charge.phase === "active" || state.charge.phase === "recovery";
-  const speed_scale = is_charging ? charge_ability.windup_move_speed_scale : is_spinning ? charge_ability.recovery_move_speed_scale : 1;
+  const speed_scale = is_charging
+    ? charge_ability.windup_move_speed_scale
+    : is_spinning
+      ? charge_ability.recovery_move_speed_scale
+      : is_basic_active
+        ? (basic_ability.active_move_speed_scale ?? 1)
+        : 1;
   const speed = player.def.speed * speed_scale;
 
   player.is_moving = is_moving;

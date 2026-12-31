@@ -292,6 +292,40 @@ describe("sword swing and target dummy", () => {
     expect(state.player.x).toBeGreaterThan(mid_x);
   });
 
+  it("scales movement speed during basic_attack active window only", () => {
+    const normal = create_game_state();
+    const swinging = create_game_state();
+    const scale = get_ability(COWEN, "basic_attack").active_move_speed_scale;
+
+    update_game_state(normal, new Set(["KeyD"]), 0.04);
+    const normal_dx = normal.player.x - ROOM_WORLD_WIDTH / 2;
+
+    start_swing(swinging);
+    // Windup: full speed
+    const windup_start_x = swinging.player.x;
+    update_game_state(swinging, new Set(["KeyD"]), 0.04);
+    expect(swinging.player.x - windup_start_x).toBeCloseTo(normal_dx, 5);
+
+    // Active window: scaled speed
+    advance_time(swinging, new Set(), SWING_ACTIVE_START - 0.04);
+    const active_start_x = swinging.player.x;
+    update_game_state(swinging, new Set(["KeyD"]), 0.04);
+    expect(swinging.player.x - active_start_x).toBeCloseTo(normal_dx * scale, 5);
+
+    // Recovery: full speed again
+    advance_time(swinging, new Set(), SWING_ACTIVE_END - SWING_ACTIVE_START);
+    const recovery_start_x = swinging.player.x;
+    update_game_state(swinging, new Set(["KeyD"]), 0.04);
+    expect(swinging.player.x - recovery_start_x).toBeCloseTo(normal_dx, 5);
+
+    // Cooldown: full speed
+    advance_time(swinging, new Set(), SWING_DURATION - SWING_ACTIVE_END);
+    expect(swinging.swing.phase).toBe("cooldown");
+    const cooldown_start_x = swinging.player.x;
+    update_game_state(swinging, new Set(["KeyD"]), 0.04);
+    expect(swinging.player.x - cooldown_start_x).toBeCloseTo(normal_dx, 5);
+  });
+
   it("uses heavier greatsword swing and cooldown timings", () => {
     expect(SWING_ACTIVE_START).toBe(0.15);
     expect(SWING_ACTIVE_END).toBe(0.3);

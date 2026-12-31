@@ -34,6 +34,7 @@ export const COWEN = {
       cooldown: 0.2,
       radius: 68,
       arc_degrees: 70,
+      active_move_speed_scale: 0.75,
     },
     {
       id: "charge_attack",
