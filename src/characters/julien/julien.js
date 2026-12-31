@@ -1,9 +1,14 @@
 import { get_ability, half_arc_radians } from "../../combat.js";
 import draw_url from "./draw.png";
 import draw_back_url from "./draw_back.png";
+import hurt_url from "./hurt.png";
 import idle_url from "./idle.png";
 import idle_back_url from "./idle_back.png";
 import release_url from "./release.png";
+import walk_0_url from "./walk_0.png";
+import walk_1_url from "./walk_1.png";
+import walk_back_0_url from "./walk_back_0.png";
+import walk_back_1_url from "./walk_back_1.png";
 
 export const JULIEN = {
   id: "julien",
@@ -13,9 +18,15 @@ export const JULIEN = {
   scale: 1,
   anchor: { x: 0.5, y: 61 / 64 },
   radius: { x: 16, y: 12 },
+  walk_cycle_duration: 0.6,
+  hit_flash: 0.14,
+  hurt_duration: 0.25,
   sprites: {
     idle: idle_url,
     idle_back: idle_back_url,
+    walk: [walk_0_url, walk_1_url],
+    walk_back: [walk_back_0_url, walk_back_1_url],
+    hurt: hurt_url,
     draw: draw_url,
     draw_back: draw_back_url,
     release: release_url,

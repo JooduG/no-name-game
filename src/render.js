@@ -62,6 +62,9 @@ async function load_character_sprites(character) {
       }
     }),
   );
+  if (loaded.hurt) {
+    loaded.hurt_flash = make_white_silhouette(loaded.hurt);
+  }
   return loaded;
 }
 
@@ -305,29 +308,43 @@ export function get_player_sprite(player, swing, charge, swing_ability, hero_spr
       }
       return hero_sprites.release;
     }
-    return player.is_facing_up ? hero_sprites.idle_back : hero_sprites.idle;
+  } else {
+    if (charge.phase === "charging") {
+      return hero_sprites.swing[0];
+    }
+    if (swing.phase === "swinging") {
+      const { start: active_start, end: active_end } = get_active_window(swing_ability);
+      const active_mid = (active_start + active_end) / 2;
+      if (swing.elapsed < active_start) return hero_sprites.swing[0];
+      if (swing.elapsed < active_mid) return hero_sprites.swing[1];
+      if (swing.elapsed < active_end) return hero_sprites.swing[2];
+      return hero_sprites.swing[3];
+    }
   }
-  if (charge.phase === "charging") {
-    return hero_sprites.swing[0];
+
+  if (player.hurt_timer > 0 && hero_sprites.hurt) {
+    return hero_sprites.hurt;
   }
-  if (swing.phase !== "swinging") {
-    return player.is_facing_up ? hero_sprites.idle_back : hero_sprites.idle;
+
+  const idle_frame = player.is_facing_up ? hero_sprites.idle_back : hero_sprites.idle;
+  if (player.is_moving) {
+    const walk_frames = player.is_facing_up ? hero_sprites.walk_back : hero_sprites.walk;
+    if (walk_frames?.length >= 2) {
+      const sequence = [walk_frames[0], idle_frame, walk_frames[1], idle_frame];
+      const interval = (player.def.walk_cycle_duration ?? 0.6) / sequence.length;
+      return sequence[Math.floor(player.walk_time / interval) % sequence.length];
+    }
   }
-  const { start: active_start, end: active_end } = get_active_window(swing_ability);
-  const active_mid = (active_start + active_end) / 2;
-  if (swing.elapsed < active_start) return hero_sprites.swing[0];
-  if (swing.elapsed < active_mid) return hero_sprites.swing[1];
-  if (swing.elapsed < active_end) return hero_sprites.swing[2];
-  return hero_sprites.swing[3];
+
+  return idle_frame;
 }
 
 function draw_player(context, player, swing, charge, sprites) {
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
-  const walk_bob = player.is_moving ? Math.round(Math.abs(Math.sin(player.walk_phase)) * 4) : 0;
   const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "active" || charge.phase === "recovery";
   const idle_bob = !player.is_moving && !is_busy ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
-  const bob = walk_bob + idle_bob;
+  const bob = idle_bob;
   const swing_ability = get_ability(player.def, "basic_attack");
   const charge_ability = get_ability(player.def, "charge_attack");
   const hero_sprites = sprites.characters[player.def.id];
@@ -360,7 +377,8 @@ function draw_player(context, player, swing, charge, sprites) {
   context.translate(foot_x, foot_y - bob);
   context.scale(facing, 1);
   context.imageSmoothingEnabled = false;
-  context.drawImage(player_sprite, draw_x, draw_y, player_width, player_height);
+  const draw_sprite = player.flash_timer > 0 && player_sprite === hero_sprites.hurt && hero_sprites.hurt_flash ? hero_sprites.hurt_flash : player_sprite;
+  context.drawImage(draw_sprite, draw_x, draw_y, player_width, player_height);
   context.restore();
 }
 

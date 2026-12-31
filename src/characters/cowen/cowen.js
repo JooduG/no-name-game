@@ -1,4 +1,5 @@
 import { apply_hit, get_ability, get_active_window, half_arc_radians, is_in_arc } from "../../combat.js";
+import hurt_url from "./hurt.png";
 import idle_url from "./idle.png";
 import idle_back_url from "./idle_back.png";
 import spin_0_url from "./spin_0.png";
@@ -9,6 +10,10 @@ import swing_0_url from "./swing_0.png";
 import swing_1_url from "./swing_1.png";
 import swing_2_url from "./swing_2.png";
 import swing_3_url from "./swing_3.png";
+import walk_0_url from "./walk_0.png";
+import walk_1_url from "./walk_1.png";
+import walk_back_0_url from "./walk_back_0.png";
+import walk_back_1_url from "./walk_back_1.png";
 
 export const COWEN = {
   id: "cowen",
@@ -18,9 +23,15 @@ export const COWEN = {
   scale: 1,
   anchor: { x: 0.5, y: 61 / 64 },
   radius: { x: 16, y: 12 },
+  walk_cycle_duration: 0.6,
+  hit_flash: 0.14,
+  hurt_duration: 0.25,
   sprites: {
     idle: idle_url,
     idle_back: idle_back_url,
+    walk: [walk_0_url, walk_1_url],
+    walk_back: [walk_back_0_url, walk_back_1_url],
+    hurt: hurt_url,
     swing: [swing_0_url, swing_1_url, swing_2_url, swing_3_url],
     spin: [spin_0_url, spin_1_url, spin_2_url, spin_3_url],
   },

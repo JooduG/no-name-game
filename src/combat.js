@@ -14,8 +14,11 @@ export function get_active_window(ability) {
 export function apply_hit(target, damage) {
   target.hp = Math.max(0, target.hp - damage);
   target.hit_count += 1;
-  target.flash_timer = target.def.hit_flash;
-  if (target.hp === 0) {
+  target.flash_timer = target.def.hit_flash ?? 0;
+  if (target.def.hurt_duration) {
+    target.hurt_timer = target.def.hurt_duration;
+  }
+  if (target.hp === 0 && target.def.respawn_delay) {
     target.respawn_timer = target.def.respawn_delay;
   }
 }

@@ -22,8 +22,11 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY) {
       is_facing_up: false,
       idle_time: 0,
       aim_angle: 0,
-      walk_phase: 0,
+      walk_time: 0,
       is_moving: false,
+      hit_count: 0,
+      flash_timer: 0,
+      hurt_timer: 0,
     },
     swing: { phase: "idle", elapsed: 0, has_hit: false, aim_angle: 0 },
     charge: {
@@ -59,6 +62,9 @@ export function switch_character(state, next_def) {
   state.player.def = next_def;
   state.player.hp = next_def.hp;
   state.player.max_hp = next_def.hp;
+  state.player.walk_time = 0;
+  state.player.flash_timer = 0;
+  state.player.hurt_timer = 0;
   state.swing.phase = "idle";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
@@ -308,14 +314,20 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const speed = player.def.speed * speed_scale;
 
   player.is_moving = is_moving;
+  if (player.flash_timer > 0) {
+    player.flash_timer = Math.max(0, player.flash_timer - clamped_delta);
+  }
+  if (player.hurt_timer > 0) {
+    player.hurt_timer = Math.max(0, player.hurt_timer - clamped_delta);
+  }
 
   if (is_moving) {
     player.x += direction.x * speed * clamped_delta;
     player.y += direction.y * speed * clamped_delta;
-    player.walk_phase += clamped_delta * 10;
+    player.walk_time += clamped_delta;
     player.idle_time = 0;
   } else {
-    player.walk_phase = 0;
+    player.walk_time = 0;
     player.idle_time = is_swinging || is_charging || is_releasing ? 0 : player.idle_time + clamped_delta;
   }
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { get_spin_frame } from "./characters/cowen/cowen.js";
 import { CHARACTERS, COWEN, DUMMY, JULIEN, PLAYABLE_CHARACTERS } from "./characters/index.js";
 import { get_volley_angles, get_volley_shot_count } from "./characters/julien/julien.js";
-import { get_ability, get_ability_duration, get_active_window } from "./combat.js";
+import { apply_hit, get_ability, get_ability_duration, get_active_window } from "./combat.js";
 
 const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
 const COWEN_CHARGE_ATTACK = get_ability(COWEN, "charge_attack");
@@ -131,6 +131,15 @@ describe("sprites and definitions", () => {
   it("defines valid character sprites for hero, dummy, floor, and wall", () => {
     assert_valid_png(COWEN.sprites.idle, 64, 64);
     assert_valid_png(COWEN.sprites.idle_back, 64, 64);
+    expect(COWEN.sprites.walk).toHaveLength(2);
+    for (const url of COWEN.sprites.walk) {
+      assert_valid_png(url, 64, 64);
+    }
+    expect(COWEN.sprites.walk_back).toHaveLength(2);
+    for (const url of COWEN.sprites.walk_back) {
+      assert_valid_png(url, 64, 64);
+    }
+    assert_valid_png(COWEN.sprites.hurt, 64, 64);
     expect(COWEN.sprites.swing).toHaveLength(4);
     for (const url of COWEN.sprites.swing) {
       assert_valid_png(url, 64, 64);
@@ -142,6 +151,15 @@ describe("sprites and definitions", () => {
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
     assert_valid_png(JULIEN.sprites.idle, 64, 64);
     assert_valid_png(JULIEN.sprites.idle_back, 64, 64);
+    expect(JULIEN.sprites.walk).toHaveLength(2);
+    for (const url of JULIEN.sprites.walk) {
+      assert_valid_png(url, 64, 64);
+    }
+    expect(JULIEN.sprites.walk_back).toHaveLength(2);
+    for (const url of JULIEN.sprites.walk_back) {
+      assert_valid_png(url, 64, 64);
+    }
+    assert_valid_png(JULIEN.sprites.hurt, 64, 64);
     assert_valid_png(JULIEN.sprites.draw, 64, 64);
     assert_valid_png(JULIEN.sprites.draw_back, 64, 64);
     assert_valid_png(JULIEN.sprites.release, 64, 64);
@@ -842,5 +860,97 @@ describe("julien bow and multishot", () => {
     expect(state.swing.phase).toBe("idle");
     expect(state.charge.phase).toBe("idle");
     expect(state.projectiles).toHaveLength(0);
+  });
+});
+
+describe("walk cycle and hurt frame", () => {
+  const cowen_sprites = {
+    idle: "idle",
+    idle_back: "idle_back",
+    walk: ["walk_0", "walk_1"],
+    walk_back: ["walk_back_0", "walk_back_1"],
+    hurt: "hurt",
+    swing: ["swing_0", "swing_1", "swing_2", "swing_3"],
+    spin: ["spin_0", "spin_1", "spin_2", "spin_3"],
+  };
+  const julien_sprites = {
+    idle: "idle",
+    idle_back: "idle_back",
+    walk: ["walk_0", "walk_1"],
+    walk_back: ["walk_back_0", "walk_back_1"],
+    hurt: "hurt",
+    draw: "draw",
+    draw_back: "draw_back",
+    release: "release",
+  };
+
+  it("cycles walk_0 -> idle -> walk_1 -> idle while moving and stops when idle", () => {
+    const state = create_game_state(COWEN, DUMMY);
+    const basic = get_ability(COWEN, "basic_attack");
+    const step = COWEN.walk_cycle_duration / 4;
+
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
+
+    state.player.is_moving = true;
+    state.player.walk_time = 0;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("walk_0");
+    state.player.walk_time = step + 0.01;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
+    state.player.walk_time = step * 2 + 0.01;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("walk_1");
+    state.player.walk_time = step * 3 + 0.01;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
+
+    update_game_state(state, new Set(), 0.05);
+    expect(state.player.is_moving).toBe(false);
+    expect(state.player.walk_time).toBe(0);
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
+  });
+
+  it("selects walk_back cycle when aiming up while moving", () => {
+    const state = create_game_state(JULIEN, DUMMY);
+    const basic = get_ability(JULIEN, "basic_attack");
+    const step = JULIEN.walk_cycle_duration / 4;
+
+    state.player.is_facing_up = true;
+    state.player.is_moving = true;
+    state.player.walk_time = 0;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("walk_back_0");
+    state.player.walk_time = step + 0.01;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("idle_back");
+    state.player.walk_time = step * 2 + 0.01;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("walk_back_1");
+    state.player.walk_time = step * 3 + 0.01;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("idle_back");
+  });
+
+  it("overrides walk and hurt sprites during attacks", () => {
+    const cowen_state = create_game_state(COWEN, DUMMY);
+    const cowen_basic = get_ability(COWEN, "basic_attack");
+    cowen_state.player.is_moving = true;
+    apply_hit(cowen_state.player, 1);
+    start_swing(cowen_state);
+    expect(get_player_sprite(cowen_state.player, cowen_state.swing, cowen_state.charge, cowen_basic, cowen_sprites)).toBe("swing_0");
+
+    const julien_state = create_game_state(JULIEN, DUMMY);
+    const julien_basic = get_ability(JULIEN, "basic_attack");
+    julien_state.player.is_moving = true;
+    apply_hit(julien_state.player, 1);
+    start_swing(julien_state);
+    expect(get_player_sprite(julien_state.player, julien_state.swing, julien_state.charge, julien_basic, julien_sprites)).toBe("draw");
+  });
+
+  it("shows hurt sprite on damage and clears after hurt_duration", () => {
+    const state = create_game_state(COWEN, DUMMY);
+    const basic = get_ability(COWEN, "basic_attack");
+    apply_hit(state.player, 1);
+    expect(state.player.hp).toBe(COWEN.hp - 1);
+    expect(state.player.flash_timer).toBe(COWEN.hit_flash);
+    expect(state.player.hurt_timer).toBe(COWEN.hurt_duration);
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("hurt");
+
+    advance_time(state, new Set(), COWEN.hurt_duration + 0.02);
+    expect(state.player.hurt_timer).toBe(0);
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
   });
 });
