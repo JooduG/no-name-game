@@ -15,11 +15,11 @@ export function half_arc_radians(arc_degrees) {
   return (arc_degrees * Math.PI) / 360;
 }
 
-export function is_in_arc(origin, aim_angle, target, reach, half_arc) {
+export function is_in_arc(origin, aim_angle, target, radius, half_arc) {
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;
   const distance = Math.hypot(dx, dy);
-  if (distance > reach) return false;
+  if (distance > radius) return false;
   if (distance === 0) return true;
 
   const angle_to_target = Math.atan2(dy, dx);

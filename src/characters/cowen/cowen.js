@@ -32,7 +32,7 @@ export const COWEN = {
       cooldown: 0.2,
       active_start: 0.15,
       active_end: 0.3,
-      reach: 68,
+      radius: 68,
       arc_degrees: 70,
     },
     {
@@ -83,7 +83,7 @@ export function check_basic_attack_hit(state) {
   const { player, swing, dummy } = state;
   const ability = get_ability(player.def, "basic_attack");
   if (!ability || !is_basic_attack_active(swing, ability) || swing.has_hit || dummy.hp === 0) return;
-  if (!is_in_arc(player, swing.aim_angle, dummy, ability.reach, half_arc_radians(ability.arc_degrees))) return;
+  if (!is_in_arc(player, swing.aim_angle, dummy, ability.radius, half_arc_radians(ability.arc_degrees))) return;
 
   swing.has_hit = true;
   apply_hit(dummy, ability.damage);
