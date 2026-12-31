@@ -9,7 +9,6 @@ import {
   CHARGE_MIN_RADIUS,
   CHARGE_MOVE_SPEED_SCALE,
   CHARGE_RELEASE_DURATION,
-  CHARGE_RELEASE_FLIP_INTERVAL,
   CHARGE_RELEASE_MOVE_SPEED_SCALE,
   SWING_ACTIVE_END,
   SWING_ACTIVE_START,
@@ -482,13 +481,12 @@ describe("hold-to-charge circle attack", () => {
     expect(start_attack_hold(state)).toBe(true);
   });
 
-  it("cycles swing frames and horizontal facing during the release spin, ending on follow-through", () => {
+  it("plays a single deliberate 360-degree whirl during release, ending on follow-through", () => {
     const base = { release_base_facing: 1, release_elapsed: 0 };
-    expect(get_charge_release_pose({ ...base, release_elapsed: 0 })).toEqual({ frame: 1, facing: 1 });
-    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_FLIP_INTERVAL + 0.01 })).toEqual({ frame: 2, facing: -1 });
-    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_FLIP_INTERVAL * 2 + 0.01 })).toEqual({ frame: 1, facing: 1 });
-    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_FLIP_INTERVAL * 3 + 0.01 })).toEqual({ frame: 2, facing: -1 });
-    expect(get_charge_release_pose({ ...base, release_elapsed: CHARGE_RELEASE_DURATION - 0.02 })).toEqual({ frame: 3, facing: 1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: 0.02 })).toEqual({ frame: 1, facing: 1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: 0.12 })).toEqual({ frame: 2, facing: 1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: 0.2 })).toEqual({ frame: 2, facing: -1 });
+    expect(get_charge_release_pose({ ...base, release_elapsed: 0.3 })).toEqual({ frame: 3, facing: 1 });
   });
 
   it("slows movement to 25% during release spin and restores full speed afterwards", () => {

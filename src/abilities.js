@@ -11,7 +11,6 @@ export const CHARGE_MOVE_SPEED_SCALE = 0.5;
 export const CHARGE_COOLDOWN = 0.6;
 export const CHARGE_DAMAGE = 1;
 export const CHARGE_RELEASE_DURATION = 0.35;
-export const CHARGE_RELEASE_FLIP_INTERVAL = 0.07;
 export const CHARGE_RELEASE_EXPAND_SCALE = 1.15;
 export const CHARGE_RELEASE_MOVE_SPEED_SCALE = 0.25;
 
@@ -50,11 +49,11 @@ export function compute_charge_radius(charge_elapsed) {
 }
 
 export function get_charge_release_pose(charge) {
-  const step = Math.floor(charge.release_elapsed / CHARGE_RELEASE_FLIP_INTERVAL);
-  const facing = step % 2 === 0 ? charge.release_base_facing : -charge.release_base_facing;
-  const is_follow_through = charge.release_elapsed >= CHARGE_RELEASE_DURATION - CHARGE_RELEASE_FLIP_INTERVAL;
-  const frame = is_follow_through ? 3 : step % 2 === 0 ? 1 : 2;
-  return { frame, facing };
+  const t = Math.min(Math.max(charge.release_elapsed / CHARGE_RELEASE_DURATION, 0), 1);
+  if (t < 0.23) return { frame: 1, facing: charge.release_base_facing };
+  if (t < 0.46) return { frame: 2, facing: charge.release_base_facing };
+  if (t < 0.72) return { frame: 2, facing: -charge.release_base_facing };
+  return { frame: 3, facing: charge.release_base_facing };
 }
 
 export function fire_charge_attack(state, radius) {
