@@ -493,20 +493,23 @@ describe("hold-to-charge circle attack", () => {
     expect(start_attack_hold(state)).toBe(true);
   });
 
-  it("cycles the 4 spin frames at 0.07s intervals starting from facing side", () => {
+  it("plays one non-looping 4-frame rotation over 0.5s at 0.125s per frame", () => {
+    expect(CHARGE_RELEASE_DURATION).toBe(0.5);
+    expect(CHARGE_RELEASE_FRAME_INTERVAL).toBe(0.125);
+
     const right = { release_base_facing: 1, release_elapsed: 0 };
     expect(get_charge_release_frame({ ...right, release_elapsed: 0 })).toBe(0);
     expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
     expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
     expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
-    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 4 + 0.001 })).toBe(0);
+    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(3);
 
     const left = { release_base_facing: -1, release_elapsed: 0 };
     expect(get_charge_release_frame({ ...left, release_elapsed: 0 })).toBe(2);
     expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
     expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
     expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
-    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 4 + 0.001 })).toBe(2);
+    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(1);
   });
 
   it("slows movement to 25% during release spin and restores full speed afterwards", () => {

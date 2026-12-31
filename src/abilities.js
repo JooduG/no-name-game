@@ -10,8 +10,8 @@ export const CHARGE_GROW_DURATION = 0.8;
 export const CHARGE_MOVE_SPEED_SCALE = 0.5;
 export const CHARGE_COOLDOWN = 0.6;
 export const CHARGE_DAMAGE = 1;
-export const CHARGE_RELEASE_DURATION = 0.35;
-export const CHARGE_RELEASE_FRAME_INTERVAL = 0.07;
+export const CHARGE_RELEASE_DURATION = 0.5;
+export const CHARGE_RELEASE_FRAME_INTERVAL = 0.125;
 export const CHARGE_RELEASE_EXPAND_SCALE = 1.15;
 export const CHARGE_RELEASE_MOVE_SPEED_SCALE = 0.25;
 
@@ -51,7 +51,7 @@ export function compute_charge_radius(charge_elapsed) {
 
 export function get_charge_release_frame(charge, frame_count = 4) {
   const start = charge.release_base_facing < 0 ? 2 : 0;
-  const step = Math.floor(charge.release_elapsed / CHARGE_RELEASE_FRAME_INTERVAL);
+  const step = Math.min(Math.floor(charge.release_elapsed / CHARGE_RELEASE_FRAME_INTERVAL), frame_count - 1);
   return (start + step) % frame_count;
 }
 
