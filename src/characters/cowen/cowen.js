@@ -38,15 +38,16 @@ export const COWEN = {
     {
       id: "charge_attack",
       damage: 1,
-      hold_threshold: 0.25,
-      windup: 0.8,
-      recovery: 0.5,
-      cooldown: 0.6,
-      min_radius: 40,
-      max_radius: 120,
-      windup_move_speed_scale: 0.5,
-      recovery_move_speed_scale: 0.25,
-      release_expand_scale: 1.15,
+      hold_threshold: 0.25, // how long you hold before it counts as a charge instead of a quick swing
+      windup: 0.8, // time to grow from min_radius to max_radius
+      active: 0.5, // spin duration where enemies inside the ring take damage
+      recovery: 0.15, // brief follow-through pause after the spin ends
+      cooldown: 0.6, // wait time after recovery before you can attack again
+      min_radius: 40, // starting ring size when charge begins
+      max_radius: 120, // biggest ring size at full charge
+      windup_move_speed_scale: 0.5, // half speed while charging
+      recovery_move_speed_scale: 0.25, // quarter speed during spin & recovery
+      release_expand_scale: 1.15, // visual-only ring pop on release (does not increase hitbox)
     },
   ],
 };
@@ -66,18 +67,19 @@ export function compute_charge_attack_radius(charge_elapsed, ability = COWEN_CHA
 
 export function get_charge_attack_release_frame(charge, frame_count = COWEN.sprites.spin.length, ability = COWEN_CHARGE_ATTACK) {
   const start = charge.release_base_facing < 0 ? 2 : 0;
-  const frame_interval = ability.recovery / frame_count;
+  const frame_interval = ability.active / frame_count;
   const step = Math.min(Math.floor(charge.release_elapsed / frame_interval), frame_count - 1);
   return (start + step) % frame_count;
 }
 
-export function fire_charge_attack(state, radius) {
-  const { player, dummy } = state;
+export function check_charge_attack_hit(state) {
+  const { player, charge, dummy } = state;
   const ability = get_ability(player.def, "charge_attack");
-  if (!ability || dummy.hp === 0) return false;
-  if (Math.hypot(dummy.x - player.x, dummy.y - player.y) > radius) return false;
+  if (!ability || charge.phase !== "active" || charge.has_hit || dummy.hp === 0) return;
+  if (Math.hypot(dummy.x - player.x, dummy.y - player.y) > charge.release_radius) return;
+
+  charge.has_hit = true;
   apply_hit(dummy, ability.damage);
-  return true;
 }
 
 export function check_basic_attack_hit(state) {

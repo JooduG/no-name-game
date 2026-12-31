@@ -16,8 +16,9 @@ const CHARGE_MAX_RADIUS = COWEN_CHARGE_ATTACK.max_radius;
 const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.windup;
 const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.windup_move_speed_scale;
 const CHARGE_COOLDOWN = COWEN_CHARGE_ATTACK.cooldown;
-const CHARGE_RELEASE_DURATION = COWEN_CHARGE_ATTACK.recovery;
-const CHARGE_RELEASE_FRAME_INTERVAL = CHARGE_RELEASE_DURATION / COWEN.sprites.spin.length;
+const CHARGE_ACTIVE_DURATION = COWEN_CHARGE_ATTACK.active;
+const CHARGE_RECOVERY_DURATION = COWEN_CHARGE_ATTACK.recovery;
+const CHARGE_RELEASE_FRAME_INTERVAL = CHARGE_ACTIVE_DURATION / COWEN.sprites.spin.length;
 const CHARGE_RELEASE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery_move_speed_scale;
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
 import {
@@ -453,16 +454,25 @@ describe("hold-to-charge circle attack", () => {
     expect(charge_dx).toBeCloseTo(normal_dx * CHARGE_MOVE_SPEED_SCALE, 5);
   });
 
-  it("damages dummy inside the release radius and misses dummy outside it", () => {
+  it("damages dummy during active window once per charge and misses outside locked radius", () => {
     const hit_state = create_game_state();
     hit_state.player.x = hit_state.dummy.x - 50;
     hit_state.player.y = hit_state.dummy.y;
     start_attack_hold(hit_state);
     advance_time(hit_state, new Set(), CHARGE_HOLD_THRESHOLD + 0.25);
+    expect(hit_state.dummy.hit_count).toBe(0);
+
     expect(release_attack_hold(hit_state)).toBe("charge");
+    expect(hit_state.charge.phase).toBe("active");
+    expect(hit_state.dummy.hit_count).toBe(0);
+
+    advance_time(hit_state, new Set(), 0.05);
     expect(hit_state.dummy.hit_count).toBe(1);
     expect(hit_state.dummy.hp).toBe(DUMMY.hp - 1);
     expect(hit_state.dummy.flash_timer).toBeGreaterThan(0);
+
+    advance_time(hit_state, new Set(), CHARGE_ACTIVE_DURATION);
+    expect(hit_state.dummy.hit_count).toBe(1);
 
     const miss_state = create_game_state();
     miss_state.player.x = miss_state.dummy.x - 100;
@@ -471,30 +481,85 @@ describe("hold-to-charge circle attack", () => {
     advance_time(miss_state, new Set(), CHARGE_HOLD_THRESHOLD + 0.05);
     expect(miss_state.charge.radius).toBeLessThan(100);
     expect(release_attack_hold(miss_state)).toBe("charge");
+    advance_time(miss_state, new Set(), CHARGE_ACTIVE_DURATION + 0.01);
     expect(miss_state.dummy.hit_count).toBe(0);
   });
 
-  it("blocks immediate re-attack during release spin and remaining 0.6s cooldown", () => {
+  it("hits an enemy entering the locked radius mid-spin once", () => {
+    const state = create_game_state();
+    state.player.x = state.dummy.x - 130;
+    state.player.y = state.dummy.y;
+    start_attack_hold(state);
+    advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + CHARGE_GROW_DURATION + 0.05);
+    expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
+
+    release_attack_hold(state);
+    advance_time(state, new Set(), 0.1);
+    expect(state.dummy.hit_count).toBe(0);
+
+    // Move dummy inside the locked radius mid-spin
+    state.dummy.x = state.player.x + 80;
+    advance_time(state, new Set(), 0.05);
+    expect(state.dummy.hit_count).toBe(1);
+
+    // Staying inside for the rest of the spin does not hit again
+    advance_time(state, new Set(), CHARGE_ACTIVE_DURATION);
+    expect(state.dummy.hit_count).toBe(1);
+  });
+
+  it("does not deal damage during windup, recovery, or cooldown", () => {
+    const state = create_game_state();
+    state.player.x = state.dummy.x - 30;
+    state.player.y = state.dummy.y;
+    start_attack_hold(state);
+    advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + 0.2);
+    expect(state.charge.phase).toBe("charging");
+    expect(state.dummy.hit_count).toBe(0);
+
+    // Move dummy out during active so it isn't hit during the spin
+    state.dummy.x = state.player.x + 200;
+    release_attack_hold(state);
+    advance_time(state, new Set(), CHARGE_ACTIVE_DURATION + 0.01);
+    expect(state.charge.phase).toBe("recovery");
+
+    // Move dummy back inside during recovery and cooldown
+    state.dummy.x = state.player.x + 20;
+    advance_time(state, new Set(), CHARGE_RECOVERY_DURATION + 0.01);
+    expect(state.charge.phase).toBe("cooldown");
+    expect(state.dummy.hit_count).toBe(0);
+
+    advance_time(state, new Set(), CHARGE_COOLDOWN + 0.01);
+    expect(state.charge.phase).toBe("idle");
+    expect(state.dummy.hit_count).toBe(0);
+  });
+
+  it("transitions idle -> holding -> charging -> active -> recovery -> cooldown -> idle and blocks re-attack until idle", () => {
     const state = create_game_state();
     start_attack_hold(state);
     advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + 0.1);
     release_attack_hold(state);
 
-    expect(state.charge.phase).toBe("releasing");
+    expect(state.charge.phase).toBe("active");
     expect(start_attack_hold(state)).toBe(false);
     expect(start_swing(state)).toBe(false);
 
-    advance_time(state, new Set(), CHARGE_RELEASE_DURATION + 0.01);
+    advance_time(state, new Set(), CHARGE_ACTIVE_DURATION + 0.01);
+    expect(state.charge.phase).toBe("recovery");
+    expect(start_attack_hold(state)).toBe(false);
+    expect(start_swing(state)).toBe(false);
+
+    advance_time(state, new Set(), CHARGE_RECOVERY_DURATION + 0.01);
     expect(state.charge.phase).toBe("cooldown");
     expect(start_attack_hold(state)).toBe(false);
 
-    advance_time(state, new Set(), CHARGE_COOLDOWN - CHARGE_RELEASE_DURATION + 0.02);
+    advance_time(state, new Set(), CHARGE_COOLDOWN + 0.01);
     expect(state.charge.phase).toBe("idle");
     expect(start_attack_hold(state)).toBe(true);
   });
 
-  it("plays one non-looping 4-frame rotation over 0.5s at 0.125s per frame", () => {
-    expect(CHARGE_RELEASE_DURATION).toBe(0.5);
+  it("plays one non-looping 4-frame rotation over 0.5s active at 0.125s per frame and holds last frame in recovery", () => {
+    expect(CHARGE_ACTIVE_DURATION).toBe(0.5);
+    expect(CHARGE_RECOVERY_DURATION).toBe(0.15);
     expect(CHARGE_RELEASE_FRAME_INTERVAL).toBe(0.125);
 
     const right = { release_base_facing: 1, release_elapsed: 0 };
@@ -502,17 +567,17 @@ describe("hold-to-charge circle attack", () => {
     expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
     expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
     expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
-    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(3);
+    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(3);
 
     const left = { release_base_facing: -1, release_elapsed: 0 };
     expect(get_charge_attack_release_frame({ ...left, release_elapsed: 0 })).toBe(2);
     expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
     expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
     expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
-    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_DURATION })).toBe(1);
+    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(1);
   });
 
-  it("slows movement to 25% during release spin and restores full speed afterwards", () => {
+  it("slows movement to 25% during active spin and recovery and restores full speed on cooldown", () => {
     const normal = create_game_state();
     const spinning = create_game_state();
 
@@ -522,13 +587,20 @@ describe("hold-to-charge circle attack", () => {
     start_attack_hold(spinning);
     advance_time(spinning, new Set(), CHARGE_HOLD_THRESHOLD + 0.1);
     release_attack_hold(spinning);
-    expect(spinning.charge.phase).toBe("releasing");
+    expect(spinning.charge.phase).toBe("active");
 
-    const spin_start_x = spinning.player.x;
+    const active_start_x = spinning.player.x;
     update_game_state(spinning, new Set(["KeyD"]), 0.04);
-    expect(spinning.player.x - spin_start_x).toBeCloseTo(normal_dx * CHARGE_RELEASE_MOVE_SPEED_SCALE, 5);
+    expect(spinning.player.x - active_start_x).toBeCloseTo(normal_dx * CHARGE_RELEASE_MOVE_SPEED_SCALE, 5);
 
-    advance_time(spinning, new Set(), CHARGE_RELEASE_DURATION);
+    advance_time(spinning, new Set(), CHARGE_ACTIVE_DURATION);
+    expect(spinning.charge.phase).toBe("recovery");
+
+    const recovery_start_x = spinning.player.x;
+    update_game_state(spinning, new Set(["KeyD"]), 0.04);
+    expect(spinning.player.x - recovery_start_x).toBeCloseTo(normal_dx * CHARGE_RELEASE_MOVE_SPEED_SCALE, 5);
+
+    advance_time(spinning, new Set(), CHARGE_RECOVERY_DURATION);
     expect(spinning.charge.phase).toBe("cooldown");
 
     const after_start_x = spinning.player.x;
@@ -536,7 +608,7 @@ describe("hold-to-charge circle attack", () => {
     expect(spinning.player.x - after_start_x).toBeCloseTo(normal_dx, 5);
   });
 
-  it("applies charge damage once at release and ignores targets only in the 1.15x visual expansion", () => {
+  it("locks radius at release value and ignores targets only in the 1.15x visual expansion", () => {
     const state = create_game_state();
     state.player.x = state.dummy.x - 130;
     state.player.y = state.dummy.y;
@@ -545,10 +617,8 @@ describe("hold-to-charge circle attack", () => {
     expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
 
     release_attack_hold(state);
-    expect(state.dummy.hit_count).toBe(0);
-
-    // Move dummy into the 1.15x expansion band during spin
-    advance_time(state, new Set(), 0.1);
+    expect(state.charge.release_radius).toBe(CHARGE_MAX_RADIUS);
+    advance_time(state, new Set(), 0.2);
     expect(state.dummy.hit_count).toBe(0);
   });
 });

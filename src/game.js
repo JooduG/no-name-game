@@ -1,4 +1,4 @@
-import { check_basic_attack_hit, compute_charge_attack_radius, fire_charge_attack } from "./characters/cowen/cowen.js";
+import { check_basic_attack_hit, check_charge_attack_hit, compute_charge_attack_radius } from "./characters/cowen/cowen.js";
 import { COWEN, DUMMY } from "./characters/index.js";
 import { get_ability, get_ability_duration } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
@@ -32,6 +32,7 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY) {
       release_elapsed: 0,
       release_radius: 0,
       release_base_facing: 1,
+      has_hit: false,
     },
     dummy: {
       def: dummy,
@@ -52,7 +53,7 @@ export function update_aim(state, world_x, world_y) {
   if (dx === 0 && dy === 0) return;
 
   state.player.aim_angle = Math.atan2(dy, dx);
-  if (state.swing.phase !== "swinging" && state.charge.phase !== "releasing") {
+  if (state.swing.phase !== "swinging" && state.charge.phase !== "active" && state.charge.phase !== "recovery") {
     if (dx !== 0) {
       state.player.facing = dx < 0 ? -1 : 1;
     }
@@ -92,12 +93,13 @@ export function release_attack_hold(state) {
     return "swing";
   }
   if (charge.phase === "charging") {
-    fire_charge_attack(state, charge.radius);
+    // lock in the ring size at release; damage happens during the active spin ticks
     charge.release_radius = charge.radius;
     charge.release_elapsed = 0;
+    charge.has_hit = false;
     charge.release_base_facing = state.player.facing;
-    charge.phase = "releasing";
-    charge.cooldown = get_ability(state.player.def, "charge_attack").cooldown;
+    charge.phase = "active";
+    charge.cooldown = 0;
     charge.hold_elapsed = 0;
     charge.elapsed = 0;
     return "charge";
@@ -174,11 +176,19 @@ function advance_charge(charge, player, delta) {
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
     charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
-  } else if (charge.phase === "releasing") {
+  } else if (charge.phase === "active") {
+    // spin window where the locked ring deals damage once
     charge.release_elapsed += delta;
-    charge.cooldown = Math.max(0, charge.cooldown - delta);
-    if (charge.release_elapsed >= ability.recovery) {
+    if (charge.release_elapsed >= ability.active) {
+      // keep release_elapsed running so the sprite holds its last spin frame through recovery
+      charge.phase = "recovery";
+    }
+  } else if (charge.phase === "recovery") {
+    // brief follow-through pause after the spin before cooldown starts
+    charge.release_elapsed += delta;
+    if (charge.release_elapsed >= ability.active + ability.recovery) {
       charge.release_elapsed = 0;
+      charge.cooldown = ability.cooldown;
       charge.phase = charge.cooldown > 0 ? "cooldown" : "idle";
     }
   } else if (charge.phase === "cooldown") {
@@ -207,8 +217,8 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     const direction = compute_movement_vector(pressed_keys);
     const is_moving = direction.x !== 0 || direction.y !== 0;
     const is_charging = state.charge.phase === "charging";
-    const is_releasing = state.charge.phase === "releasing";
-    const speed_scale = is_charging ? charge_ability.windup_move_speed_scale : is_releasing ? charge_ability.recovery_move_speed_scale : 1;
+    const is_spinning = state.charge.phase === "active" || state.charge.phase === "recovery";
+    const speed_scale = is_charging ? charge_ability.windup_move_speed_scale : is_spinning ? charge_ability.recovery_move_speed_scale : 1;
     const speed = player.def.speed * speed_scale;
 
     player.is_moving = is_moving;
@@ -220,11 +230,12 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
       player.idle_time = 0;
     } else {
       player.walk_phase = 0;
-      player.idle_time = is_charging || is_releasing ? 0 : player.idle_time + clamped_delta;
+      player.idle_time = is_charging || is_spinning ? 0 : player.idle_time + clamped_delta;
     }
 
     clamp_to_room(player, player.def.radius);
   }
 
   check_basic_attack_hit(state);
+  check_charge_attack_hit(state);
 }

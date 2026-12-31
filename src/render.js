@@ -127,8 +127,8 @@ function draw_charge_ring(context, foot_x, foot_y, charge, ability) {
     return;
   }
 
-  if (charge.phase === "releasing") {
-    const t = Math.min(Math.max(charge.release_elapsed / ability.recovery, 0), 1);
+  if (charge.phase === "active") {
+    const t = Math.min(Math.max(charge.release_elapsed / ability.active, 0), 1);
     const radius = charge.release_radius * (1 + (ability.release_expand_scale - 1) * t);
     const inner = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH - CHARGE_RING_STEEL_WIDTH);
     const alpha = CHARGE_FLASH_ALPHA * (1 - t);
@@ -239,7 +239,7 @@ function draw_player(context, player, swing, charge, sprites) {
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
   const walk_bob = player.is_moving ? Math.round(Math.abs(Math.sin(player.walk_phase)) * 4) : 0;
-  const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "releasing";
+  const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "active" || charge.phase === "recovery";
   const idle_bob = !player.is_moving && !is_busy ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
   const bob = walk_bob + idle_bob;
   const swing_ability = get_ability(player.def, "basic_attack");
@@ -252,7 +252,7 @@ function draw_player(context, player, swing, charge, sprites) {
 
   let player_sprite;
   let facing = player.facing;
-  if (charge.phase === "releasing") {
+  if (charge.phase === "active" || charge.phase === "recovery") {
     player_sprite = sprites.hero_charge_attack[get_charge_attack_release_frame(charge, sprites.hero_charge_attack.length, charge_ability)];
     facing = 1;
   } else {
