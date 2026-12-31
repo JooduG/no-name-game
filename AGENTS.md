@@ -8,11 +8,11 @@
 
 ## Architecture Invariants
 
-- **Character-first plain JS:** Each character is one plain JS object in `src/characters/<name>.js` (`id`, `name`, `hp`, `palette`, `sprites`, `abilities`, plus `speed`/`radius` or `hit_flash`/`respawn_delay`) registered in `src/characters/index.js`. No `.svelte` per character, no ECS, no OOP classes.
+- **Character-first plain JS:** Each character is one plain JS object co-located with its PNGs in `src/characters/<name>/<name>.js` (`id`, `name`, `hp`, `scale`, `anchor`, `sprites`, `abilities`, plus `speed`/`radius` or `hit_flash`/`respawn_delay`) registered in `src/characters/index.js`. No `.svelte` per character, no ECS, no OOP classes.
 - **Definitions vs. instances:** Character definitions are immutable recipes. `src/game.js` creates plain JS live instances carrying `def` (`player.def`, `dummy.def`) — **never** Svelte reactive state (`state.svelte.js`) for the 60fps loop.
-- **Separation of concerns:** `src/world.js` (room, tiles, `PROJECTION_Y`, bounds), `src/abilities.js` (shared mechanics reading per-character stats from `def.abilities`), `src/game.js` (plain JS state + update rules), `src/render.js` (pure Canvas 2D drawing), `src/sprites.js` (`SPRITE_SCALE`, `bake_sprite`, `make_solid_palette`), `src/App.svelte` (canvas, keyboard, startup bake, RAF loop only).
+- **Separation of concerns:** `src/world/world.js` (room, tiles, `PROJECTION_Y`, bounds, co-located with `floor.png`/`wall.png`), `src/abilities.js` (shared mechanics reading per-character stats from `def.abilities`), `src/game.js` (plain JS state + update rules), `src/render.js` (pure Canvas 2D drawing + image loading), `src/App.svelte` (canvas, keyboard, startup load, RAF loop only).
 
 ## Visuals & Perspective
 
 - **45° asymmetric three-quarter view (straight rotation):** `PROJECTION_Y = Math.SQRT1_2`, full-window (`100vw × 100vh`) responsive canvas, `CAMERA_ZOOM = 2` (integer 2×) clamped to room bounds, `10×8` tiles (`1 tile = 64px`), `imageSmoothingEnabled = false`, `image-rendering: pixelated`, no debug rulers.
-- **Art:** `64×64` 16-color RGBA PNG sprites in `src/assets/sprites/{hero,dummy,world}/` imported statically in character/world definitions, with per-character `scale` and `anchor` (no hardcoded `* 4` or pixel offsets in `src/render.js`). No in-app sprite editor.
+- **Art:** `64×64` 16-color RGBA PNG sprites co-located in `src/characters/<name>/` and `src/world/`, imported statically in character/world definitions, with per-character `scale` and `anchor` (no hardcoded `* 4` or pixel offsets in `src/render.js`). No in-app sprite editor.

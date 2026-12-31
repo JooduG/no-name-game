@@ -31,7 +31,7 @@ import {
   WALL_TILE,
   client_to_world,
   compute_camera,
-} from "./world.js";
+} from "./world/world.js";
 
 describe("compute_movement_vector", () => {
   it("returns zero when no keys are pressed", () => {

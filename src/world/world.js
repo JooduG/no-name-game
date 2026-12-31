@@ -1,5 +1,5 @@
-import floor_url from "./assets/sprites/world/floor.png";
-import wall_url from "./assets/sprites/world/wall.png";
+import floor_url from "./floor.png";
+import wall_url from "./wall.png";
 
 // 45-degree asymmetric three-quarter projection (straight rotation, no diamond grid)
 export const PROJECTION_Y = Math.SQRT1_2;

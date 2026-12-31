@@ -6,8 +6,28 @@ import {
   SWING_HALF_ARC,
   get_charge_release_frame,
 } from "./abilities.js";
-import { load_image, make_white_silhouette } from "./sprites.js";
-import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world.js";
+import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
+
+function load_image(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Failed to load sprite: ${url}`));
+    image.src = url;
+  });
+}
+
+function make_white_silhouette(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  context.globalCompositeOperation = "source-in";
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+}
 
 const SHADOW_RADIUS_X = 24;
 const SHADOW_RADIUS_Y = 8;

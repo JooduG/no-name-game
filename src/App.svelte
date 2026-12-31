@@ -3,7 +3,7 @@
   import { DUMMY, HERO } from "./characters/index.js";
   import { cancel_attack_hold, create_game_state, release_attack_hold, start_attack_hold, update_aim, update_game_state } from "./game.js";
   import { load_game_sprites, render_game } from "./render.js";
-  import { client_to_world, compute_camera } from "./world.js";
+  import { client_to_world, compute_camera } from "./world/world.js";
 
   let canvas_element = null;
 

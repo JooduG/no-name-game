@@ -8,7 +8,7 @@ description: >-
 
 # Sprite Convert Workflow (`no-name-game`)
 
-Use this workflow whenever converting character art or tile textures into `src/assets/sprites/{hero,dummy,world}/`.
+Use this workflow whenever converting character art or tile textures into `src/characters/<name>/` and `src/world/`.
 
 ## Steps
 

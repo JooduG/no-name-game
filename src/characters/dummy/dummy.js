@@ -1,4 +1,4 @@
-import idle_url from "../assets/sprites/dummy/idle.png";
+import idle_url from "./idle.png";
 
 export const DUMMY = {
   id: "dummy",

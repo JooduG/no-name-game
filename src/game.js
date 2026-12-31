@@ -12,7 +12,7 @@ import {
   get_ability,
 } from "./abilities.js";
 import { DUMMY, HERO } from "./characters/index.js";
-import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world.js";
+import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
 const MAX_DELTA_SECONDS = 0.05;
 export const DUMMY_X = 460;
