@@ -1,5 +1,5 @@
 <script>
-  import { COWEN, DUMMY, PLAYABLE_CHARACTERS } from "./characters/index.js";
+  import { COWEN, DUMMY, PLAYABLE_CHARACTERS, SLIME } from "./characters/index.js";
   import {
     cancel_attack_hold,
     create_game_state,
@@ -19,6 +19,8 @@
     play_dummy_respawn,
     play_footstep,
     play_player_hurt,
+    play_slime_death,
+    play_slime_land,
     play_sword_swing,
     toggle_mute,
     unlock_audio,
@@ -32,7 +34,7 @@
     if (!canvas) return;
 
     const context = canvas.getContext("2d");
-    const state = create_game_state(COWEN, DUMMY);
+    const state = create_game_state(COWEN, DUMMY, SLIME);
     const pressed_keys = new Set();
     let frame_id = 0;
     let previous_time = performance.now();
@@ -111,6 +113,8 @@
         else if (event.type === "dummy_respawn") play_dummy_respawn(1);
         else if (event.type === "bow_draw") play_bow_draw(event.volume);
         else if (event.type === "arrow_release") play_arrow_release(event.volume);
+        else if (event.type === "slime_land") play_slime_land(0.8);
+        else if (event.type === "slime_death") play_slime_death(1);
       }
     }
 
@@ -138,7 +142,7 @@
     canvas.addEventListener("pointermove", handle_pointer_move);
     canvas.addEventListener("pointerdown", handle_pointer_down);
 
-    load_game_sprites(PLAYABLE_CHARACTERS, DUMMY).then((loaded_sprites) => {
+    load_game_sprites(PLAYABLE_CHARACTERS, DUMMY, SLIME).then((loaded_sprites) => {
       if (is_cancelled) return;
       sprites = loaded_sprites;
       previous_time = performance.now();

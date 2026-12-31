@@ -69,11 +69,12 @@ async function load_character_sprites(character) {
   return loaded;
 }
 
-export async function load_game_sprites(heroes, dummy) {
+export async function load_game_sprites(heroes, dummy, slime) {
   const hero_list = Array.isArray(heroes) ? heroes : [heroes];
-  const [hero_entries, dummy_idle, floor, wall] = await Promise.all([
+  const [hero_entries, dummy_idle, slime_sprites, floor, wall] = await Promise.all([
     Promise.all(hero_list.map(async (hero) => [hero.id, await load_character_sprites(hero)])),
     load_image(dummy.sprites.idle),
+    slime ? load_character_sprites(slime) : Promise.resolve(null),
     load_image(FLOOR_TILE),
     load_image(WALL_TILE),
   ]);
@@ -81,6 +82,7 @@ export async function load_game_sprites(heroes, dummy) {
     characters: Object.fromEntries(hero_entries),
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
+    slime: slime_sprites,
     floor,
     wall,
   };
@@ -377,18 +379,146 @@ function draw_player(context, player, swing, charge, sprites) {
   context.save();
   context.translate(foot_x, foot_y - bob);
   context.scale(facing, 1);
+  if (player.invuln_timer > 0 && Math.floor(player.invuln_timer * 14) % 2 === 0) {
+    context.globalAlpha = 0.55;
+  }
   context.imageSmoothingEnabled = false;
   const draw_sprite = player.flash_timer > 0 && player_sprite === hero_sprites.hurt && hero_sprites.hurt_flash ? hero_sprites.hurt_flash : player_sprite;
   context.drawImage(draw_sprite, draw_x, draw_y, player_width, player_height);
   context.restore();
 }
 
+function draw_slime_telegraph(context, foot_x, foot_y, slime) {
+  const pulse = 0.5 + 0.5 * Math.sin(slime.phase_elapsed * 24);
+  const angle = slime.lunge_aim_angle;
+  context.save();
+  context.translate(foot_x, foot_y);
+  context.scale(1, PROJECTION_Y);
+  context.globalAlpha = 0.35 + pulse * 0.25;
+  context.strokeStyle = "#e85445";
+  context.fillStyle = "rgba(232, 84, 69, 0.22)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(0, 0, 26, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(Math.cos(angle) * 58, Math.sin(angle) * 58);
+  context.stroke();
+  context.restore();
+}
+
+function draw_slime(context, slime, sprites) {
+  const slime_sprites = sprites.slime;
+  if (!slime || !slime_sprites) return;
+  if (slime.phase === "dead" && slime.death_timer <= 0) return;
+
+  const foot_x = Math.round(slime.x);
+  const foot_y = Math.round(slime.y * PROJECTION_Y);
+  const air_y = Math.round(slime.hop_height ?? 0);
+
+  if (slime.phase !== "dead") {
+    const shadow_scale = Math.max(0.55, 1 - air_y / 60);
+    context.fillStyle = SHADOW_COLOR;
+    context.beginPath();
+    context.ellipse(foot_x, foot_y, SHADOW_RADIUS_X * shadow_scale, SHADOW_RADIUS_Y * shadow_scale, 0, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  if (slime.phase === "telegraph") {
+    draw_slime_telegraph(context, foot_x, foot_y, slime);
+  }
+
+  let sprite;
+  let alpha = 1;
+  if (slime.phase === "dead") {
+    sprite = slime_sprites.death;
+    alpha = Math.max(0, slime.death_timer / slime.def.death_fade_duration);
+  } else if (slime.hurt_timer > 0) {
+    sprite = slime.flash_timer > 0 && slime_sprites.hurt_flash ? slime_sprites.hurt_flash : slime_sprites.hurt;
+  } else if (slime.phase === "telegraph") {
+    sprite = slime_sprites.telegraph;
+  } else if (slime.phase === "lunge") {
+    sprite = slime_sprites.lunge;
+  } else if (slime.phase === "squash") {
+    sprite = slime_sprites.squash;
+  } else if (slime.phase === "hop") {
+    sprite = slime.is_facing_up ? slime_sprites.back : slime_sprites.hop;
+  } else if (slime.phase === "land") {
+    sprite = slime_sprites.land;
+  } else {
+    sprite = slime.is_facing_up ? slime_sprites.back : slime_sprites.idle;
+  }
+
+  const scale = slime.def.scale;
+  const width = sprite.width * scale;
+  const height = sprite.height * scale;
+  const draw_x = -Math.round(width * slime.def.anchor.x);
+  const draw_y = -Math.round(height * slime.def.anchor.y);
+
+  context.save();
+  context.globalAlpha = alpha;
+  context.translate(foot_x, foot_y - air_y);
+  context.scale(slime.facing, 1);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(sprite, draw_x, draw_y, width, height);
+  context.restore();
+
+  if (slime.hp > 0 && slime.hp < slime.max_hp) {
+    const pip_width = 7;
+    const pip_height = 4;
+    const pip_gap = 2;
+    const bar_width = slime.max_hp * pip_width + (slime.max_hp - 1) * pip_gap;
+    const bar_x = foot_x - Math.round(bar_width / 2);
+    const bar_y = foot_y - air_y + draw_y - 8;
+
+    context.fillStyle = "#14171f";
+    context.fillRect(bar_x - 2, bar_y - 2, bar_width + 4, pip_height + 4);
+    for (let i = 0; i < slime.max_hp; i += 1) {
+      context.fillStyle = i < slime.hp ? "#78d94a" : "#262b38";
+      context.fillRect(bar_x + i * (pip_width + pip_gap), bar_y, pip_width, pip_height);
+    }
+  }
+}
+
+const HEART_SHAPE = ["01100110", "11111111", "11111111", "11111111", "01111110", "00111100", "00011000"];
+
+function draw_heart(context, x, y, fill_hp) {
+  const pixel = 2;
+  for (let row = 0; row < HEART_SHAPE.length; row += 1) {
+    const line = HEART_SHAPE[row];
+    for (let col = 0; col < line.length; col += 1) {
+      if (line[col] !== "1") continue;
+      if (fill_hp >= 2 || (fill_hp === 1 && col < 4)) {
+        context.fillStyle = "#d94a4a";
+      } else {
+        context.fillStyle = "#2c3242";
+      }
+      context.fillRect(x + col * pixel, y + row * pixel, pixel, pixel);
+    }
+  }
+}
+
 function draw_hud(context, state) {
+  const total_hearts = Math.ceil(state.player.max_hp / 2);
+  for (let i = 0; i < total_hearts; i += 1) {
+    const heart_hp = Math.min(2, Math.max(0, state.player.hp - i * 2));
+    draw_heart(context, 16 + i * 20, 14, heart_hp);
+  }
+
   context.fillStyle = "#cfd6e4";
   context.font = "14px ui-monospace, SFMono-Regular, Menlo, monospace";
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
-  context.fillText(`Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]  |  ${is_muted() ? "Muted" : "Sound"} [M]`, 16, 26);
+  const text_x = 16 + total_hearts * 20 + 14;
+  const wave = (state.slime?.level ?? 0) + 1;
+  context.fillText(
+    `Wave: ${wave}  |  Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]  |  ${is_muted() ? "Muted" : "Sound"} [M]`,
+    text_x,
+    26,
+  );
 }
 
 export function render_game(context, state, sprites, camera) {
@@ -404,12 +534,16 @@ export function render_game(context, state, sprites, camera) {
   draw_room(context, sprites);
 
   // 3/4 perspective Y-sort: lower Y renders behind higher Y
-  if (state.dummy.y <= state.player.y) {
-    draw_dummy(context, state.dummy, sprites);
-    draw_player(context, state.player, state.swing, state.charge, sprites);
-  } else {
-    draw_player(context, state.player, state.swing, state.charge, sprites);
-    draw_dummy(context, state.dummy, sprites);
+  const entities = [
+    { y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) },
+    { y: state.player.y, draw: () => draw_player(context, state.player, state.swing, state.charge, sprites) },
+  ];
+  if (state.slime) {
+    entities.push({ y: state.slime.y, draw: () => draw_slime(context, state.slime, sprites) });
+  }
+  entities.sort((a, b) => a.y - b.y);
+  for (const entity of entities) {
+    entity.draw();
   }
 
   draw_projectiles(context, state.projectiles);

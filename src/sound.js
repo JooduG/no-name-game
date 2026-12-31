@@ -345,3 +345,87 @@ export function play_arrow_release(volume = 1) {
   noise.start(now);
   noise.stop(now + 0.12);
 }
+
+export function play_slime_land(volume = 1) {
+  const context = ready_context(volume);
+  if (!context) return;
+  const now = context.currentTime;
+  const duration = 0.07;
+
+  const noise = context.createBufferSource();
+  noise.buffer = noise_buffer;
+  const filter = context.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.value = 3.2;
+  filter.frequency.setValueAtTime(500, now);
+  filter.frequency.exponentialRampToValueAtTime(1100, now + duration);
+
+  const gain = context.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.18 * volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(master_gain);
+  cleanup_on_ended(noise, [noise, filter, gain]);
+  noise.start(now);
+  noise.stop(now + duration + 0.01);
+
+  const blip = context.createOscillator();
+  blip.type = "sine";
+  blip.frequency.setValueAtTime(180, now);
+  blip.frequency.exponentialRampToValueAtTime(110, now + 0.06);
+
+  const blip_gain = context.createGain();
+  blip_gain.gain.setValueAtTime(0.14 * volume, now);
+  blip_gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+  blip.connect(blip_gain);
+  blip_gain.connect(master_gain);
+  cleanup_on_ended(blip, [blip, blip_gain]);
+  blip.start(now);
+  blip.stop(now + 0.065);
+}
+
+export function play_slime_death(volume = 1) {
+  const context = ready_context(volume);
+  if (!context) return;
+  const now = context.currentTime;
+  const duration = 0.18;
+
+  const noise = context.createBufferSource();
+  noise.buffer = noise_buffer;
+  const filter = context.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.value = 2.0;
+  filter.frequency.setValueAtTime(900, now);
+  filter.frequency.exponentialRampToValueAtTime(260, now + duration);
+
+  const gain = context.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.32 * volume, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(master_gain);
+  cleanup_on_ended(noise, [noise, filter, gain]);
+  noise.start(now);
+  noise.stop(now + duration + 0.01);
+
+  const bubble = context.createOscillator();
+  bubble.type = "sine";
+  bubble.frequency.setValueAtTime(180, now);
+  bubble.frequency.exponentialRampToValueAtTime(60, now + 0.15);
+
+  const bubble_gain = context.createGain();
+  bubble_gain.gain.setValueAtTime(0.28 * volume, now);
+  bubble_gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+  bubble.connect(bubble_gain);
+  bubble_gain.connect(master_gain);
+  cleanup_on_ended(bubble, [bubble, bubble_gain]);
+  bubble.start(now);
+  bubble.stop(now + 0.16);
+}

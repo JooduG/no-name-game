@@ -82,13 +82,22 @@ export function is_slash_active(swing, ability = COWEN_BASIC_ATTACK) {
 }
 
 export function check_slash_hit(state) {
-  const { player, swing, dummy } = state;
+  const { player, swing, dummy, slime } = state;
   const ability = get_ability(player.def, "basic_attack");
-  if (!ability || !is_slash_active(swing, ability) || swing.has_hit || dummy.hp === 0) return;
-  if (!is_in_arc(player, swing.aim_angle, dummy, ability.radius, half_arc_radians(ability.arc_degrees))) return;
+  if (!ability || !is_slash_active(swing, ability)) return;
+  const half_arc = half_arc_radians(ability.arc_degrees);
+  if (!swing.hit_targets) swing.hit_targets = new Set();
 
-  swing.has_hit = true;
-  apply_hit(dummy, ability.damage);
+  if (dummy.hp > 0 && !swing.hit_targets.has(dummy) && is_in_arc(player, swing.aim_angle, dummy, ability.radius, half_arc)) {
+    swing.hit_targets.add(dummy);
+    swing.has_hit = true;
+    apply_hit(dummy, ability.damage);
+  }
+  if (slime && slime.hp > 0 && slime.phase !== "dead" && !swing.hit_targets.has(slime) && is_in_arc(player, swing.aim_angle, slime, ability.radius, half_arc)) {
+    swing.hit_targets.add(slime);
+    swing.has_hit = true;
+    apply_hit(slime, ability.damage);
+  }
 }
 
 export function get_spin_radius(charge_elapsed, ability = COWEN_CHARGE_ATTACK) {
@@ -104,11 +113,25 @@ export function get_spin_frame(charge, frame_count = COWEN.sprites.spin.length, 
 }
 
 export function check_spin_hit(state) {
-  const { player, charge, dummy } = state;
+  const { player, charge, dummy, slime } = state;
   const ability = get_ability(player.def, "charge_attack");
-  if (!ability || charge.phase !== "active" || charge.has_hit || dummy.hp === 0) return;
-  if (Math.hypot(dummy.x - player.x, dummy.y - player.y) > charge.release_radius) return;
+  if (!ability || charge.phase !== "active") return;
+  if (!charge.hit_targets) charge.hit_targets = new Set();
 
-  charge.has_hit = true;
-  apply_hit(dummy, ability.damage);
+  if (dummy.hp > 0 && !charge.hit_targets.has(dummy) && Math.hypot(dummy.x - player.x, dummy.y - player.y) <= charge.release_radius) {
+    charge.hit_targets.add(dummy);
+    charge.has_hit = true;
+    apply_hit(dummy, ability.damage);
+  }
+  if (
+    slime &&
+    slime.hp > 0 &&
+    slime.phase !== "dead" &&
+    !charge.hit_targets.has(slime) &&
+    Math.hypot(slime.x - player.x, slime.y - player.y) <= charge.release_radius
+  ) {
+    charge.hit_targets.add(slime);
+    charge.has_hit = true;
+    apply_hit(slime, ability.damage);
+  }
 }
