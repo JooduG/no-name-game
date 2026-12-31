@@ -177,7 +177,7 @@ function advance_charge(charge, player, delta) {
   } else if (charge.phase === "releasing") {
     charge.release_elapsed += delta;
     charge.cooldown = Math.max(0, charge.cooldown - delta);
-    if (charge.release_elapsed >= ability.duration) {
+    if (charge.release_elapsed >= ability.recovery) {
       charge.release_elapsed = 0;
       charge.phase = charge.cooldown > 0 ? "cooldown" : "idle";
     }
@@ -208,7 +208,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     const is_moving = direction.x !== 0 || direction.y !== 0;
     const is_charging = state.charge.phase === "charging";
     const is_releasing = state.charge.phase === "releasing";
-    const speed_scale = is_charging ? charge_ability.chargeup_move_speed_scale : is_releasing ? charge_ability.release_move_speed_scale : 1;
+    const speed_scale = is_charging ? charge_ability.windup_move_speed_scale : is_releasing ? charge_ability.recovery_move_speed_scale : 1;
     const speed = player.def.speed * speed_scale;
 
     player.is_moving = is_moving;

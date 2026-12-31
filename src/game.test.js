@@ -13,12 +13,12 @@ const SWING_ARC_DEGREES = COWEN_BASIC_ATTACK.arc_degrees;
 const CHARGE_HOLD_THRESHOLD = COWEN_CHARGE_ATTACK.hold_threshold;
 const CHARGE_MIN_RADIUS = COWEN_CHARGE_ATTACK.min_radius;
 const CHARGE_MAX_RADIUS = COWEN_CHARGE_ATTACK.max_radius;
-const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.chargeup;
-const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.chargeup_move_speed_scale;
+const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.windup;
+const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.windup_move_speed_scale;
 const CHARGE_COOLDOWN = COWEN_CHARGE_ATTACK.cooldown;
-const CHARGE_RELEASE_DURATION = COWEN_CHARGE_ATTACK.duration;
+const CHARGE_RELEASE_DURATION = COWEN_CHARGE_ATTACK.recovery;
 const CHARGE_RELEASE_FRAME_INTERVAL = CHARGE_RELEASE_DURATION / COWEN.sprites.spin.length;
-const CHARGE_RELEASE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.release_move_speed_scale;
+const CHARGE_RELEASE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery_move_speed_scale;
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
 import {
   CAMERA_ZOOM,
