@@ -2,7 +2,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { DUMMY, HERO } from "./characters/index.js";
   import { create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
-  import { bake_game_sprites, render_game } from "./render.js";
+  import { load_game_sprites, render_game } from "./render.js";
   import { CANVAS_HEIGHT, CANVAS_WIDTH, client_to_world } from "./world.js";
 
   let canvas_element = null;
@@ -13,12 +13,13 @@
     const context = canvas_element.getContext("2d");
     context.imageSmoothingEnabled = false;
 
-    const sprites = bake_game_sprites(HERO, DUMMY);
     const state = create_game_state(HERO, DUMMY);
     const pressed_keys = new SvelteSet();
     let frame_id = 0;
     let previous_time = performance.now();
     let mouse_world = null;
+    let sprites = null;
+    let is_cancelled = false;
 
     function handle_key_down(event) {
       if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD") {
@@ -64,10 +65,16 @@
     canvas_element.addEventListener("pointermove", handle_pointer_move);
     canvas_element.addEventListener("pointerdown", handle_pointer_down);
 
-    render_game(context, state, sprites);
-    frame_id = requestAnimationFrame(tick);
+    load_game_sprites(HERO, DUMMY).then((loaded_sprites) => {
+      if (is_cancelled) return;
+      sprites = loaded_sprites;
+      previous_time = performance.now();
+      render_game(context, state, sprites);
+      frame_id = requestAnimationFrame(tick);
+    });
 
     return () => {
+      is_cancelled = true;
       cancelAnimationFrame(frame_id);
       window.removeEventListener("keydown", handle_key_down);
       window.removeEventListener("keyup", handle_key_up);

@@ -1,5 +1,5 @@
 import { SWING_ACTIVE_END, SWING_ACTIVE_START, is_swing_active } from "./abilities.js";
-import { SPRITE_SCALE, bake_sprite, make_solid_palette } from "./sprites.js";
+import { SPRITE_SCALE, bake_sprite, load_image, make_solid_palette } from "./sprites.js";
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -19,19 +19,29 @@ import {
   WALL_TILE,
 } from "./world.js";
 
-export function bake_game_sprites(hero, dummy) {
+function resolve_sprite(source, palette) {
+  return typeof source === "string" ? load_image(source) : bake_sprite(source, palette);
+}
+
+export async function load_game_sprites(hero, dummy) {
   const white_dummy_palette = make_solid_palette(dummy.palette, "#ffffff");
+  const [hero_idle, swing_0, swing_1, swing_2, slash, dummy_idle, dummy_flash, dummy_broken] = await Promise.all([
+    resolve_sprite(hero.sprites.idle, hero.palette),
+    resolve_sprite(hero.sprites.swing_0, hero.palette),
+    resolve_sprite(hero.sprites.swing_1, hero.palette),
+    resolve_sprite(hero.sprites.swing_2, hero.palette),
+    resolve_sprite(hero.sprites.slash, hero.palette),
+    resolve_sprite(dummy.sprites.idle, dummy.palette),
+    resolve_sprite(dummy.sprites.idle, white_dummy_palette),
+    resolve_sprite(dummy.sprites.broken, dummy.palette),
+  ]);
   return {
-    hero: bake_sprite(hero.sprites.idle, hero.palette),
-    hero_swing: [
-      bake_sprite(hero.sprites.swing_0, hero.palette),
-      bake_sprite(hero.sprites.swing_1, hero.palette),
-      bake_sprite(hero.sprites.swing_2, hero.palette),
-    ],
-    slash: bake_sprite(hero.sprites.slash, hero.palette),
-    dummy: bake_sprite(dummy.sprites.idle, dummy.palette),
-    dummy_flash: bake_sprite(dummy.sprites.idle, white_dummy_palette),
-    dummy_broken: bake_sprite(dummy.sprites.broken, dummy.palette),
+    hero: hero_idle,
+    hero_swing: [swing_0, swing_1, swing_2],
+    slash,
+    dummy: dummy_idle,
+    dummy_flash,
+    dummy_broken,
     floor: bake_sprite(FLOOR_TILE, ROOM_PALETTE),
     wall: bake_sprite(WALL_TILE, ROOM_PALETTE),
     shadow: bake_sprite(SHADOW_SPRITE, SHADOW_PALETTE),
@@ -136,8 +146,9 @@ function draw_player(context, player, swing, sprites) {
 
   if (is_swing_active(swing)) {
     const screen_angle = Math.atan2(Math.sin(swing.aim_angle) * PROJECTION_Y, Math.cos(swing.aim_angle));
-    const slash_width = sprites.slash.width * scale;
-    const slash_height = sprites.slash.height * scale;
+    const slash_scale = SPRITE_SCALE / 2;
+    const slash_width = sprites.slash.width * slash_scale;
+    const slash_height = sprites.slash.height * slash_scale;
     context.save();
     context.translate(foot_x, foot_y - bob - Math.round(hero_height * 0.45));
     context.rotate(screen_angle);

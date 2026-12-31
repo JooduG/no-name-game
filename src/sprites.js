@@ -30,3 +30,12 @@ export function bake_sprite(grid, palette) {
 
   return canvas;
 }
+
+export function load_image(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Failed to load sprite: ${url}`));
+    image.src = url;
+  });
+}

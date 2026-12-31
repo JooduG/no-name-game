@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION, get_ability } from "./abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
@@ -88,12 +90,31 @@ function assert_valid_grid(grid, width, height, palette) {
   }
 }
 
+function assert_valid_png(url, expected_width, expected_height) {
+  expect(typeof url).toBe("string");
+  let bytes;
+  if (url.startsWith("data:image/png;base64,")) {
+    bytes = Buffer.from(url.slice("data:image/png;base64,".length), "base64");
+  } else {
+    const relative = url.replace(/^\/+/, "");
+    const full_path = path.resolve(process.cwd(), relative);
+    expect(fs.existsSync(full_path)).toBe(true);
+    bytes = fs.readFileSync(full_path);
+  }
+  expect(bytes[0]).toBe(0x89);
+  expect(bytes[1]).toBe(0x50);
+  expect(bytes[2]).toBe(0x4e);
+  expect(bytes[3]).toBe(0x47);
+  expect(bytes.readUInt32BE(16)).toBe(expected_width);
+  expect(bytes.readUInt32BE(20)).toBe(expected_height);
+}
+
 describe("sprites and definitions", () => {
-  it("defines valid character grids for hero, swing, slash, dummy, floor, and wall", () => {
-    assert_valid_grid(HERO.sprites.idle, 32, 32, HERO.palette);
-    assert_valid_grid(HERO.sprites.swing_0, 32, 32, HERO.palette);
-    assert_valid_grid(HERO.sprites.swing_1, 32, 32, HERO.palette);
-    assert_valid_grid(HERO.sprites.swing_2, 32, 32, HERO.palette);
+  it("defines valid character sprites for hero, slash, dummy, floor, and wall", () => {
+    assert_valid_png(HERO.sprites.idle, 64, 64);
+    assert_valid_png(HERO.sprites.swing_0, 64, 64);
+    assert_valid_png(HERO.sprites.swing_1, 64, 64);
+    assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_grid(HERO.sprites.slash, 24, 28, HERO.palette);
     assert_valid_grid(DUMMY.sprites.idle, 16, 16, DUMMY.palette);
     assert_valid_grid(DUMMY.sprites.broken, 16, 16, DUMMY.palette);
@@ -101,9 +122,9 @@ describe("sprites and definitions", () => {
     assert_valid_grid(WALL_TILE, 16, 16, ROOM_PALETTE);
   });
 
-  it("registers character definitions with required fields, scale, anchor, and valid grids", () => {
+  it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(2);
-    expect(HERO.scale).toBe(2);
+    expect(HERO.scale).toBe(1);
     expect(DUMMY.scale).toBe(4);
     for (const character of CHARACTERS) {
       expect(typeof character.id).toBe("string");
@@ -116,10 +137,14 @@ describe("sprites and definitions", () => {
       expect(character.anchor.y).toBeLessThanOrEqual(1);
       expect(character.palette).toBeTypeOf("object");
       expect(character.sprites).toBeTypeOf("object");
-      for (const grid of Object.values(character.sprites)) {
-        const height = grid.length;
-        const width = grid[0].length;
-        assert_valid_grid(grid, width, height, character.palette);
+      for (const entry of Object.values(character.sprites)) {
+        if (typeof entry === "string") {
+          expect(entry.length).toBeGreaterThan(0);
+        } else {
+          const height = entry.length;
+          const width = entry[0].length;
+          assert_valid_grid(entry, width, height, character.palette);
+        }
       }
     }
   });
