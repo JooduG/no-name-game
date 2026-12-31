@@ -16,12 +16,6 @@ export const WALL_HEIGHT = 64;
 export const FLOOR_TILE = floor_url;
 export const WALL_TILE = wall_url;
 
-export const SHADOW_PALETTE = {
-  o: "rgba(10, 12, 16, 0.42)",
-};
-
-export const SHADOW_SPRITE = ["..oooooooo..", ".oooooooooo.", ".oooooooooo.", "..oooooooo.."];
-
 export function clamp_to_room(entity, radius) {
   entity.x = Math.min(Math.max(entity.x, radius.x), ROOM_WORLD_WIDTH - radius.x);
   entity.y = Math.min(Math.max(entity.y, radius.y), ROOM_WORLD_HEIGHT - radius.y);

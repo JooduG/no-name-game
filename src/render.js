@@ -1,34 +1,29 @@
 import { SWING_ACTIVE_END, SWING_ACTIVE_START, is_swing_active } from "./abilities.js";
-import { SPRITE_SCALE, bake_sprite, load_image, make_white_silhouette } from "./sprites.js";
-import {
-  FLOOR_TILE,
-  PROJECTION_Y,
-  ROOM_COLUMNS,
-  ROOM_SCREEN_HEIGHT,
-  ROOM_WORLD_WIDTH,
-  SHADOW_PALETTE,
-  SHADOW_SPRITE,
-  TILE_SIZE,
-  WALL_HEIGHT,
-  WALL_TILE,
-} from "./world.js";
+import { load_image, make_white_silhouette } from "./sprites.js";
+import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world.js";
 
-function resolve_sprite(source, palette) {
-  return typeof source === "string" ? load_image(source) : bake_sprite(source, palette);
-}
+const SHADOW_RADIUS_X = 24;
+const SHADOW_RADIUS_Y = 8;
+const SHADOW_COLOR = "rgba(10, 12, 16, 0.42)";
+
+const SLASH_DRAW_SCALE = 1;
+const SLASH_OFFSET_START = 46;
+const SLASH_DRIFT_DISTANCE = 14;
+const SLASH_ALPHA_START = 0.95;
+const SLASH_ALPHA_END = 0.3;
 
 export async function load_game_sprites(hero, dummy) {
   const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, slash, dummy_idle, floor, wall] = await Promise.all([
-    resolve_sprite(hero.sprites.idle, hero.palette),
-    resolve_sprite(hero.sprites.idle_back, hero.palette),
-    resolve_sprite(hero.sprites.swing_0, hero.palette),
-    resolve_sprite(hero.sprites.swing_1, hero.palette),
-    resolve_sprite(hero.sprites.swing_2, hero.palette),
-    resolve_sprite(hero.sprites.swing_3, hero.palette),
-    resolve_sprite(hero.sprites.slash, hero.palette),
-    resolve_sprite(dummy.sprites.idle, dummy.palette),
-    resolve_sprite(FLOOR_TILE),
-    resolve_sprite(WALL_TILE),
+    load_image(hero.sprites.idle),
+    load_image(hero.sprites.idle_back),
+    load_image(hero.sprites.swing_0),
+    load_image(hero.sprites.swing_1),
+    load_image(hero.sprites.swing_2),
+    load_image(hero.sprites.swing_3),
+    load_image(hero.sprites.slash),
+    load_image(dummy.sprites.idle),
+    load_image(FLOOR_TILE),
+    load_image(WALL_TILE),
   ]);
   return {
     hero: hero_idle,
@@ -39,8 +34,14 @@ export async function load_game_sprites(hero, dummy) {
     dummy_flash: make_white_silhouette(dummy_idle),
     floor,
     wall,
-    shadow: bake_sprite(SHADOW_SPRITE, SHADOW_PALETTE),
   };
+}
+
+function draw_shadow(context, foot_x, foot_y) {
+  context.fillStyle = SHADOW_COLOR;
+  context.beginPath();
+  context.ellipse(foot_x, foot_y, SHADOW_RADIUS_X, SHADOW_RADIUS_Y, 0, 0, Math.PI * 2);
+  context.fill();
 }
 
 function draw_room(context, sprites) {
@@ -76,10 +77,8 @@ function draw_dummy(context, dummy, sprites) {
   const foot_y = Math.round(dummy.y * PROJECTION_Y);
   const shake = dummy.flash_timer > 0 ? Math.round(Math.sin(dummy.flash_timer * 90) * 4) : 0;
 
-  const shadow_width = sprites.shadow.width * SPRITE_SCALE;
-  const shadow_height = sprites.shadow.height * SPRITE_SCALE;
+  draw_shadow(context, foot_x, foot_y);
   context.imageSmoothingEnabled = false;
-  context.drawImage(sprites.shadow, foot_x - Math.round(shadow_width / 2), foot_y - Math.round(shadow_height / 2), shadow_width, shadow_height);
 
   const sprite = dummy.flash_timer > 0 && dummy.hp > 0 ? sprites.dummy_flash : sprites.dummy;
   const scale = dummy.def.scale;
@@ -134,10 +133,8 @@ function draw_player(context, player, swing, sprites) {
   const idle_bob = !player.is_moving && swing.phase !== "swinging" ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
   const bob = walk_bob + idle_bob;
 
-  const shadow_width = sprites.shadow.width * SPRITE_SCALE;
-  const shadow_height = sprites.shadow.height * SPRITE_SCALE;
+  draw_shadow(context, foot_x, foot_y);
   context.imageSmoothingEnabled = false;
-  context.drawImage(sprites.shadow, foot_x - Math.round(shadow_width / 2), foot_y - Math.round(shadow_height / 2), shadow_width, shadow_height);
 
   const hero_sprite = get_hero_sprite(player, swing, sprites);
   const scale = player.def.scale;
@@ -153,15 +150,17 @@ function draw_player(context, player, swing, sprites) {
   context.restore();
 
   if (is_swing_active(swing)) {
+    const t = Math.min(Math.max((swing.elapsed - SWING_ACTIVE_START) / (SWING_ACTIVE_END - SWING_ACTIVE_START), 0), 1);
     const screen_angle = Math.atan2(Math.sin(swing.aim_angle) * PROJECTION_Y, Math.cos(swing.aim_angle));
-    const slash_scale = SPRITE_SCALE / 2;
-    const slash_width = sprites.slash.width * slash_scale;
-    const slash_height = sprites.slash.height * slash_scale;
+    const slash_width = sprites.slash.width * SLASH_DRAW_SCALE;
+    const slash_height = sprites.slash.height * SLASH_DRAW_SCALE;
+    const slash_offset = SLASH_OFFSET_START + SLASH_DRIFT_DISTANCE * t;
     context.save();
+    context.globalAlpha = SLASH_ALPHA_START + (SLASH_ALPHA_END - SLASH_ALPHA_START) * t;
     context.translate(foot_x, foot_y - bob - Math.round(hero_height * 0.45));
     context.rotate(screen_angle);
     context.imageSmoothingEnabled = false;
-    context.drawImage(sprites.slash, Math.round(hero_width * 0.375), -Math.round(slash_height / 2), slash_width, slash_height);
+    context.drawImage(sprites.slash, Math.round(slash_offset - slash_width / 2), -Math.round(slash_height / 2), slash_width, slash_height);
     context.restore();
   }
 }

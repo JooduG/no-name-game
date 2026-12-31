@@ -79,16 +79,6 @@ describe("update_game_state", () => {
   });
 });
 
-function assert_valid_grid(grid, width, height, palette) {
-  expect(grid).toHaveLength(height);
-  for (const row of grid) {
-    expect(row).toHaveLength(width);
-    for (const char of row) {
-      expect(char === "." || Object.hasOwn(palette, char)).toBe(true);
-    }
-  }
-}
-
 function assert_valid_png(url, expected_width, expected_height) {
   expect(typeof url).toBe("string");
   let bytes;
@@ -116,7 +106,7 @@ describe("sprites and definitions", () => {
     assert_valid_png(HERO.sprites.swing_1, 64, 64);
     assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_png(HERO.sprites.swing_3, 64, 64);
-    assert_valid_grid(HERO.sprites.slash, 24, 28, HERO.palette);
+    assert_valid_png(HERO.sprites.slash, 64, 64);
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
@@ -137,13 +127,8 @@ describe("sprites and definitions", () => {
       expect(character.anchor.y).toBeLessThanOrEqual(1);
       expect(character.sprites).toBeTypeOf("object");
       for (const entry of Object.values(character.sprites)) {
-        if (typeof entry === "string") {
-          expect(entry.length).toBeGreaterThan(0);
-        } else {
-          const height = entry.length;
-          const width = entry[0].length;
-          assert_valid_grid(entry, width, height, character.palette);
-        }
+        expect(typeof entry).toBe("string");
+        expect(entry.length).toBeGreaterThan(0);
       }
     }
   });
