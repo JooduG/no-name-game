@@ -159,7 +159,7 @@ function draw_rulers(context) {
   context.textBaseline = "middle";
   for (let wy = 0; wy <= ROOM_WORLD_HEIGHT; wy += minor_step) {
     const is_major = wy % TILE_SIZE === 0;
-    const y = ROOM_TOP + Math.round(wy * PROJECTION_Y);
+    const y = ROOM_TOP + floor_height - Math.round(wy * PROJECTION_Y);
     context.fillStyle = is_major ? "#8b97b0" : "#485164";
     context.fillRect(left_x - (is_major ? 8 : 4), y, is_major ? 8 : 4, 1);
     if (is_major) {
