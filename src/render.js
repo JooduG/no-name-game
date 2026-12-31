@@ -1,5 +1,5 @@
-import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
-import { compute_multishot_angles } from "./characters/julien/julien.js";
+import { get_spin_frame } from "./characters/cowen/cowen.js";
+import { get_volley_angles } from "./characters/julien/julien.js";
 import { get_ability, get_active_window, half_arc_radians } from "./combat.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
@@ -38,13 +38,13 @@ const SLASH_ALPHA_START = 0.95;
 const SLASH_ALPHA_ACTIVE_END = 0.45;
 const SLASH_LINGER_DURATION = 0.1;
 
-const CHARGE_RING_WHITE_WIDTH = 10;
-const CHARGE_RING_STEEL_WIDTH = 16;
-const CHARGE_RING_ALPHA = 0.55;
-const CHARGE_FLASH_ALPHA = 1;
+const SPIN_RING_WHITE_WIDTH = 10;
+const SPIN_RING_STEEL_WIDTH = 16;
+const SPIN_RING_ALPHA = 0.55;
+const SPIN_FLASH_ALPHA = 1;
 
-const MULTISHOT_TELEGRAPH_RADIUS = 72;
-const MULTISHOT_TELEGRAPH_ALPHA = 0.6;
+const VOLLEY_TELEGRAPH_RADIUS = 72;
+const VOLLEY_TELEGRAPH_ALPHA = 0.6;
 const ARROW_DRAW_HEIGHT = 24;
 const ARROW_LENGTH = 18;
 const ARROW_HEAD_LENGTH = 6;
@@ -122,15 +122,15 @@ function draw_slash_sector(context, foot_x, foot_y, swing, ability) {
   context.restore();
 }
 
-function draw_charge_ring(context, foot_x, foot_y, charge, ability) {
+function draw_spin_ring(context, foot_x, foot_y, charge, ability) {
   if (!ability) return;
   if (charge.phase === "charging") {
     const radius = charge.radius;
-    const mid = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH);
-    const inner = Math.max(0, mid - CHARGE_RING_STEEL_WIDTH);
+    const mid = Math.max(0, radius - SPIN_RING_WHITE_WIDTH);
+    const inner = Math.max(0, mid - SPIN_RING_STEEL_WIDTH);
 
     context.save();
-    context.globalAlpha = CHARGE_RING_ALPHA;
+    context.globalAlpha = SPIN_RING_ALPHA;
     context.translate(foot_x, foot_y);
     context.scale(1, PROJECTION_Y);
     fill_annular_sector(context, inner, mid, 0, Math.PI * 2, SLASH_COLOR_STEEL);
@@ -142,8 +142,8 @@ function draw_charge_ring(context, foot_x, foot_y, charge, ability) {
   if (charge.phase === "active") {
     const t = Math.min(Math.max(charge.release_elapsed / ability.active.duration, 0), 1);
     const radius = charge.release_radius * (1 + (ability.active.telegraph_expand_scale - 1) * t);
-    const inner = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH - CHARGE_RING_STEEL_WIDTH);
-    const alpha = CHARGE_FLASH_ALPHA * (1 - t);
+    const inner = Math.max(0, radius - SPIN_RING_WHITE_WIDTH - SPIN_RING_STEEL_WIDTH);
+    const alpha = SPIN_FLASH_ALPHA * (1 - t);
 
     context.save();
     context.globalAlpha = alpha;
@@ -154,20 +154,20 @@ function draw_charge_ring(context, foot_x, foot_y, charge, ability) {
   }
 }
 
-function draw_multishot_telegraph(context, foot_x, foot_y, player, charge, ability) {
-  if (!ability || charge.phase !== "charging" || charge.arrow_count <= 0) return;
-  const angles = compute_multishot_angles(player.aim_angle, charge.arrow_count, ability.arc_degrees);
-  const half_arc = half_arc_radians(ability.arc_degrees);
+function draw_volley_telegraph(context, foot_x, foot_y, player, charge, ability) {
+  if (!ability || charge.phase !== "charging" || charge.shot_count <= 0) return;
+  const angles = get_volley_angles(player.aim_angle, charge.shot_count, ability.spread_degrees);
+  const half_spread = half_arc_radians(ability.spread_degrees);
 
   context.save();
-  context.globalAlpha = MULTISHOT_TELEGRAPH_ALPHA;
+  context.globalAlpha = VOLLEY_TELEGRAPH_ALPHA;
   context.translate(foot_x, foot_y);
   context.scale(1, PROJECTION_Y);
   context.strokeStyle = SLASH_COLOR_WHITE;
   context.lineWidth = 2;
 
   context.beginPath();
-  context.arc(0, 0, MULTISHOT_TELEGRAPH_RADIUS, player.aim_angle - half_arc, player.aim_angle + half_arc);
+  context.arc(0, 0, VOLLEY_TELEGRAPH_RADIUS, player.aim_angle - half_spread, player.aim_angle + half_spread);
   context.stroke();
 
   context.strokeStyle = SLASH_COLOR_STEEL;
@@ -175,7 +175,7 @@ function draw_multishot_telegraph(context, foot_x, foot_y, player, charge, abili
   for (const angle of angles) {
     context.beginPath();
     context.moveTo(0, 0);
-    context.lineTo(Math.cos(angle) * MULTISHOT_TELEGRAPH_RADIUS, Math.sin(angle) * MULTISHOT_TELEGRAPH_RADIUS);
+    context.lineTo(Math.cos(angle) * VOLLEY_TELEGRAPH_RADIUS, Math.sin(angle) * VOLLEY_TELEGRAPH_RADIUS);
     context.stroke();
   }
   context.restore();
@@ -328,18 +328,20 @@ function draw_player(context, player, swing, charge, sprites) {
   const hero_sprites = sprites.characters[player.def.id];
 
   draw_shadow(context, foot_x, foot_y);
-  if (charge_ability?.kind === "multishot") {
-    draw_multishot_telegraph(context, foot_x, foot_y, player, charge, charge_ability);
-  } else {
+  if (swing_ability?.kind === "slash") {
     draw_slash_sector(context, foot_x, foot_y, swing, swing_ability);
-    draw_charge_ring(context, foot_x, foot_y, charge, charge_ability);
+  }
+  if (charge_ability?.kind === "spin") {
+    draw_spin_ring(context, foot_x, foot_y, charge, charge_ability);
+  } else if (charge_ability?.kind === "volley") {
+    draw_volley_telegraph(context, foot_x, foot_y, player, charge, charge_ability);
   }
   context.imageSmoothingEnabled = false;
 
   let player_sprite;
   let facing = player.facing;
   if ((charge.phase === "active" || charge.phase === "recovery") && hero_sprites.spin) {
-    player_sprite = hero_sprites.spin[get_charge_attack_release_frame(charge, hero_sprites.spin.length, charge_ability)];
+    player_sprite = hero_sprites.spin[get_spin_frame(charge, hero_sprites.spin.length, charge_ability)];
     facing = 1;
   } else {
     player_sprite = get_player_sprite(player, swing, charge, swing_ability, hero_sprites);

@@ -1,6 +1,6 @@
-import { check_basic_attack_hit, check_charge_attack_hit, compute_charge_attack_radius } from "./characters/cowen/cowen.js";
+import { check_slash_hit, check_spin_hit, get_spin_radius } from "./characters/cowen/cowen.js";
 import { COWEN, DUMMY } from "./characters/index.js";
-import { get_multishot_arrow_count, spawn_arrows } from "./characters/julien/julien.js";
+import { get_volley_shot_count, spawn_projectiles } from "./characters/julien/julien.js";
 import { apply_hit, get_ability, get_ability_duration } from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
@@ -31,12 +31,12 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY) {
       hold_elapsed: 0,
       elapsed: 0,
       radius: charge_ability?.min_radius ?? 0,
-      arrow_count: 0,
+      shot_count: 0,
       cooldown: 0,
       release_elapsed: 0,
       release_radius: 0,
       release_aim_angle: 0,
-      release_arrow_count: 0,
+      release_shot_count: 0,
       release_base_facing: 1,
       has_hit: false,
     },
@@ -66,11 +66,11 @@ export function switch_character(state, next_def) {
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
   state.charge.radius = charge_ability?.min_radius ?? 0;
-  state.charge.arrow_count = 0;
+  state.charge.shot_count = 0;
   state.charge.cooldown = 0;
   state.charge.release_elapsed = 0;
   state.charge.release_radius = 0;
-  state.charge.release_arrow_count = 0;
+  state.charge.release_shot_count = 0;
   state.charge.has_hit = false;
   state.projectiles.length = 0;
 }
@@ -110,15 +110,15 @@ export function start_attack_hold(state) {
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
   state.charge.radius = charge_ability?.min_radius ?? 0;
-  state.charge.arrow_count = 0;
+  state.charge.shot_count = 0;
   return true;
 }
 
 function begin_charge_active(charge, player) {
-  // lock in the ring size / multishot stage at release; damage happens during the active ticks
+  // lock in the ring size / volley shot count at release; damage happens during the active ticks
   charge.release_radius = charge.radius;
   charge.release_aim_angle = player.aim_angle;
-  charge.release_arrow_count = charge.arrow_count;
+  charge.release_shot_count = charge.shot_count;
   charge.release_elapsed = 0;
   charge.has_hit = false;
   charge.release_base_facing = player.facing;
@@ -207,31 +207,29 @@ function advance_charge(charge, player, delta) {
     if (charge.hold_elapsed >= ability.hold_threshold) {
       charge.phase = "charging";
       charge.elapsed = charge.hold_elapsed - ability.hold_threshold;
-      if (ability.kind === "multishot") {
-        charge.arrow_count = get_multishot_arrow_count(charge.elapsed, ability);
-      } else {
-        charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
+      if (ability.kind === "volley") {
+        charge.shot_count = get_volley_shot_count(charge.elapsed, ability);
+      } else if (ability.kind === "spin") {
+        charge.radius = get_spin_radius(charge.elapsed, ability);
       }
     }
   } else if (charge.phase === "charging") {
     charge.elapsed += delta;
-    if (ability.kind === "multishot") {
-      charge.arrow_count = get_multishot_arrow_count(charge.elapsed, ability);
-    } else {
-      charge.radius = compute_charge_attack_radius(charge.elapsed, ability);
+    if (ability.kind === "volley") {
+      charge.shot_count = get_volley_shot_count(charge.elapsed, ability);
+    } else if (ability.kind === "spin") {
+      charge.radius = get_spin_radius(charge.elapsed, ability);
     }
     if (ability.windup.max_hold !== undefined && charge.elapsed >= ability.windup.duration + ability.windup.max_hold) {
       begin_charge_active(charge, player);
     }
   } else if (charge.phase === "active") {
-    // spin window where the locked ring deals damage once
     charge.release_elapsed += delta;
     if (charge.release_elapsed >= ability.active.duration) {
-      // keep release_elapsed running so the sprite holds its last spin frame through recovery
+      // keep release_elapsed running so the sprite holds its last active frame through recovery
       charge.phase = "recovery";
     }
   } else if (charge.phase === "recovery") {
-    // brief follow-through pause after the spin before cooldown starts
     charge.release_elapsed += delta;
     if (charge.release_elapsed >= ability.active.duration + ability.recovery.duration) {
       charge.release_elapsed = 0;
@@ -290,7 +288,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const is_swinging = state.swing.phase === "swinging";
   const basic_ability = get_ability(player.def, "basic_attack");
   const is_charging = state.charge.phase === "charging";
-  const is_spinning = state.charge.phase === "active" || state.charge.phase === "recovery";
+  const is_releasing = state.charge.phase === "active" || state.charge.phase === "recovery";
   let speed_scale = 1;
   if (is_charging) {
     speed_scale = charge_ability.windup.move_speed_scale ?? 1;
@@ -318,27 +316,27 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     player.idle_time = 0;
   } else {
     player.walk_phase = 0;
-    player.idle_time = is_swinging || is_charging || is_spinning ? 0 : player.idle_time + clamped_delta;
+    player.idle_time = is_swinging || is_charging || is_releasing ? 0 : player.idle_time + clamped_delta;
   }
 
   clamp_to_room(player, player.def.radius);
 
-  if (basic_ability?.kind === "projectile") {
+  if (basic_ability?.kind === "shot") {
     if (state.swing.phase === "swinging" && state.swing.elapsed >= basic_ability.windup.duration && !state.swing.has_hit) {
       state.swing.has_hit = true;
-      spawn_arrows(state, state.swing.aim_angle, 1, basic_ability);
+      spawn_projectiles(state, state.swing.aim_angle, 1, basic_ability);
     }
-  } else {
-    check_basic_attack_hit(state);
+  } else if (basic_ability?.kind === "slash") {
+    check_slash_hit(state);
   }
 
-  if (charge_ability?.kind === "multishot") {
+  if (charge_ability?.kind === "volley") {
     if (state.charge.phase === "active" && !state.charge.has_hit) {
       state.charge.has_hit = true;
-      spawn_arrows(state, state.charge.release_aim_angle, state.charge.release_arrow_count, charge_ability);
+      spawn_projectiles(state, state.charge.release_aim_angle, state.charge.release_shot_count, charge_ability);
     }
-  } else {
-    check_charge_attack_hit(state);
+  } else if (charge_ability?.kind === "spin") {
+    check_spin_hit(state);
   }
 
   advance_projectiles(state, clamped_delta);

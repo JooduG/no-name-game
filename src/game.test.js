@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { get_charge_attack_release_frame } from "./characters/cowen/cowen.js";
+import { get_spin_frame } from "./characters/cowen/cowen.js";
 import { CHARACTERS, COWEN, DUMMY, JULIEN, PLAYABLE_CHARACTERS } from "./characters/index.js";
-import { compute_multishot_angles, get_multishot_arrow_count } from "./characters/julien/julien.js";
+import { get_volley_angles, get_volley_shot_count } from "./characters/julien/julien.js";
 import { get_ability, get_ability_duration, get_active_window } from "./combat.js";
 
 const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
@@ -636,18 +636,18 @@ describe("hold-to-charge circle attack", () => {
     expect(CHARGE_RELEASE_FRAME_INTERVAL).toBe(0.125);
 
     const right = { release_base_facing: 1, release_elapsed: 0 };
-    expect(get_charge_attack_release_frame({ ...right, release_elapsed: 0 })).toBe(0);
-    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
-    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
-    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
-    expect(get_charge_attack_release_frame({ ...right, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(3);
+    expect(get_spin_frame({ ...right, release_elapsed: 0 })).toBe(0);
+    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
+    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
+    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
+    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(3);
 
     const left = { release_base_facing: -1, release_elapsed: 0 };
-    expect(get_charge_attack_release_frame({ ...left, release_elapsed: 0 })).toBe(2);
-    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
-    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
-    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
-    expect(get_charge_attack_release_frame({ ...left, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(1);
+    expect(get_spin_frame({ ...left, release_elapsed: 0 })).toBe(2);
+    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
+    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
+    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
+    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(1);
   });
 
   it("slows movement to 25% during active spin and recovery and restores full speed on cooldown", () => {
@@ -754,9 +754,9 @@ describe("julien bow and multishot", () => {
     update_aim(mid, mid.player.x + 100, mid.player.y);
     start_attack_hold(mid);
     advance_time(mid, new Set(), charge.hold_threshold + 0.1);
-    expect(mid.charge.arrow_count).toBe(3);
-    expect(get_multishot_arrow_count(0.1, charge)).toBe(3);
-    expect(compute_multishot_angles(0, 3, 40)).toHaveLength(3);
+    expect(mid.charge.shot_count).toBe(3);
+    expect(get_volley_shot_count(0.1, charge)).toBe(3);
+    expect(get_volley_angles(0, 3, 40)).toHaveLength(3);
     expect(release_attack_hold(mid)).toBe("charge");
     advance_time(mid, new Set(), 0.02);
     expect(mid.projectiles).toHaveLength(3);
@@ -766,9 +766,9 @@ describe("julien bow and multishot", () => {
     update_aim(full, full.player.x + 100, full.player.y);
     start_attack_hold(full);
     advance_time(full, new Set(), charge.hold_threshold + charge.windup.duration + 0.05);
-    expect(full.charge.arrow_count).toBe(5);
-    expect(get_multishot_arrow_count(charge.windup.duration, charge)).toBe(5);
-    expect(compute_multishot_angles(0, 5, 40)).toHaveLength(5);
+    expect(full.charge.shot_count).toBe(5);
+    expect(get_volley_shot_count(charge.windup.duration, charge)).toBe(5);
+    expect(get_volley_angles(0, 5, 40)).toHaveLength(5);
     expect(release_attack_hold(full)).toBe("charge");
     advance_time(full, new Set(), 0.02);
     expect(full.projectiles).toHaveLength(5);
