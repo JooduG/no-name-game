@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { SWING_ACTIVE_START, SWING_DURATION, get_ability } from "./abilities.js";
+import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION, get_ability } from "./abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
 import { compute_movement_vector, create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
 import {
@@ -201,6 +201,13 @@ describe("sword swing and target dummy", () => {
     expect(state.player.x).toBeGreaterThan(start_x);
   });
 
+  it("uses heavier greatsword swing and cooldown timings", () => {
+    expect(SWING_ACTIVE_START).toBe(0.16);
+    expect(SWING_ACTIVE_END).toBe(0.3);
+    expect(SWING_DURATION).toBe(0.45);
+    expect(get_ability(HERO, "swing").cooldown).toBe(0.18);
+  });
+
   it("hits dummy once per swing when inside the active hitbox", () => {
     const state = create_game_state();
     state.player.facing = 1;
@@ -208,7 +215,7 @@ describe("sword swing and target dummy", () => {
     state.player.y = state.dummy.y;
 
     start_swing(state);
-    update_game_state(state, new Set(), SWING_ACTIVE_START - 0.02);
+    advance_time(state, new Set(), SWING_ACTIVE_START - 0.02);
     expect(state.dummy.hit_count).toBe(0);
 
     update_game_state(state, new Set(), 0.03);

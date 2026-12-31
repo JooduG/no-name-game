@@ -1,6 +1,6 @@
-export const SWING_DURATION = 0.22;
-export const SWING_ACTIVE_START = 0.06;
-export const SWING_ACTIVE_END = 0.15;
+export const SWING_DURATION = 0.45;
+export const SWING_ACTIVE_START = 0.16;
+export const SWING_ACTIVE_END = 0.3;
 export const SWING_HALF_ARC = Math.PI / 3;
 
 export function get_ability(character, id) {
