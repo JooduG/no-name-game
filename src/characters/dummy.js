@@ -2,6 +2,8 @@ export const DUMMY = {
   id: "dummy",
   name: "Target Dummy",
   hp: 4,
+  scale: 4,
+  anchor: { x: 0.5, y: 15 / 16 },
   hit_flash: 0.14,
   respawn_delay: 1.2,
   palette: {

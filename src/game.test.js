@@ -90,23 +90,30 @@ function assert_valid_grid(grid, width, height, palette) {
 
 describe("sprites and definitions", () => {
   it("defines valid character grids for hero, swing, slash, dummy, floor, and wall", () => {
-    assert_valid_grid(HERO.sprites.idle, 16, 16, HERO.palette);
-    assert_valid_grid(HERO.sprites.swing_0, 16, 16, HERO.palette);
-    assert_valid_grid(HERO.sprites.swing_1, 16, 16, HERO.palette);
-    assert_valid_grid(HERO.sprites.swing_2, 16, 16, HERO.palette);
-    assert_valid_grid(HERO.sprites.slash, 12, 14, HERO.palette);
+    assert_valid_grid(HERO.sprites.idle, 32, 32, HERO.palette);
+    assert_valid_grid(HERO.sprites.swing_0, 32, 32, HERO.palette);
+    assert_valid_grid(HERO.sprites.swing_1, 32, 32, HERO.palette);
+    assert_valid_grid(HERO.sprites.swing_2, 32, 32, HERO.palette);
+    assert_valid_grid(HERO.sprites.slash, 24, 28, HERO.palette);
     assert_valid_grid(DUMMY.sprites.idle, 16, 16, DUMMY.palette);
     assert_valid_grid(DUMMY.sprites.broken, 16, 16, DUMMY.palette);
     assert_valid_grid(FLOOR_TILE, 16, 11, ROOM_PALETTE);
     assert_valid_grid(WALL_TILE, 16, 16, ROOM_PALETTE);
   });
 
-  it("registers character definitions with required fields and valid grids", () => {
+  it("registers character definitions with required fields, scale, anchor, and valid grids", () => {
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(2);
+    expect(HERO.scale).toBe(2);
+    expect(DUMMY.scale).toBe(4);
     for (const character of CHARACTERS) {
       expect(typeof character.id).toBe("string");
       expect(typeof character.name).toBe("string");
       expect(character.hp).toBeGreaterThan(0);
+      expect(character.scale).toBeGreaterThan(0);
+      expect(character.anchor.x).toBeGreaterThanOrEqual(0);
+      expect(character.anchor.x).toBeLessThanOrEqual(1);
+      expect(character.anchor.y).toBeGreaterThanOrEqual(0);
+      expect(character.anchor.y).toBeLessThanOrEqual(1);
       expect(character.palette).toBeTypeOf("object");
       expect(character.sprites).toBeTypeOf("object");
       for (const grid of Object.values(character.sprites)) {

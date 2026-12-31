@@ -80,9 +80,12 @@ function draw_dummy(context, dummy, sprites) {
   context.drawImage(sprites.shadow, foot_x - Math.round(shadow_width / 2), foot_y - Math.round(shadow_height / 2), shadow_width, shadow_height);
 
   const sprite = dummy.hp === 0 ? sprites.dummy_broken : dummy.flash_timer > 0 ? sprites.dummy_flash : sprites.dummy;
-  const width = sprite.width * SPRITE_SCALE;
-  const height = sprite.height * SPRITE_SCALE;
-  context.drawImage(sprite, foot_x - Math.round(width / 2) + shake, foot_y - height + 4, width, height);
+  const scale = dummy.def.scale;
+  const width = sprite.width * scale;
+  const height = sprite.height * scale;
+  const draw_x = foot_x - Math.round(width * dummy.def.anchor.x) + shake;
+  const draw_y = foot_y - Math.round(height * dummy.def.anchor.y);
+  context.drawImage(sprite, draw_x, draw_y, width, height);
 
   if (dummy.hp > 0) {
     const pip_width = 8;
@@ -90,7 +93,7 @@ function draw_dummy(context, dummy, sprites) {
     const pip_gap = 2;
     const bar_width = dummy.max_hp * pip_width + (dummy.max_hp - 1) * pip_gap;
     const bar_x = foot_x - Math.round(bar_width / 2);
-    const bar_y = foot_y - height - 8;
+    const bar_y = draw_y - 8;
 
     context.fillStyle = "#14171f";
     context.fillRect(bar_x - 2, bar_y - 2, bar_width + 4, pip_height + 4);
@@ -119,25 +122,27 @@ function draw_player(context, player, swing, sprites) {
   context.drawImage(sprites.shadow, foot_x - Math.round(shadow_width / 2), foot_y - Math.round(shadow_height / 2), shadow_width, shadow_height);
 
   const hero_sprite = get_hero_sprite(swing, sprites);
-  const hero_width = hero_sprite.width * SPRITE_SCALE;
-  const hero_height = hero_sprite.height * SPRITE_SCALE;
+  const scale = player.def.scale;
+  const hero_width = hero_sprite.width * scale;
+  const hero_height = hero_sprite.height * scale;
+  const draw_x = -Math.round(hero_width * player.def.anchor.x);
+  const draw_y = -Math.round(hero_height * player.def.anchor.y);
   context.save();
   context.translate(foot_x, foot_y - bob);
   context.scale(player.facing, 1);
   context.imageSmoothingEnabled = false;
-  // Body center sits around col 6.5 (26px at 4x); feet sit on row 15.
-  context.drawImage(hero_sprite, -26, -hero_height + 4, hero_width, hero_height);
+  context.drawImage(hero_sprite, draw_x, draw_y, hero_width, hero_height);
   context.restore();
 
   if (is_swing_active(swing)) {
     const screen_angle = Math.atan2(Math.sin(swing.aim_angle) * PROJECTION_Y, Math.cos(swing.aim_angle));
-    const slash_width = sprites.slash.width * SPRITE_SCALE;
-    const slash_height = sprites.slash.height * SPRITE_SCALE;
+    const slash_width = sprites.slash.width * scale;
+    const slash_height = sprites.slash.height * scale;
     context.save();
-    context.translate(foot_x, foot_y - bob - 28);
+    context.translate(foot_x, foot_y - bob - Math.round(hero_height * 0.45));
     context.rotate(screen_angle);
     context.imageSmoothingEnabled = false;
-    context.drawImage(sprites.slash, 24, -Math.round(slash_height / 2), slash_width, slash_height);
+    context.drawImage(sprites.slash, Math.round(hero_width * 0.375), -Math.round(slash_height / 2), slash_width, slash_height);
     context.restore();
   }
 }
