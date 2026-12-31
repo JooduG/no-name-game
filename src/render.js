@@ -4,7 +4,7 @@ import {
   SWING_ACTIVE_END,
   SWING_ACTIVE_START,
   SWING_HALF_ARC,
-  get_charge_release_pose,
+  get_charge_release_frame,
 } from "./abilities.js";
 import { load_image, make_white_silhouette } from "./sprites.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world.js";
@@ -29,13 +29,17 @@ const CHARGE_RING_ALPHA = 0.55;
 const CHARGE_FLASH_ALPHA = 1;
 
 export async function load_game_sprites(hero, dummy) {
-  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, dummy_idle, floor, wall] = await Promise.all([
+  const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, spin_0, spin_1, spin_2, spin_3, dummy_idle, floor, wall] = await Promise.all([
     load_image(hero.sprites.idle),
     load_image(hero.sprites.idle_back),
     load_image(hero.sprites.swing_0),
     load_image(hero.sprites.swing_1),
     load_image(hero.sprites.swing_2),
     load_image(hero.sprites.swing_3),
+    load_image(hero.sprites.spin[0]),
+    load_image(hero.sprites.spin[1]),
+    load_image(hero.sprites.spin[2]),
+    load_image(hero.sprites.spin[3]),
     load_image(dummy.sprites.idle),
     load_image(FLOOR_TILE),
     load_image(WALL_TILE),
@@ -44,6 +48,7 @@ export async function load_game_sprites(hero, dummy) {
     hero: hero_idle,
     hero_back,
     hero_swing: [swing_0, swing_1, swing_2, swing_3],
+    hero_spin: [spin_0, spin_1, spin_2, spin_3],
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
     floor,
@@ -226,9 +231,8 @@ function draw_player(context, player, swing, charge, sprites) {
   let hero_sprite;
   let facing = player.facing;
   if (charge.phase === "releasing") {
-    const pose = get_charge_release_pose(charge);
-    hero_sprite = sprites.hero_swing[pose.frame];
-    facing = pose.facing;
+    hero_sprite = sprites.hero_spin[get_charge_release_frame(charge, sprites.hero_spin.length)];
+    facing = 1;
   } else {
     hero_sprite = get_hero_sprite(player, swing, charge, sprites);
   }

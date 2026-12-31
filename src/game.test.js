@@ -9,13 +9,14 @@ import {
   CHARGE_MIN_RADIUS,
   CHARGE_MOVE_SPEED_SCALE,
   CHARGE_RELEASE_DURATION,
+  CHARGE_RELEASE_FRAME_INTERVAL,
   CHARGE_RELEASE_MOVE_SPEED_SCALE,
   SWING_ACTIVE_END,
   SWING_ACTIVE_START,
   SWING_DURATION,
   SWING_HALF_ARC,
   get_ability,
-  get_charge_release_pose,
+  get_charge_release_frame,
 } from "./abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
 import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
@@ -121,6 +122,10 @@ describe("sprites and definitions", () => {
     assert_valid_png(HERO.sprites.swing_1, 64, 64);
     assert_valid_png(HERO.sprites.swing_2, 64, 64);
     assert_valid_png(HERO.sprites.swing_3, 64, 64);
+    expect(HERO.sprites.spin).toHaveLength(4);
+    for (const url of HERO.sprites.spin) {
+      assert_valid_png(url, 64, 64);
+    }
     assert_valid_png(DUMMY.sprites.idle, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
@@ -141,8 +146,15 @@ describe("sprites and definitions", () => {
       expect(character.anchor.y).toBeLessThanOrEqual(1);
       expect(character.sprites).toBeTypeOf("object");
       for (const entry of Object.values(character.sprites)) {
-        expect(typeof entry).toBe("string");
-        expect(entry.length).toBeGreaterThan(0);
+        if (Array.isArray(entry)) {
+          for (const item of entry) {
+            expect(typeof item).toBe("string");
+            expect(item.length).toBeGreaterThan(0);
+          }
+        } else {
+          expect(typeof entry).toBe("string");
+          expect(entry.length).toBeGreaterThan(0);
+        }
       }
     }
   });
@@ -481,12 +493,20 @@ describe("hold-to-charge circle attack", () => {
     expect(start_attack_hold(state)).toBe(true);
   });
 
-  it("plays a single deliberate 360-degree whirl during release, ending on follow-through", () => {
-    const base = { release_base_facing: 1, release_elapsed: 0 };
-    expect(get_charge_release_pose({ ...base, release_elapsed: 0.02 })).toEqual({ frame: 1, facing: 1 });
-    expect(get_charge_release_pose({ ...base, release_elapsed: 0.12 })).toEqual({ frame: 2, facing: 1 });
-    expect(get_charge_release_pose({ ...base, release_elapsed: 0.2 })).toEqual({ frame: 2, facing: -1 });
-    expect(get_charge_release_pose({ ...base, release_elapsed: 0.3 })).toEqual({ frame: 3, facing: 1 });
+  it("cycles the 4 spin frames at 0.07s intervals starting from facing side", () => {
+    const right = { release_base_facing: 1, release_elapsed: 0 };
+    expect(get_charge_release_frame({ ...right, release_elapsed: 0 })).toBe(0);
+    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
+    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
+    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
+    expect(get_charge_release_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 4 + 0.001 })).toBe(0);
+
+    const left = { release_base_facing: -1, release_elapsed: 0 };
+    expect(get_charge_release_frame({ ...left, release_elapsed: 0 })).toBe(2);
+    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
+    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
+    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
+    expect(get_charge_release_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 4 + 0.001 })).toBe(2);
   });
 
   it("slows movement to 25% during release spin and restores full speed afterwards", () => {
