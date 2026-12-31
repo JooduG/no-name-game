@@ -36,6 +36,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO;
 using System.Runtime.InteropServices;
 
 public static class SpritePipeline
@@ -286,6 +287,7 @@ public static class SpritePipeline
     public static int RemoveStrayIslands(string pngPath, int maxIslandPixels, int edgeMargin)
     {
         int removedCount = 0;
+        string tmpPath = pngPath + ".tmp.png";
         using (Bitmap src = new Bitmap(pngPath))
         using (Bitmap bmp = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb))
         {
@@ -337,8 +339,10 @@ public static class SpritePipeline
                     }
                 }
             }
-            bmp.Save(pngPath, ImageFormat.Png);
+            bmp.Save(tmpPath, ImageFormat.Png);
         }
+        File.Copy(tmpPath, pngPath, true);
+        File.Delete(tmpPath);
         return removedCount;
     }
 
