@@ -275,20 +275,21 @@ describe("sword swing and target dummy", () => {
     expect(start_swing(state)).toBe(true);
   });
 
-  it("pauses movement during swing and resumes during cooldown", () => {
+  it("allows movement during swing and cooldown", () => {
     const state = create_game_state();
     const start_x = state.player.x;
     start_swing(state);
 
     update_game_state(state, new Set(["KeyD"]), 0.05);
-    expect(state.player.x).toBe(start_x);
-    expect(state.player.is_moving).toBe(false);
+    expect(state.player.x).toBeGreaterThan(start_x);
+    expect(state.player.is_moving).toBe(true);
 
+    const mid_x = state.player.x;
     advance_time(state, new Set(), SWING_DURATION);
     expect(state.swing.phase).toBe("cooldown");
 
     update_game_state(state, new Set(["KeyD"]), 0.05);
-    expect(state.player.x).toBeGreaterThan(start_x);
+    expect(state.player.x).toBeGreaterThan(mid_x);
   });
 
   it("uses heavier greatsword swing and cooldown timings", () => {

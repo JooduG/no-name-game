@@ -209,32 +209,27 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   advance_swing(state.swing, player, clamped_delta);
   advance_charge(state.charge, player, clamped_delta);
 
-  if (state.swing.phase === "swinging") {
-    player.is_moving = false;
-    player.walk_phase = 0;
+  const direction = compute_movement_vector(pressed_keys);
+  const is_moving = direction.x !== 0 || direction.y !== 0;
+  const is_swinging = state.swing.phase === "swinging";
+  const is_charging = state.charge.phase === "charging";
+  const is_spinning = state.charge.phase === "active" || state.charge.phase === "recovery";
+  const speed_scale = is_charging ? charge_ability.windup_move_speed_scale : is_spinning ? charge_ability.recovery_move_speed_scale : 1;
+  const speed = player.def.speed * speed_scale;
+
+  player.is_moving = is_moving;
+
+  if (is_moving) {
+    player.x += direction.x * speed * clamped_delta;
+    player.y += direction.y * speed * clamped_delta;
+    player.walk_phase += clamped_delta * 10;
     player.idle_time = 0;
   } else {
-    const direction = compute_movement_vector(pressed_keys);
-    const is_moving = direction.x !== 0 || direction.y !== 0;
-    const is_charging = state.charge.phase === "charging";
-    const is_spinning = state.charge.phase === "active" || state.charge.phase === "recovery";
-    const speed_scale = is_charging ? charge_ability.windup_move_speed_scale : is_spinning ? charge_ability.recovery_move_speed_scale : 1;
-    const speed = player.def.speed * speed_scale;
-
-    player.is_moving = is_moving;
-
-    if (is_moving) {
-      player.x += direction.x * speed * clamped_delta;
-      player.y += direction.y * speed * clamped_delta;
-      player.walk_phase += clamped_delta * 10;
-      player.idle_time = 0;
-    } else {
-      player.walk_phase = 0;
-      player.idle_time = is_charging || is_spinning ? 0 : player.idle_time + clamped_delta;
-    }
-
-    clamp_to_room(player, player.def.radius);
+    player.walk_phase = 0;
+    player.idle_time = is_swinging || is_charging || is_spinning ? 0 : player.idle_time + clamped_delta;
   }
+
+  clamp_to_room(player, player.def.radius);
 
   check_basic_attack_hit(state);
   check_charge_attack_hit(state);
