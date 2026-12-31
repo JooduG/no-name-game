@@ -21,16 +21,19 @@ Use this workflow whenever converting character art or tile textures into `src/c
    Run with `IsDaemon: true` using `C:\Users\johng\.local\bin\ngensprite.exe`.
 
 2. **Prepare character sprites (magenta background):**
+   - Move source `.webp` files from the repo root into `scratch/` (gitignored) before converting so `git status` ends clean.
    - **Windows toolchain:** Pillow is not installed. Decode `.webp` inputs via `ffmpeg -y -i <in.webp> <out.png>`, and run per-pixel operations (border flood-fill chroma-key, fringe cleanup, tight-crop, 8-connected QC) in compiled C# (`Add-Type -TypeDefinition ... -ReferencedAssemblies System.Drawing`) using `LockBits` — never use interpreted PowerShell pixel loops (they stall on >1000px images).
    - Use **border flood-fill chroma-key** (`r > 170, g < 110, b > 130`) plus 1px adjacent magenta-fringe cleanup (`r > 120, b > 90, g < min(r, b) - 45`) so interior pink blush/highlights are never erased.
    - If splitting a multi-pose sheet, cut at the lowest-density vertical column valleys between poses.
-   - Tight-crop each pose to its non-transparent bounding box, then bottom-align on a square transparent canvas with ~4% padding.
-   - **Facing direction:** Ensure every character sprite natively faces **right (`+X`)** to match `context.scale(player.facing, 1)` in `src/render.js`. Flip left-facing poses horizontally (`RotateNoneFlipX`) before or after conversion.
+   - Tight-crop each pose to its non-transparent bounding box, then bottom-align on a square transparent canvas with ~4% padding (feet aligned to `y = 61` to match `HERO.anchor.y = 61 / 64`).
+   - **Facing direction:** Ensure standard character sprites natively face **right (`+X`)** to match `context.scale(player.facing, 1)` in `src/render.js`. Flip left-facing poses horizontally (`RotateNoneFlipX`) before or after conversion — **except** directional multi-angle sets (`spin_*`), which preserve their native facing.
    - Convert:
 
      ```powershell
      ngensprite convert <input.png> -s 64x64 --colors 16 --transparent -o <tmp_dir>
      ```
+
+   - **Output filenames:** `ngensprite convert -o <tmp_dir>` writes hash filenames (`*.png`) instead of preserving the input basename. When batch-converting, map outputs by `LastWriteTime` (or use a fresh per-frame `-o` directory).
 
 3. **Lock multi-frame palettes:**
    - For additional poses of the same character (`swing_*`, `idle_back`), re-quantize each converted frame to `idle.png`'s exact 16-color palette using redmean-weighted RGB distance while preserving binary `0/255` alpha.
