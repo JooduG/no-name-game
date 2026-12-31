@@ -1,9 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_DURATION, SWING_HALF_ARC, get_ability } from "./abilities.js";
+import {
+  CHARGE_COOLDOWN,
+  CHARGE_GROW_DURATION,
+  CHARGE_HOLD_THRESHOLD,
+  CHARGE_MAX_RADIUS,
+  CHARGE_MIN_RADIUS,
+  CHARGE_MOVE_SPEED_SCALE,
+  SWING_ACTIVE_END,
+  SWING_ACTIVE_START,
+  SWING_DURATION,
+  SWING_HALF_ARC,
+  get_ability,
+} from "./abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
-import { compute_movement_vector, create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
+import { compute_movement_vector, create_game_state, release_attack_hold, start_attack_hold, start_swing, update_aim, update_game_state } from "./game.js";
 import {
   CAMERA_ZOOM,
   FLOOR_TILE,
@@ -378,5 +390,87 @@ describe("sword swing and target dummy", () => {
     advance_time(state, new Set(), DUMMY.respawn_delay + 0.05);
     expect(state.dummy.hp).toBe(DUMMY.hp);
     expect(state.dummy.hit_count).toBe(DUMMY.hp);
+  });
+});
+
+describe("hold-to-charge circle attack", () => {
+  it("performs a normal swing when released before the hold threshold", () => {
+    const state = create_game_state();
+    expect(start_attack_hold(state)).toBe(true);
+    advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD - 0.05);
+    expect(state.charge.phase).toBe("holding");
+
+    expect(release_attack_hold(state)).toBe("swing");
+    expect(state.charge.phase).toBe("idle");
+    expect(state.swing.phase).toBe("swinging");
+  });
+
+  it("enters charging past the threshold, grows radius 40 to 120, and clamps", () => {
+    const state = create_game_state();
+    start_attack_hold(state);
+    advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + 0.01);
+    expect(state.charge.phase).toBe("charging");
+    expect(state.charge.radius).toBeGreaterThanOrEqual(CHARGE_MIN_RADIUS);
+
+    advance_time(state, new Set(), CHARGE_GROW_DURATION / 2);
+    expect(state.charge.radius).toBeGreaterThan(75);
+    expect(state.charge.radius).toBeLessThan(85);
+
+    advance_time(state, new Set(), CHARGE_GROW_DURATION);
+    expect(state.charge.radius).toBe(CHARGE_MAX_RADIUS);
+  });
+
+  it("halves movement speed while charging and keeps facing the mouse", () => {
+    const normal = create_game_state();
+    const charging = create_game_state();
+
+    update_game_state(normal, new Set(["KeyD"]), 0.04);
+    const normal_dx = normal.player.x - ROOM_WORLD_WIDTH / 2;
+
+    start_attack_hold(charging);
+    advance_time(charging, new Set(), CHARGE_HOLD_THRESHOLD + 0.01);
+    const start_x = charging.player.x;
+    update_aim(charging, charging.player.x - 100, charging.player.y);
+    expect(charging.player.facing).toBe(-1);
+
+    update_game_state(charging, new Set(["KeyD"]), 0.04);
+    const charge_dx = charging.player.x - start_x;
+    expect(charge_dx).toBeCloseTo(normal_dx * CHARGE_MOVE_SPEED_SCALE, 5);
+  });
+
+  it("damages dummy inside the release radius and misses dummy outside it", () => {
+    const hit_state = create_game_state();
+    hit_state.player.x = hit_state.dummy.x - 50;
+    hit_state.player.y = hit_state.dummy.y;
+    start_attack_hold(hit_state);
+    advance_time(hit_state, new Set(), CHARGE_HOLD_THRESHOLD + 0.25);
+    expect(release_attack_hold(hit_state)).toBe("charge");
+    expect(hit_state.dummy.hit_count).toBe(1);
+    expect(hit_state.dummy.hp).toBe(DUMMY.hp - 1);
+    expect(hit_state.dummy.flash_timer).toBeGreaterThan(0);
+
+    const miss_state = create_game_state();
+    miss_state.player.x = miss_state.dummy.x - 100;
+    miss_state.player.y = miss_state.dummy.y;
+    start_attack_hold(miss_state);
+    advance_time(miss_state, new Set(), CHARGE_HOLD_THRESHOLD + 0.05);
+    expect(miss_state.charge.radius).toBeLessThan(100);
+    expect(release_attack_hold(miss_state)).toBe("charge");
+    expect(miss_state.dummy.hit_count).toBe(0);
+  });
+
+  it("blocks immediate re-attack during the 0.6s charge cooldown", () => {
+    const state = create_game_state();
+    start_attack_hold(state);
+    advance_time(state, new Set(), CHARGE_HOLD_THRESHOLD + 0.1);
+    release_attack_hold(state);
+
+    expect(state.charge.phase).toBe("cooldown");
+    expect(start_attack_hold(state)).toBe(false);
+    expect(start_swing(state)).toBe(false);
+
+    advance_time(state, new Set(), CHARGE_COOLDOWN + 0.02);
+    expect(state.charge.phase).toBe("idle");
+    expect(start_attack_hold(state)).toBe(true);
   });
 });

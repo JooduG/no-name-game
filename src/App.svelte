@@ -1,7 +1,7 @@
 <script>
   import { SvelteSet } from "svelte/reactivity";
   import { DUMMY, HERO } from "./characters/index.js";
-  import { create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
+  import { cancel_attack_hold, create_game_state, release_attack_hold, start_attack_hold, update_aim, update_game_state } from "./game.js";
   import { load_game_sprites, render_game } from "./render.js";
   import { client_to_world, compute_camera } from "./world.js";
 
@@ -46,7 +46,16 @@
       last_pointer = { x: event.clientX, y: event.clientY };
       const world = client_to_world(event.clientX, event.clientY, canvas_element.getBoundingClientRect(), get_camera());
       update_aim(state, world.x, world.y);
-      start_swing(state);
+      start_attack_hold(state);
+    }
+
+    function handle_pointer_up(event) {
+      if (event.button !== 0) return;
+      if (last_pointer) {
+        const world = client_to_world(last_pointer.x, last_pointer.y, canvas_element.getBoundingClientRect(), get_camera());
+        update_aim(state, world.x, world.y);
+      }
+      release_attack_hold(state);
     }
 
     function handle_key_up(event) {
@@ -55,6 +64,7 @@
 
     function handle_blur() {
       pressed_keys.clear();
+      cancel_attack_hold(state);
     }
 
     function tick(now) {
@@ -76,6 +86,7 @@
     window.addEventListener("keydown", handle_key_down);
     window.addEventListener("keyup", handle_key_up);
     window.addEventListener("blur", handle_blur);
+    window.addEventListener("pointerup", handle_pointer_up);
     canvas_element.addEventListener("pointermove", handle_pointer_move);
     canvas_element.addEventListener("pointerdown", handle_pointer_down);
 
@@ -94,6 +105,7 @@
       window.removeEventListener("keydown", handle_key_down);
       window.removeEventListener("keyup", handle_key_up);
       window.removeEventListener("blur", handle_blur);
+      window.removeEventListener("pointerup", handle_pointer_up);
       canvas_element.removeEventListener("pointermove", handle_pointer_move);
       canvas_element.removeEventListener("pointerdown", handle_pointer_down);
     };

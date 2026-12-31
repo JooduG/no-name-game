@@ -1,4 +1,15 @@
-import { SWING_DURATION, check_swing_hit, get_ability } from "./abilities.js";
+import {
+  CHARGE_COOLDOWN,
+  CHARGE_HOLD_THRESHOLD,
+  CHARGE_MIN_RADIUS,
+  CHARGE_MOVE_SPEED_SCALE,
+  CHARGE_RELEASE_FLASH_DURATION,
+  SWING_DURATION,
+  check_swing_hit,
+  compute_charge_radius,
+  fire_charge_attack,
+  get_ability,
+} from "./abilities.js";
 import { DUMMY, HERO } from "./characters/index.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world.js";
 
@@ -22,6 +33,15 @@ export function create_game_state(hero = HERO, dummy = DUMMY) {
       is_moving: false,
     },
     swing: { phase: "idle", elapsed: 0, has_hit: false, aim_angle: 0 },
+    charge: {
+      phase: "idle",
+      hold_elapsed: 0,
+      elapsed: 0,
+      radius: CHARGE_MIN_RADIUS,
+      cooldown: 0,
+      flash_elapsed: 0,
+      flash_radius: 0,
+    },
     dummy: {
       def: dummy,
       x: DUMMY_X,
@@ -55,12 +75,51 @@ export function update_aim(state, world_x, world_y) {
 }
 
 export function start_swing(state) {
-  if (state.swing.phase !== "idle") return false;
+  if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
   state.swing.aim_angle = state.player.aim_angle;
   state.swing.phase = "swinging";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
   return true;
+}
+
+export function start_attack_hold(state) {
+  if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
+  state.charge.phase = "holding";
+  state.charge.hold_elapsed = 0;
+  state.charge.elapsed = 0;
+  state.charge.radius = CHARGE_MIN_RADIUS;
+  return true;
+}
+
+export function release_attack_hold(state) {
+  const charge = state.charge;
+  if (charge.phase === "holding") {
+    charge.phase = "idle";
+    charge.hold_elapsed = 0;
+    start_swing(state);
+    return "swing";
+  }
+  if (charge.phase === "charging") {
+    fire_charge_attack(state, charge.radius);
+    charge.flash_radius = charge.radius;
+    charge.flash_elapsed = CHARGE_RELEASE_FLASH_DURATION;
+    charge.phase = "cooldown";
+    charge.cooldown = CHARGE_COOLDOWN;
+    charge.hold_elapsed = 0;
+    charge.elapsed = 0;
+    return "charge";
+  }
+  return null;
+}
+
+export function cancel_attack_hold(state) {
+  const charge = state.charge;
+  if (charge.phase === "holding" || charge.phase === "charging") {
+    charge.phase = "idle";
+    charge.hold_elapsed = 0;
+    charge.elapsed = 0;
+  }
 }
 
 export function compute_movement_vector(pressed_keys) {
@@ -110,12 +169,36 @@ function advance_swing(swing, player, delta) {
   }
 }
 
+function advance_charge(charge, delta) {
+  if (charge.flash_elapsed > 0) {
+    charge.flash_elapsed = Math.max(0, charge.flash_elapsed - delta);
+  }
+  if (charge.phase === "holding") {
+    charge.hold_elapsed += delta;
+    if (charge.hold_elapsed >= CHARGE_HOLD_THRESHOLD) {
+      charge.phase = "charging";
+      charge.elapsed = charge.hold_elapsed - CHARGE_HOLD_THRESHOLD;
+      charge.radius = compute_charge_radius(charge.elapsed);
+    }
+  } else if (charge.phase === "charging") {
+    charge.elapsed += delta;
+    charge.radius = compute_charge_radius(charge.elapsed);
+  } else if (charge.phase === "cooldown") {
+    charge.cooldown -= delta;
+    if (charge.cooldown <= 0) {
+      charge.cooldown = 0;
+      charge.phase = "idle";
+    }
+  }
+}
+
 export function update_game_state(state, pressed_keys, delta_seconds) {
   const clamped_delta = Math.min(Math.max(delta_seconds, 0), MAX_DELTA_SECONDS);
   const player = state.player;
 
   advance_dummy_timers(state.dummy, clamped_delta);
   advance_swing(state.swing, player, clamped_delta);
+  advance_charge(state.charge, clamped_delta);
 
   if (state.swing.phase === "swinging") {
     player.is_moving = false;
@@ -124,17 +207,19 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   } else {
     const direction = compute_movement_vector(pressed_keys);
     const is_moving = direction.x !== 0 || direction.y !== 0;
+    const is_charging = state.charge.phase === "charging";
+    const speed = player.def.speed * (is_charging ? CHARGE_MOVE_SPEED_SCALE : 1);
 
     player.is_moving = is_moving;
 
     if (is_moving) {
-      player.x += direction.x * player.def.speed * clamped_delta;
-      player.y += direction.y * player.def.speed * clamped_delta;
+      player.x += direction.x * speed * clamped_delta;
+      player.y += direction.y * speed * clamped_delta;
       player.walk_phase += clamped_delta * 10;
       player.idle_time = 0;
     } else {
       player.walk_phase = 0;
-      player.idle_time += clamped_delta;
+      player.idle_time = is_charging ? 0 : player.idle_time + clamped_delta;
     }
 
     clamp_to_room(player, player.def.radius);

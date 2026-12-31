@@ -3,6 +3,15 @@ export const SWING_ACTIVE_START = 0.16;
 export const SWING_ACTIVE_END = 0.3;
 export const SWING_HALF_ARC = (7 * Math.PI) / 36;
 
+export const CHARGE_HOLD_THRESHOLD = 0.25;
+export const CHARGE_MIN_RADIUS = 40;
+export const CHARGE_MAX_RADIUS = 120;
+export const CHARGE_GROW_DURATION = 0.8;
+export const CHARGE_MOVE_SPEED_SCALE = 0.5;
+export const CHARGE_COOLDOWN = 0.6;
+export const CHARGE_DAMAGE = 1;
+export const CHARGE_RELEASE_FLASH_DURATION = 0.25;
+
 export function get_ability(character, id) {
   return character.abilities?.find((entry) => entry.id === id);
 }
@@ -23,6 +32,28 @@ export function is_in_swing_arc(player, swing, target, reach) {
   return delta <= SWING_HALF_ARC;
 }
 
+function apply_hit(target, damage) {
+  target.hp = Math.max(0, target.hp - damage);
+  target.hit_count += 1;
+  target.flash_timer = target.def.hit_flash;
+  if (target.hp === 0) {
+    target.respawn_timer = target.def.respawn_delay;
+  }
+}
+
+export function compute_charge_radius(charge_elapsed) {
+  const t = Math.min(Math.max(charge_elapsed / CHARGE_GROW_DURATION, 0), 1);
+  return CHARGE_MIN_RADIUS + (CHARGE_MAX_RADIUS - CHARGE_MIN_RADIUS) * t;
+}
+
+export function fire_charge_attack(state, radius) {
+  const { player, dummy } = state;
+  if (dummy.hp === 0) return false;
+  if (Math.hypot(dummy.x - player.x, dummy.y - player.y) > radius) return false;
+  apply_hit(dummy, CHARGE_DAMAGE);
+  return true;
+}
+
 export function check_swing_hit(state) {
   const { player, swing, dummy } = state;
   if (!is_swing_active(swing) || swing.has_hit || dummy.hp === 0) return;
@@ -33,10 +64,5 @@ export function check_swing_hit(state) {
   if (!is_in_swing_arc(player, swing, dummy, ability.reach)) return;
 
   swing.has_hit = true;
-  dummy.hp = Math.max(0, dummy.hp - ability.damage);
-  dummy.hit_count += 1;
-  dummy.flash_timer = dummy.def.hit_flash;
-  if (dummy.hp === 0) {
-    dummy.respawn_timer = dummy.def.respawn_delay;
-  }
+  apply_hit(dummy, ability.damage);
 }

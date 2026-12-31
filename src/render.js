@@ -1,4 +1,4 @@
-import { SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_HALF_ARC } from "./abilities.js";
+import { CHARGE_RELEASE_FLASH_DURATION, SWING_ACTIVE_END, SWING_ACTIVE_START, SWING_HALF_ARC } from "./abilities.js";
 import { load_image, make_white_silhouette } from "./sprites.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world.js";
 
@@ -15,6 +15,11 @@ const SLASH_COLOR_WHITE = "#eef4fa";
 const SLASH_ALPHA_START = 0.95;
 const SLASH_ALPHA_ACTIVE_END = 0.45;
 const SLASH_LINGER_END = 0.4;
+
+const CHARGE_RING_WHITE_WIDTH = 10;
+const CHARGE_RING_STEEL_WIDTH = 16;
+const CHARGE_RING_ALPHA = 0.55;
+const CHARGE_FLASH_ALPHA = 1;
 
 export async function load_game_sprites(hero, dummy) {
   const [hero_idle, hero_back, swing_0, swing_1, swing_2, swing_3, dummy_idle, floor, wall] = await Promise.all([
@@ -72,6 +77,31 @@ function draw_slash_sector(context, foot_x, foot_y, swing) {
   context.scale(1, PROJECTION_Y);
   fill_annular_sector(context, SLASH_INNER_RADIUS + shift, SLASH_MID_RADIUS + shift, start_angle, end_angle, SLASH_COLOR_STEEL);
   fill_annular_sector(context, SLASH_MID_RADIUS + shift, SLASH_OUTER_RADIUS + shift, start_angle, end_angle, SLASH_COLOR_WHITE);
+  context.restore();
+}
+
+function draw_charge_ring(context, foot_x, foot_y, charge) {
+  let radius;
+  let alpha;
+  if (charge.phase === "charging") {
+    radius = charge.radius;
+    alpha = CHARGE_RING_ALPHA;
+  } else if (charge.flash_elapsed > 0) {
+    radius = charge.flash_radius;
+    alpha = CHARGE_FLASH_ALPHA * (charge.flash_elapsed / CHARGE_RELEASE_FLASH_DURATION);
+  } else {
+    return;
+  }
+
+  const mid = Math.max(0, radius - CHARGE_RING_WHITE_WIDTH);
+  const inner = Math.max(0, mid - CHARGE_RING_STEEL_WIDTH);
+
+  context.save();
+  context.globalAlpha = alpha;
+  context.translate(foot_x, foot_y);
+  context.scale(1, PROJECTION_Y);
+  fill_annular_sector(context, inner, mid, 0, Math.PI * 2, SLASH_COLOR_STEEL);
+  fill_annular_sector(context, mid, radius, 0, Math.PI * 2, SLASH_COLOR_WHITE);
   context.restore();
 }
 
@@ -153,7 +183,10 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
-function get_hero_sprite(player, swing, sprites) {
+function get_hero_sprite(player, swing, charge, sprites) {
+  if (charge.phase === "charging") {
+    return sprites.hero_swing[0];
+  }
   if (swing.phase !== "swinging") {
     return player.is_facing_up ? sprites.hero_back : sprites.hero;
   }
@@ -164,18 +197,19 @@ function get_hero_sprite(player, swing, sprites) {
   return sprites.hero_swing[3];
 }
 
-function draw_player(context, player, swing, sprites) {
+function draw_player(context, player, swing, charge, sprites) {
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
   const walk_bob = player.is_moving ? Math.round(Math.abs(Math.sin(player.walk_phase)) * 4) : 0;
-  const idle_bob = !player.is_moving && swing.phase !== "swinging" ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
+  const idle_bob = !player.is_moving && swing.phase !== "swinging" && charge.phase !== "charging" ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
   const bob = walk_bob + idle_bob;
 
   draw_shadow(context, foot_x, foot_y);
   draw_slash_sector(context, foot_x, foot_y, swing);
+  draw_charge_ring(context, foot_x, foot_y, charge);
   context.imageSmoothingEnabled = false;
 
-  const hero_sprite = get_hero_sprite(player, swing, sprites);
+  const hero_sprite = get_hero_sprite(player, swing, charge, sprites);
   const scale = player.def.scale;
   const hero_width = hero_sprite.width * scale;
   const hero_height = hero_sprite.height * scale;
@@ -212,9 +246,9 @@ export function render_game(context, state, sprites, camera) {
   // 3/4 perspective Y-sort: lower Y renders behind higher Y
   if (state.dummy.y <= state.player.y) {
     draw_dummy(context, state.dummy, sprites);
-    draw_player(context, state.player, state.swing, sprites);
+    draw_player(context, state.player, state.swing, state.charge, sprites);
   } else {
-    draw_player(context, state.player, state.swing, sprites);
+    draw_player(context, state.player, state.swing, state.charge, sprites);
     draw_dummy(context, state.dummy, sprites);
   }
 
