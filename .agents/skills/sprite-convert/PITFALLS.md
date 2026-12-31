@@ -4,6 +4,8 @@
 
 ---
 
+## Pitfalls
+
 ### `[PF-001]` Global Chroma-Key Erasing Interior Blush vs. Enclosed Magenta Pockets (Occurrences: 3)
 
 - **Trigger**: Removing bright `#FF00FF` / magenta studio backgrounds from AI-generated character mockups or multi-pose sheets.

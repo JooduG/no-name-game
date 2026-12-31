@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
+    "prepare": "npm run check:fix && npm run verify && npm run build",
     "preview": "vp preview --port 8080",
     "check": "vp check",
     "check:fix": "vp check --fix",

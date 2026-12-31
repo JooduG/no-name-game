@@ -50,18 +50,22 @@ Load only the supporting file required for your active step:
 1. **Stage & Start Daemon:** Move source `.webp` files to `scratch/<task>/` and start `C:\Users\johng\.local\bin\ngensprite.exe serve` (`IsDaemon: true`).
 2. **Decode, Chroma-Key & Slice:** Follow [references/csharp-pixel-pipeline.md](./references/csharp-pixel-pipeline.md) to decode via `ffmpeg`, run the 2-stage chroma-key, split multi-pose sheets along lowest-density vertical column valleys, flip standard left-facing poses (`RotateNoneFlipX`), tight-crop, and pad onto a square transparent canvas so feet land at `y = 61` (`64×64` scale).
 3. **Downsample & Quantize:** Convert each prepared frame into its own output folder:
+
    ```powershell
    & "C:\Users\johng\.local\bin\ngensprite.exe" convert <prep.png> -s 64x64 --colors 16 --transparent -o scratch/<task>/out_<frame>
    ```
+
 4. **Lock Palette & Scrub Islands:** If converting secondary poses (`idle_back`, `swing_*`, `spin_*`), re-quantize each `64×64` output to `<character>/idle.png`'s exact 16-color palette using redmean RGB distance while clamping alpha to binary `0/255`, then remove stray 8-connected edge/bleed islands (preserving intentional detached sparks or blade glints).
 5. **Place & Wire:** Copy final PNGs to `src/characters/<name>/<frame>.png`, import statically in `src/characters/<name>/<name>.js`, and add coverage in `src/game.test.js` if adding a new sprite slot.
 
 ### Mode B — Seamless World Tiles (Opaque Surface Textures)
 
 1. **Start Daemon & Convert Directly:** Skip `ffmpeg` and chroma-keying; pass the source `.webp` straight to NgenSprite with `--seamless` (no `--transparent`):
+
    ```powershell
    & "C:\Users\johng\.local\bin\ngensprite.exe" convert scratch/<task>/<tile>.webp -s 64x64 --colors 16 --seamless -o scratch/<task>/out_<tile>
    ```
+
 2. **Verify Tiling & Place:** Compose a `2×2` tiled preview (including `PROJECTION_Y` vertical squash check for floor tiles), inspect with `read_file`, and copy to `src/world/<tile>.png`.
 
 ### Mode C — Audit & Palette-Drift Repair
