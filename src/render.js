@@ -293,12 +293,23 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
-function get_player_sprite(player, swing, charge, swing_ability, hero_sprites) {
+export function get_player_sprite(player, swing, charge, swing_ability, charge_ability, hero_sprites) {
   if (hero_sprites.draw && hero_sprites.release) {
-    if (charge.phase === "charging") return hero_sprites.draw;
+    if (charge.phase === "charging") {
+      if (charge_ability && charge.shot_count >= charge_ability.max_shots && hero_sprites.volley_draw) {
+        return hero_sprites.volley_draw;
+      }
+      if (player.is_facing_up && hero_sprites.draw_back) {
+        return hero_sprites.draw_back;
+      }
+      return hero_sprites.draw;
+    }
     if (charge.phase === "active" || charge.phase === "recovery") return hero_sprites.release;
     if (swing.phase === "swinging") {
-      return swing.elapsed < swing_ability.windup.duration ? hero_sprites.draw : hero_sprites.release;
+      if (swing.elapsed < swing_ability.windup.duration) {
+        return player.is_facing_up && hero_sprites.draw_back ? hero_sprites.draw_back : hero_sprites.draw;
+      }
+      return hero_sprites.release;
     }
     return player.is_facing_up ? hero_sprites.idle_back : hero_sprites.idle;
   }
@@ -344,7 +355,7 @@ function draw_player(context, player, swing, charge, sprites) {
     player_sprite = hero_sprites.spin[get_spin_frame(charge, hero_sprites.spin.length, charge_ability)];
     facing = 1;
   } else {
-    player_sprite = get_player_sprite(player, swing, charge, swing_ability, hero_sprites);
+    player_sprite = get_player_sprite(player, swing, charge, swing_ability, charge_ability, hero_sprites);
   }
   const scale = player.def.scale;
   const player_width = player_sprite.width * scale;

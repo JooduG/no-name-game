@@ -32,6 +32,7 @@ import {
   update_aim,
   update_game_state,
 } from "./game.js";
+import { get_player_sprite } from "./render.js";
 import {
   CAMERA_ZOOM,
   FLOOR_TILE,
@@ -142,7 +143,9 @@ describe("sprites and definitions", () => {
     assert_valid_png(JULIEN.sprites.idle, 64, 64);
     assert_valid_png(JULIEN.sprites.idle_back, 64, 64);
     assert_valid_png(JULIEN.sprites.draw, 64, 64);
+    assert_valid_png(JULIEN.sprites.draw_back, 64, 64);
     assert_valid_png(JULIEN.sprites.release, 64, 64);
+    assert_valid_png(JULIEN.sprites.volley_draw, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
   });
@@ -787,6 +790,46 @@ describe("julien bow and multishot", () => {
     expect(state.dummy.hit_count).toBe(1);
     expect(state.dummy.hp).toBe(DUMMY.hp - 1);
     expect(state.projectiles).toHaveLength(0);
+  });
+
+  it("selects draw_back when aiming up during windup and volley_draw at max shots", () => {
+    const sprites = {
+      idle: "idle",
+      idle_back: "idle_back",
+      draw: "draw",
+      draw_back: "draw_back",
+      release: "release",
+      volley_draw: "volley_draw",
+    };
+    const state = create_game_state(JULIEN, DUMMY);
+
+    start_swing(state);
+    state.player.is_facing_up = false;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("draw");
+    state.player.is_facing_up = true;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("draw_back");
+
+    state.swing.elapsed = basic.windup.duration;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("release");
+
+    state.swing.phase = "idle";
+    state.charge.phase = "charging";
+    state.charge.shot_count = charge.min_shots;
+    state.player.is_facing_up = false;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("draw");
+    state.player.is_facing_up = true;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("draw_back");
+
+    state.charge.shot_count = charge.max_shots;
+    state.player.is_facing_up = false;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("volley_draw");
+    state.player.is_facing_up = true;
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("volley_draw");
+
+    state.charge.phase = "active";
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("release");
+    state.charge.phase = "recovery";
+    expect(get_player_sprite(state.player, state.swing, state.charge, basic, charge, sprites)).toBe("release");
   });
 
   it("switches playable character definition while preserving position and dummy state", () => {
