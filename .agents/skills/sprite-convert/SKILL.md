@@ -13,9 +13,11 @@ Use this workflow whenever converting character art or tile textures into `src/a
 ## Steps
 
 1. **Start NgenSprite server** (only for the duration of the conversion):
+
    ```powershell
    ngensprite serve
    ```
+
    Run with `IsDaemon: true` using `C:\Users\johng\.local\bin\ngensprite.exe`.
 
 2. **Prepare character sprites (magenta background):**
@@ -23,6 +25,7 @@ Use this workflow whenever converting character art or tile textures into `src/a
    - If splitting a multi-pose sheet, cut at the lowest-density vertical column valleys between poses.
    - Tight-crop each pose to its non-transparent bounding box, then bottom-align on a square transparent canvas with ~4% padding.
    - Convert:
+
      ```powershell
      ngensprite convert <input.png> -s 64x64 --colors 16 --transparent -o <tmp_dir>
      ```
@@ -32,17 +35,21 @@ Use this workflow whenever converting character art or tile textures into `src/a
 
 4. **Convert seamless tiles (no magenta):**
    - Skip chroma-keying and convert directly with `--seamless`:
+
      ```powershell
      ngensprite convert <tile.webp> -s 64x64 --colors 16 --seamless -o <tmp_dir>
      ```
+
    - Verify seamlessness in a `2×2` tiled preview.
 
 5. **QC & Preview:**
    - Check 8-connected alpha components to catch and remove any stray pixel islands from neighbouring frames.
    - Validate each final PNG:
+
      ```powershell
      ngensprite convert <final.png> --validate-only -s 64x64 --colors 16
      ```
+
    - Render an enlarged nearest-neighbour preview (`4×–8×`) on `#14171f` and visually inspect it with `read_file` before committing.
 
 6. **Mandatory teardown:**
