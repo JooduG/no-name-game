@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 import { SWING_ACTIVE_START, SWING_DURATION, get_ability } from "./abilities.js";
 import { CHARACTERS, DUMMY, HERO } from "./characters/index.js";
-import { compute_movement_vector, create_game_state, start_swing, update_game_state } from "./game.js";
-import { FLOOR_TILE, ROOM_PALETTE, ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, WALL_TILE } from "./world.js";
+import { compute_movement_vector, create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  FLOOR_TILE,
+  PROJECTION_Y,
+  ROOM_LEFT,
+  ROOM_PALETTE,
+  ROOM_TOP,
+  ROOM_WORLD_HEIGHT,
+  ROOM_WORLD_WIDTH,
+  WALL_TILE,
+  client_to_world,
+} from "./world.js";
 
 describe("compute_movement_vector", () => {
   it("returns zero when no keys are pressed", () => {
@@ -31,16 +43,23 @@ describe("update_game_state", () => {
     expect(state.player.x).toBe(moved_x);
   });
 
-  it("flips horizontal facing on A/D and preserves it on W/S", () => {
+  it("keeps movement direction independent of aim direction and facing", () => {
     const state = create_game_state();
-    update_game_state(state, new Set(["KeyA"]), 0.016);
-    expect(state.player.facing).toBe(-1);
-
-    update_game_state(state, new Set(["KeyW"]), 0.016);
-    expect(state.player.facing).toBe(-1);
-
-    update_game_state(state, new Set(["KeyD"]), 0.016);
+    const start_x = state.player.x;
+    update_aim(state, state.player.x + 100, state.player.y);
     expect(state.player.facing).toBe(1);
+
+    update_game_state(state, new Set(["KeyA"]), 0.016);
+    expect(state.player.facing).toBe(1);
+    expect(state.player.x).toBeLessThan(start_x);
+
+    update_aim(state, state.player.x - 100, state.player.y);
+    expect(state.player.facing).toBe(-1);
+
+    const after_left = state.player.x;
+    update_game_state(state, new Set(["KeyD"]), 0.016);
+    expect(state.player.facing).toBe(-1);
+    expect(state.player.x).toBeGreaterThan(after_left);
   });
 
   it("clamps player position inside the room bounds", () => {
@@ -107,6 +126,44 @@ function advance_time(state, pressed_keys, seconds) {
     remaining -= step;
   }
 }
+
+describe("twin-stick aim and coordinate conversion", () => {
+  it("converts screen coordinates to world coordinates with projection inversion and CSS scaling", () => {
+    const unscaled_rect = { left: 10, top: 20, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
+    const origin = client_to_world(10 + ROOM_LEFT, 20 + ROOM_TOP, unscaled_rect);
+    expect(origin.x).toBeCloseTo(0, 6);
+    expect(origin.y).toBeCloseTo(0, 6);
+
+    const projected = client_to_world(10 + ROOM_LEFT + 120, 20 + ROOM_TOP + 100 * PROJECTION_Y, unscaled_rect);
+    expect(projected.x).toBeCloseTo(120, 6);
+    expect(projected.y).toBeCloseTo(100, 6);
+
+    const scaled_rect = { left: 50, top: 40, width: CANVAS_WIDTH / 2, height: CANVAS_HEIGHT / 2 };
+    const scaled = client_to_world(50 + (ROOM_LEFT + 80) / 2, 40 + (ROOM_TOP + 64 * PROJECTION_Y) / 2, scaled_rect);
+    expect(scaled.x).toBeCloseTo(80, 6);
+    expect(scaled.y).toBeCloseTo(64, 6);
+  });
+
+  it("computes world-space aim angle, flips facing from mouse side, and locks facing during swing", () => {
+    const state = create_game_state();
+
+    update_aim(state, state.player.x, state.player.y - 100);
+    expect(state.player.aim_angle).toBeCloseTo(-Math.PI / 2, 6);
+
+    update_aim(state, state.player.x - 50, state.player.y + 50);
+    expect(state.player.aim_angle).toBeCloseTo((3 * Math.PI) / 4, 6);
+    expect(state.player.facing).toBe(-1);
+
+    start_swing(state);
+    update_aim(state, state.player.x + 80, state.player.y);
+    expect(state.player.facing).toBe(-1);
+
+    advance_time(state, new Set(), SWING_DURATION + 0.01);
+    expect(state.swing.phase).toBe("cooldown");
+    update_aim(state, state.player.x + 80, state.player.y);
+    expect(state.player.facing).toBe(1);
+  });
+});
 
 describe("sword swing and target dummy", () => {
   const swing_cooldown = get_ability(HERO, "swing").cooldown;
@@ -175,10 +232,53 @@ describe("sword swing and target dummy", () => {
     expect(state.dummy.hit_count).toBe(0);
 
     state.player.x = state.dummy.x - 40;
-    state.player.facing = -1;
+    update_aim(state, state.player.x - 100, state.player.y);
     start_swing(state);
     advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
     expect(state.dummy.hit_count).toBe(0);
+  });
+
+  it("hits dummy when aiming up, down, or diagonally within the swing arc", () => {
+    const offsets = [
+      { dx: 0, dy: 40 }, // dummy directly above hero (aim up)
+      { dx: 0, dy: -40 }, // dummy directly below hero (aim down)
+      { dx: -30, dy: 30 }, // dummy diagonally up-right from hero
+    ];
+
+    for (const offset of offsets) {
+      const state = create_game_state();
+      state.player.x = state.dummy.x + offset.dx;
+      state.player.y = state.dummy.y + offset.dy;
+      update_aim(state, state.dummy.x, state.dummy.y);
+
+      start_swing(state);
+      advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
+      expect(state.dummy.hit_count).toBe(1);
+    }
+  });
+
+  it("misses when dummy is outside the 60-degree half-arc", () => {
+    const state = create_game_state();
+    state.player.x = state.dummy.x - 40;
+    state.player.y = state.dummy.y;
+    // Aim straight up (90 degrees away from dummy to the right)
+    update_aim(state, state.player.x, state.player.y - 40);
+
+    start_swing(state);
+    advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
+    expect(state.dummy.hit_count).toBe(0);
+  });
+
+  it("locks swing aim angle at start so moving mouse mid-swing does not steer it", () => {
+    const state = create_game_state();
+    state.player.x = state.dummy.x - 40;
+    state.player.y = state.dummy.y;
+    update_aim(state, state.dummy.x, state.dummy.y);
+
+    start_swing(state);
+    update_aim(state, state.player.x - 100, state.player.y);
+    advance_time(state, new Set(), SWING_DURATION + swing_cooldown + 0.02);
+    expect(state.dummy.hit_count).toBe(1);
   });
 
   it("breaks dummy at 0 HP and respawns after delay", () => {

@@ -127,13 +127,19 @@ function draw_player(context, player, swing, sprites) {
   context.imageSmoothingEnabled = false;
   // Body center sits around col 6.5 (26px at 4x); feet sit on row 15.
   context.drawImage(hero_sprite, -26, -hero_height + 4, hero_width, hero_height);
+  context.restore();
 
   if (is_swing_active(swing)) {
+    const screen_angle = Math.atan2(Math.sin(swing.aim_angle) * PROJECTION_Y, Math.cos(swing.aim_angle));
     const slash_width = sprites.slash.width * SPRITE_SCALE;
     const slash_height = sprites.slash.height * SPRITE_SCALE;
-    context.drawImage(sprites.slash, 24, -60, slash_width, slash_height);
+    context.save();
+    context.translate(foot_x, foot_y - bob - 28);
+    context.rotate(screen_angle);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(sprites.slash, 24, -Math.round(slash_height / 2), slash_width, slash_height);
+    context.restore();
   }
-  context.restore();
 }
 
 function draw_rulers(context) {

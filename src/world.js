@@ -71,3 +71,14 @@ export function clamp_to_room(entity, radius) {
   entity.x = Math.min(Math.max(entity.x, radius.x), ROOM_WORLD_WIDTH - radius.x);
   entity.y = Math.min(Math.max(entity.y, radius.y), ROOM_WORLD_HEIGHT - radius.y);
 }
+
+export function client_to_world(client_x, client_y, rect) {
+  const scale_x = rect.width > 0 ? CANVAS_WIDTH / rect.width : 1;
+  const scale_y = rect.height > 0 ? CANVAS_HEIGHT / rect.height : 1;
+  const canvas_x = (client_x - rect.left) * scale_x;
+  const canvas_y = (client_y - rect.top) * scale_y;
+  return {
+    x: canvas_x - ROOM_LEFT,
+    y: (canvas_y - ROOM_TOP) / PROJECTION_Y,
+  };
+}

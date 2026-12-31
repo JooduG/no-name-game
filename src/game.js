@@ -15,10 +15,11 @@ export function create_game_state(hero = HERO, dummy = DUMMY) {
       hp: hero.hp,
       max_hp: hero.hp,
       facing: 1,
+      aim_angle: 0,
       walk_phase: 0,
       is_moving: false,
     },
-    swing: { phase: "idle", elapsed: 0, has_hit: false },
+    swing: { phase: "idle", elapsed: 0, has_hit: false, aim_angle: 0 },
     dummy: {
       def: dummy,
       x: DUMMY_X,
@@ -32,8 +33,20 @@ export function create_game_state(hero = HERO, dummy = DUMMY) {
   };
 }
 
+export function update_aim(state, world_x, world_y) {
+  const dx = world_x - state.player.x;
+  const dy = world_y - state.player.y;
+  if (dx === 0 && dy === 0) return;
+
+  state.player.aim_angle = Math.atan2(dy, dx);
+  if (state.swing.phase !== "swinging" && dx !== 0) {
+    state.player.facing = dx < 0 ? -1 : 1;
+  }
+}
+
 export function start_swing(state) {
   if (state.swing.phase !== "idle") return false;
+  state.swing.aim_angle = state.player.aim_angle;
   state.swing.phase = "swinging";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
@@ -102,9 +115,6 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     const is_moving = direction.x !== 0 || direction.y !== 0;
 
     player.is_moving = is_moving;
-    if (direction.x !== 0) {
-      player.facing = direction.x < 0 ? -1 : 1;
-    }
 
     if (is_moving) {
       player.x += direction.x * player.def.speed * clamped_delta;

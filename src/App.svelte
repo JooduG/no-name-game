@@ -1,9 +1,9 @@
 <script>
   import { SvelteSet } from "svelte/reactivity";
   import { DUMMY, HERO } from "./characters/index.js";
-  import { create_game_state, start_swing, update_game_state } from "./game.js";
+  import { create_game_state, start_swing, update_aim, update_game_state } from "./game.js";
   import { bake_game_sprites, render_game } from "./render.js";
-  import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./world.js";
+  import { CANVAS_HEIGHT, CANVAS_WIDTH, client_to_world } from "./world.js";
 
   let canvas_element = null;
 
@@ -18,14 +18,24 @@
     const pressed_keys = new SvelteSet();
     let frame_id = 0;
     let previous_time = performance.now();
+    let mouse_world = null;
 
     function handle_key_down(event) {
       if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD") {
         pressed_keys.add(event.code);
-      } else if (event.code === "Space" && !event.repeat) {
-        event.preventDefault();
-        start_swing(state);
       }
+    }
+
+    function handle_pointer_move(event) {
+      mouse_world = client_to_world(event.clientX, event.clientY, canvas_element.getBoundingClientRect());
+      update_aim(state, mouse_world.x, mouse_world.y);
+    }
+
+    function handle_pointer_down(event) {
+      if (event.button !== 0) return;
+      mouse_world = client_to_world(event.clientX, event.clientY, canvas_element.getBoundingClientRect());
+      update_aim(state, mouse_world.x, mouse_world.y);
+      start_swing(state);
     }
 
     function handle_key_up(event) {
@@ -40,6 +50,9 @@
       const delta_seconds = (now - previous_time) / 1000;
       previous_time = now;
 
+      if (mouse_world) {
+        update_aim(state, mouse_world.x, mouse_world.y);
+      }
       update_game_state(state, pressed_keys, delta_seconds);
       render_game(context, state, sprites);
       frame_id = requestAnimationFrame(tick);
@@ -48,6 +61,8 @@
     window.addEventListener("keydown", handle_key_down);
     window.addEventListener("keyup", handle_key_up);
     window.addEventListener("blur", handle_blur);
+    canvas_element.addEventListener("pointermove", handle_pointer_move);
+    canvas_element.addEventListener("pointerdown", handle_pointer_down);
 
     render_game(context, state, sprites);
     frame_id = requestAnimationFrame(tick);
@@ -57,6 +72,8 @@
       window.removeEventListener("keydown", handle_key_down);
       window.removeEventListener("keyup", handle_key_up);
       window.removeEventListener("blur", handle_blur);
+      canvas_element.removeEventListener("pointermove", handle_pointer_move);
+      canvas_element.removeEventListener("pointerdown", handle_pointer_down);
     };
   });
 </script>
@@ -94,5 +111,6 @@
     border-radius: 6px;
     box-shadow: 0 20px 50px rgb(0 0 0 / 50%);
     image-rendering: pixelated;
+    cursor: crosshair;
   }
 </style>
