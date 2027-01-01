@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { get_spin_frame } from "./characters/cowen/cowen.js";
-import { CHARACTERS, COWEN, DUMMY, JULIEN, PLAYABLE_CHARACTERS, SLIME } from "./characters/index.js";
+import { CHARACTERS, COWEN, DUMMY, JULIEN, MANNEQUIN, PLAYABLE_CHARACTERS, SLIME } from "./characters/index.js";
 import { get_volley_angles, get_volley_shot_count } from "./characters/julien/julien.js";
+import { compute_rig_pose } from "./characters/mannequin/mannequin.js";
 import { get_slime_max_hp, get_slime_speed_scale } from "./characters/slime/slime.js";
 import { apply_hit, get_ability, get_ability_duration, get_active_window } from "./combat.js";
 
@@ -26,11 +27,14 @@ const CHARGE_RECOVERY_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery.move_speed
 import {
   compute_movement_vector,
   create_game_state,
+  cycle_rig_tunic,
   drain_events,
   release_attack_hold,
+  set_rig_weapon,
   start_attack_hold,
   start_swing,
   switch_character,
+  toggle_slime,
   update_aim,
   update_game_state,
 } from "./game.js";
@@ -846,7 +850,7 @@ describe("julien bow and multishot", () => {
   });
 
   it("switches playable character definition while preserving position and dummy state", () => {
-    expect(PLAYABLE_CHARACTERS).toEqual([COWEN, JULIEN]);
+    expect(PLAYABLE_CHARACTERS).toEqual([COWEN, JULIEN, MANNEQUIN]);
     const state = create_game_state(COWEN, DUMMY);
     state.player.x = 180;
     state.player.y = 220;
@@ -1117,5 +1121,97 @@ describe("slime enemy", () => {
     expect(state.slime.level).toBe(1);
     expect(state.slime.max_hp).toBe(get_slime_max_hp(1, SLIME));
     expect(get_slime_speed_scale(20, SLIME)).toBeCloseTo(1.6, 5);
+  });
+});
+
+describe("mannequin paper doll rig", () => {
+  it("registers MANNEQUIN in PLAYABLE_CHARACTERS with 9 valid 64x64 RGBA PNGs", () => {
+    expect(PLAYABLE_CHARACTERS).toContain(MANNEQUIN);
+    const sprite_dir = path.resolve("src/characters/mannequin");
+    const expected_files = [
+      "head.png",
+      "torso.png",
+      "arm_back.png",
+      "arm_front.png",
+      "leg_back.png",
+      "leg_front.png",
+      "greatsword.png",
+      "bow.png",
+      "tunic.png",
+    ];
+    for (const file of expected_files) {
+      const full_path = path.join(sprite_dir, file);
+      expect(fs.existsSync(full_path)).toBe(true);
+      const buffer = fs.readFileSync(full_path);
+      expect(buffer.readUInt32BE(16)).toBe(64);
+      expect(buffer.readUInt32BE(20)).toBe(64);
+      expect(buffer[25]).toBe(6);
+    }
+  });
+
+  it("swaps weapon and tunic without resetting walk_time or idle_time", () => {
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
+    state.player.walk_time = 0.27;
+    state.player.idle_time = 1.4;
+    state.swing.phase = "swinging";
+    state.swing.elapsed = 0.08;
+
+    expect(set_rig_weapon(state, "bow")).toBe(true);
+    expect(state.rig.weapon).toBe("bow");
+    expect(state.swing.phase).toBe("idle");
+    expect(state.player.walk_time).toBe(0.27);
+    expect(state.player.idle_time).toBe(1.4);
+
+    const start_tunic = state.rig.tunic_index;
+    expect(cycle_rig_tunic(state)).toBe(true);
+    expect(state.rig.tunic_index).toBe((start_tunic + 1) % MANNEQUIN.rig.tunic.variants.length);
+    expect(state.player.walk_time).toBe(0.27);
+  });
+
+  it("swings legs and arms opposite when unarmed and holds weapon pose while walking", () => {
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
+    state.player.is_moving = true;
+    state.player.walk_time = MANNEQUIN.walk_cycle_duration / 4;
+
+    set_rig_weapon(state, "none");
+    const unarmed_pose = compute_rig_pose(state.player, state.swing, state.rig);
+    expect(unarmed_pose.parts.leg_front.angle).toBeCloseTo(-unarmed_pose.parts.leg_back.angle, 5);
+    expect(Math.sign(unarmed_pose.parts.arm_front.angle)).toBe(-Math.sign(unarmed_pose.parts.leg_front.angle));
+
+    set_rig_weapon(state, "greatsword");
+    const armed_pose = compute_rig_pose(state.player, state.swing, state.rig);
+    expect(armed_pose.parts.leg_front.angle).toBeCloseTo(unarmed_pose.parts.leg_front.angle, 5);
+    expect(armed_pose.weapon?.id).toBe("greatsword");
+  });
+
+  it("attacks dummy and slime with greatsword and bow, and ignores unarmed clicks", () => {
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
+    state.player.x = state.dummy.x - 45;
+    state.player.y = state.dummy.y;
+    update_aim(state, state.dummy.x, state.dummy.y);
+
+    set_rig_weapon(state, "greatsword");
+    expect(start_swing(state)).toBe(true);
+    advance_time(state, new Set(), MANNEQUIN.rig.weapons.greatsword.ability.windup.duration + 0.05);
+    expect(state.dummy.hit_count).toBe(1);
+
+    set_rig_weapon(state, "bow");
+    expect(start_swing(state)).toBe(true);
+    advance_time(state, new Set(), MANNEQUIN.rig.weapons.bow.ability.windup.duration + 0.2);
+    expect(state.dummy.hit_count).toBe(2);
+
+    set_rig_weapon(state, "none");
+    expect(start_swing(state)).toBe(false);
+  });
+
+  it("toggles slime simulation on and off cleanly", () => {
+    const state = create_game_state(COWEN, DUMMY, SLIME);
+    const start_x = state.slime.x;
+    expect(state.slime_enabled).toBe(true);
+    expect(toggle_slime(state)).toBe(false);
+    expect(state.slime_enabled).toBe(false);
+    advance_time(state, new Set(), 0.6);
+    expect(state.slime.x).toBe(start_x);
+    expect(toggle_slime(state)).toBe(true);
   });
 });

@@ -3,10 +3,13 @@
   import {
     cancel_attack_hold,
     create_game_state,
+    cycle_rig_tunic,
     drain_events,
     release_attack_hold,
+    set_rig_weapon,
     start_attack_hold,
     switch_character,
+    toggle_slime,
     update_aim,
     update_game_state,
   } from "./game.js";
@@ -28,6 +31,13 @@
   import { client_to_world, compute_camera } from "./world/world.js";
 
   let canvas_element = $state(null);
+  let slime_enabled = $state(true);
+  let active_state = null;
+
+  function handle_toggle_slime() {
+    if (!active_state) return;
+    slime_enabled = toggle_slime(active_state);
+  }
 
   $effect(() => {
     const canvas = canvas_element;
@@ -35,6 +45,8 @@
 
     const context = canvas.getContext("2d");
     const state = create_game_state(COWEN, DUMMY, SLIME);
+    active_state = state;
+    slime_enabled = state.slime_enabled;
     const pressed_keys = new Set();
     let frame_id = 0;
     let previous_time = performance.now();
@@ -64,6 +76,24 @@
         const next_hero = PLAYABLE_CHARACTERS[(current_index + 1) % PLAYABLE_CHARACTERS.length];
         switch_character(state, next_hero);
         return;
+      }
+      if (state.player.def.rig) {
+        if (event.code === "Digit1") {
+          set_rig_weapon(state, "greatsword");
+          return;
+        }
+        if (event.code === "Digit2") {
+          set_rig_weapon(state, "bow");
+          return;
+        }
+        if (event.code === "Digit3") {
+          set_rig_weapon(state, "none");
+          return;
+        }
+        if (event.code === "KeyT") {
+          cycle_rig_tunic(state);
+          return;
+        }
       }
       if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD") {
         pressed_keys.add(event.code);
@@ -167,6 +197,9 @@
 </script>
 
 <canvas bind:this={canvas_element} class="game-canvas" aria-label="Game canvas"></canvas>
+<button type="button" class="slime-toggle" onclick={handle_toggle_slime} onpointerdown={(event) => event.stopPropagation()}>
+  Slime: {slime_enabled ? "On" : "Off"}
+</button>
 
 <style>
   :global(body) {
@@ -183,5 +216,26 @@
     height: 100vh;
     image-rendering: pixelated;
     cursor: crosshair;
+  }
+
+  .slime-toggle {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    padding: 5px 10px;
+    background: #1f2533;
+    color: #cfd6e4;
+    border: 1px solid #3c465c;
+    border-radius: 4px;
+    font:
+      13px ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    cursor: pointer;
+  }
+
+  .slime-toggle:hover {
+    background: #2b3346;
   }
 </style>

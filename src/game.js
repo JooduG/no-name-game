@@ -90,6 +90,11 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLI
       death_timer: 0,
       respawn_timer: 0,
     },
+    rig: {
+      weapon: "greatsword",
+      tunic_index: 0,
+    },
+    slime_enabled: true,
     events: [],
     last_walk_step: -1,
   };
@@ -143,17 +148,47 @@ export function update_aim(state, world_x, world_y) {
   }
 }
 
+export function get_active_basic_ability(player, rig) {
+  if (player.def.rig) {
+    return player.def.rig.weapons[rig?.weapon]?.ability ?? null;
+  }
+  return get_ability(player.def, "basic_attack");
+}
+
+export function set_rig_weapon(state, weapon_id) {
+  if (!state.player.def.rig?.weapons[weapon_id]) return false;
+  state.rig.weapon = weapon_id;
+  state.swing.phase = "idle";
+  state.swing.elapsed = 0;
+  state.swing.has_hit = false;
+  state.swing.hit_targets = new Set();
+  return true;
+}
+
+export function toggle_slime(state) {
+  state.slime_enabled = !state.slime_enabled;
+  return state.slime_enabled;
+}
+
+export function cycle_rig_tunic(state) {
+  const variants = state.player.def.rig?.tunic?.variants;
+  if (!variants?.length) return false;
+  state.rig.tunic_index = (state.rig.tunic_index + 1) % variants.length;
+  return true;
+}
+
 export function start_swing(state) {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
-  const basic_ability = get_ability(state.player.def, "basic_attack");
+  const basic_ability = get_active_basic_ability(state.player, state.rig);
+  if (!basic_ability) return false;
   state.swing.aim_angle = state.player.aim_angle;
   state.swing.phase = "swinging";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
   state.swing.hit_targets = new Set();
-  if (basic_ability?.kind === "slash") {
+  if (basic_ability.kind === "slash") {
     state.events.push({ type: "sword_swing", volume: 1 });
-  } else if (basic_ability?.kind === "shot") {
+  } else if (basic_ability.kind === "shot") {
     state.events.push({ type: "bow_draw", volume: 0.7 });
   }
   return true;
@@ -162,10 +197,13 @@ export function start_swing(state) {
 export function start_attack_hold(state) {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
   const charge_ability = get_ability(state.player.def, "charge_attack");
+  if (!charge_ability) {
+    return start_swing(state);
+  }
   state.charge.phase = "holding";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
-  state.charge.radius = charge_ability?.min_radius ?? 0;
+  state.charge.radius = charge_ability.min_radius ?? 0;
   state.charge.shot_count = 0;
   return true;
 }
@@ -244,8 +282,13 @@ function advance_dummy_timers(dummy, delta, events) {
   }
 }
 
-function advance_swing(swing, player, delta) {
-  const ability = get_ability(player.def, "basic_attack");
+function advance_swing(swing, player, rig, delta) {
+  const ability = get_active_basic_ability(player, rig);
+  if (!ability) {
+    swing.phase = "idle";
+    swing.elapsed = 0;
+    return;
+  }
   if (swing.phase === "swinging") {
     swing.elapsed += delta;
     if (swing.elapsed >= get_ability_duration(ability)) {
@@ -264,6 +307,7 @@ function advance_swing(swing, player, delta) {
 
 function advance_charge(charge, player, delta, events) {
   const ability = get_ability(player.def, "charge_attack");
+  if (!ability) return;
   if (charge.phase === "holding") {
     charge.hold_elapsed += delta;
     if (charge.hold_elapsed >= ability.hold_threshold) {
@@ -369,6 +413,7 @@ function get_farthest_corner(player) {
 }
 
 function on_slime_damaged(state, prev_hp) {
+  if (!state.slime_enabled) return;
   const slime = state.slime;
   if (prev_hp > 0 && slime.hp === 0) {
     slime.phase = "dead";
@@ -381,7 +426,7 @@ function on_slime_damaged(state, prev_hp) {
 
 function advance_slime(state, delta) {
   const { slime, player } = state;
-  if (!slime) return;
+  if (!slime || !state.slime_enabled) return;
   if (slime.flash_timer > 0) {
     slime.flash_timer = Math.max(0, slime.flash_timer - delta);
   }
@@ -536,7 +581,13 @@ function advance_projectiles(state, delta) {
       continue;
     }
 
-    if (slime && slime.hp > 0 && slime.phase !== "dead" && Math.hypot(projectile.x - slime.x, projectile.y - slime.y) <= slime.def.hit_radius) {
+    if (
+      state.slime_enabled &&
+      slime &&
+      slime.hp > 0 &&
+      slime.phase !== "dead" &&
+      Math.hypot(projectile.x - slime.x, projectile.y - slime.y) <= slime.def.hit_radius
+    ) {
       if (!projectile.volley.hit_targets.has(slime)) {
         const prev_hp = slime.hp;
         projectile.volley.hit_targets.add(slime);
@@ -555,13 +606,13 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const charge_ability = get_ability(player.def, "charge_attack");
 
   advance_dummy_timers(state.dummy, clamped_delta, state.events);
-  advance_swing(state.swing, player, clamped_delta);
+  advance_swing(state.swing, player, state.rig, clamped_delta);
   advance_charge(state.charge, player, clamped_delta, state.events);
 
   const direction = compute_movement_vector(pressed_keys);
   const is_moving = direction.x !== 0 || direction.y !== 0;
   const is_swinging = state.swing.phase === "swinging";
-  const basic_ability = get_ability(player.def, "basic_attack");
+  const basic_ability = get_active_basic_ability(player, state.rig);
   const is_charging = state.charge.phase === "charging";
   const is_releasing = state.charge.phase === "active" || state.charge.phase === "recovery";
   let speed_scale = 1;
@@ -627,7 +678,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
       state.events.push({ type: "arrow_release", volume: 1 });
     }
   } else if (basic_ability?.kind === "slash") {
-    check_slash_hit(state);
+    check_slash_hit(state, basic_ability);
     if (state.dummy.hit_count > prev_dummy_hits || state.slime.hit_count > prev_slime_hits) {
       state.events.push({ type: "dummy_hit", strength: 1 });
     }

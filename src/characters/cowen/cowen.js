@@ -81,9 +81,9 @@ export function is_slash_active(swing, ability = COWEN_BASIC_ATTACK) {
   return swing.phase === "swinging" && swing.elapsed >= start && swing.elapsed < end;
 }
 
-export function check_slash_hit(state) {
+export function check_slash_hit(state, ability_override = null) {
   const { player, swing, dummy, slime } = state;
-  const ability = get_ability(player.def, "basic_attack");
+  const ability = ability_override ?? get_ability(player.def, "basic_attack");
   if (!ability || !is_slash_active(swing, ability)) return;
   const half_arc = half_arc_radians(ability.arc_degrees);
   if (!swing.hit_targets) swing.hit_targets = new Set();
@@ -93,7 +93,14 @@ export function check_slash_hit(state) {
     swing.has_hit = true;
     apply_hit(dummy, ability.damage);
   }
-  if (slime && slime.hp > 0 && slime.phase !== "dead" && !swing.hit_targets.has(slime) && is_in_arc(player, swing.aim_angle, slime, ability.radius, half_arc)) {
+  if (
+    state.slime_enabled !== false &&
+    slime &&
+    slime.hp > 0 &&
+    slime.phase !== "dead" &&
+    !swing.hit_targets.has(slime) &&
+    is_in_arc(player, swing.aim_angle, slime, ability.radius, half_arc)
+  ) {
     swing.hit_targets.add(slime);
     swing.has_hit = true;
     apply_hit(slime, ability.damage);
@@ -124,6 +131,7 @@ export function check_spin_hit(state) {
     apply_hit(dummy, ability.damage);
   }
   if (
+    state.slime_enabled !== false &&
     slime &&
     slime.hp > 0 &&
     slime.phase !== "dead" &&

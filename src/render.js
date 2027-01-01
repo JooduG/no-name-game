@@ -1,5 +1,6 @@
 import { get_spin_frame } from "./characters/cowen/cowen.js";
 import { get_volley_angles } from "./characters/julien/julien.js";
+import { compute_rig_pose } from "./characters/mannequin/mannequin.js";
 import { get_ability, get_active_window, half_arc_radians } from "./combat.js";
 import { is_muted } from "./sound.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
@@ -51,6 +52,20 @@ const ARROW_LENGTH = 18;
 const ARROW_HEAD_LENGTH = 6;
 const ARROW_COLOR = "#eef4fa";
 
+function make_tinted_canvas(image, color) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  context.globalCompositeOperation = "multiply";
+  context.fillStyle = color;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = "destination-in";
+  context.drawImage(image, 0, 0);
+  return canvas;
+}
+
 async function load_character_sprites(character) {
   const loaded = {};
   const entries = Object.entries(character.sprites);
@@ -65,6 +80,19 @@ async function load_character_sprites(character) {
   );
   if (loaded.hurt) {
     loaded.hurt_flash = make_white_silhouette(loaded.hurt);
+  }
+  if (character.rig) {
+    loaded.flashes = {};
+    for (const [key, img] of Object.entries(loaded)) {
+      if (img instanceof HTMLImageElement) {
+        loaded.flashes[key] = make_white_silhouette(img);
+      }
+    }
+    if (character.rig.tunic && loaded[character.rig.tunic.sprite]) {
+      loaded.tunic_variants = character.rig.tunic.variants.map((variant) =>
+        variant.color ? make_tinted_canvas(loaded[character.rig.tunic.sprite], variant.color) : null,
+      );
+    }
   }
   return loaded;
 }
@@ -342,7 +370,70 @@ export function get_player_sprite(player, swing, charge, swing_ability, hero_spr
   return idle_frame;
 }
 
-function draw_player(context, player, swing, charge, sprites) {
+function draw_rig_player(context, player, swing, rig_state, sprites) {
+  const foot_x = Math.round(player.x);
+  const foot_y = Math.round(player.y * PROJECTION_Y);
+  const rig = player.def.rig;
+  const hero_sprites = sprites.characters[player.def.id];
+  const weapon_id = rig_state?.weapon ?? "none";
+  const active_weapon = rig.weapons[weapon_id];
+
+  draw_shadow(context, foot_x, foot_y);
+  if (active_weapon?.ability?.kind === "slash") {
+    draw_slash_sector(context, foot_x, foot_y, swing, active_weapon.ability);
+  }
+
+  const pose = compute_rig_pose(player, swing, rig_state);
+  const sorted_parts = Object.entries(rig.parts).sort(([, a], [, b]) => a.z_index - b.z_index);
+  const use_flash = player.flash_timer > 0;
+  const tunic_index = rig_state?.tunic_index ?? 0;
+  const tunic_canvas = hero_sprites.tunic_variants?.[tunic_index] ?? null;
+
+  context.save();
+  context.translate(foot_x, foot_y);
+  context.scale(player.facing, 1);
+  if (player.invuln_timer > 0 && Math.floor(player.invuln_timer * 14) % 2 === 0) {
+    context.globalAlpha = 0.55;
+  }
+  context.imageSmoothingEnabled = false;
+
+  for (const [part_id, part_def] of sorted_parts) {
+    const part_pose = pose.parts[part_id];
+    const part_img = use_flash ? (hero_sprites.flashes?.[part_def.sprite] ?? hero_sprites[part_def.sprite]) : hero_sprites[part_def.sprite];
+    if (!part_img || !part_pose) continue;
+
+    context.save();
+    context.translate(Math.round(part_pose.x), Math.round(part_pose.y));
+    context.rotate(part_pose.angle);
+    context.drawImage(part_img, -part_def.pivot.x, -part_def.pivot.y);
+
+    if (part_id === rig.tunic?.attach_to && tunic_canvas) {
+      const draw_tunic = use_flash ? (hero_sprites.flashes?.[rig.tunic.sprite] ?? tunic_canvas) : tunic_canvas;
+      context.drawImage(draw_tunic, -part_def.pivot.x, -part_def.pivot.y);
+    }
+
+    if (part_id === active_weapon?.attach_to && pose.weapon) {
+      const weapon_img = use_flash ? (hero_sprites.flashes?.[pose.weapon.sprite] ?? hero_sprites[pose.weapon.sprite]) : hero_sprites[pose.weapon.sprite];
+      if (weapon_img) {
+        context.save();
+        context.translate(pose.weapon.hand_offset.x, pose.weapon.hand_offset.y);
+        context.rotate(pose.weapon.angle);
+        context.drawImage(weapon_img, -pose.weapon.grip.x, -pose.weapon.grip.y);
+        context.restore();
+      }
+    }
+
+    context.restore();
+  }
+
+  context.restore();
+}
+
+function draw_player(context, player, swing, charge, sprites, rig_state) {
+  if (player.def.rig) {
+    draw_rig_player(context, player, swing, rig_state, sprites);
+    return;
+  }
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
   const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "active" || charge.phase === "recovery";
@@ -514,11 +605,13 @@ function draw_hud(context, state) {
   context.textBaseline = "alphabetic";
   const text_x = 16 + total_hearts * 20 + 14;
   const wave = (state.slime?.level ?? 0) + 1;
-  context.fillText(
-    `Wave: ${wave}  |  Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]  |  ${is_muted() ? "Muted" : "Sound"} [M]`,
-    text_x,
-    26,
-  );
+  let hud_text = `Wave: ${wave}  |  Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]  |  ${is_muted() ? "Muted" : "Sound"} [M]`;
+  if (state.player.def.rig) {
+    const weapon_name = state.player.def.rig.weapons[state.rig?.weapon]?.name ?? "Unarmed";
+    const tunic_name = state.player.def.rig.tunic?.variants[state.rig?.tunic_index ?? 0]?.name ?? "Bare";
+    hud_text += `  |  Weapon: ${weapon_name} [1/2/3]  |  Tunic: ${tunic_name} [T]`;
+  }
+  context.fillText(hud_text, text_x, 26);
 }
 
 export function render_game(context, state, sprites, camera) {
@@ -536,9 +629,9 @@ export function render_game(context, state, sprites, camera) {
   // 3/4 perspective Y-sort: lower Y renders behind higher Y
   const entities = [
     { y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) },
-    { y: state.player.y, draw: () => draw_player(context, state.player, state.swing, state.charge, sprites) },
+    { y: state.player.y, draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig) },
   ];
-  if (state.slime) {
+  if (state.slime && state.slime_enabled !== false) {
     entities.push({ y: state.slime.y, draw: () => draw_slime(context, state.slime, sprites) });
   }
   entities.sort((a, b) => a.y - b.y);
