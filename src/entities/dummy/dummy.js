@@ -8,7 +8,5 @@ export const DUMMY = {
   anchor: { x: 0.5, y: 61 / 64 },
   hit_flash: 0.14,
   respawn_delay: 1.2,
-  sprites: {
-    idle: idle_url,
-  },
+  sprites: { idle: idle_url },
 };
