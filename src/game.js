@@ -21,7 +21,8 @@ const SAFE_CORNERS = [
 ];
 
 export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLIME) {
-  const charge_ability = get_ability(player_def, "charge_attack");
+  const rig = { weapon: "greatsword", tunic_index: 0 };
+  const charge_ability = get_active_charge_ability({ def: player_def }, rig);
   return {
     player: {
       def: player_def,
@@ -34,6 +35,7 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLI
       idle_time: 0,
       aim_angle: 0,
       walk_time: 0,
+      walk_blend: 0,
       is_moving: false,
       hit_count: 0,
       flash_timer: 0,
@@ -90,10 +92,7 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLI
       death_timer: 0,
       respawn_timer: 0,
     },
-    rig: {
-      weapon: "greatsword",
-      tunic_index: 0,
-    },
+    rig,
     slime_enabled: true,
     use_rig_for_heroes: true,
     ghost_overlay: false,
@@ -107,11 +106,12 @@ export function drain_events(state) {
 }
 
 export function switch_character(state, next_def) {
-  const charge_ability = get_ability(next_def, "charge_attack");
+  const charge_ability = get_active_charge_ability({ def: next_def }, state.rig);
   state.player.def = next_def;
   state.player.hp = Math.min(state.player.hp, next_def.hp);
   state.player.max_hp = next_def.hp;
   state.player.walk_time = 0;
+  state.player.walk_blend = 0;
   state.player.flash_timer = 0;
   state.player.hurt_timer = 0;
   state.swing.phase = "idle";
@@ -167,6 +167,7 @@ export function get_active_charge_ability(player, rig) {
 export function set_rig_weapon(state, weapon_id) {
   if (!state.player.def.rig?.weapons[weapon_id]) return false;
   state.rig.weapon = weapon_id;
+  const charge_ability = get_active_charge_ability(state.player, state.rig);
   state.swing.phase = "idle";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
@@ -174,7 +175,12 @@ export function set_rig_weapon(state, weapon_id) {
   state.charge.phase = "idle";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
+  state.charge.radius = charge_ability?.min_radius ?? 0;
+  state.charge.shot_count = 0;
+  state.charge.cooldown = 0;
   state.charge.release_elapsed = 0;
+  state.charge.release_radius = 0;
+  state.charge.release_shot_count = 0;
   state.charge.has_hit = false;
   return true;
 }
@@ -232,9 +238,9 @@ export function start_attack_hold(state) {
   return true;
 }
 
-function begin_charge_active(charge, player, events) {
+function begin_charge_active(charge, player, rig, events) {
   // lock in the ring size / volley shot count at release; damage happens during the active ticks
-  const charge_ability = get_ability(player.def, "charge_attack");
+  const charge_ability = get_active_charge_ability(player, rig);
   charge.release_radius = charge.radius;
   charge.release_aim_angle = player.aim_angle;
   charge.release_shot_count = charge.shot_count;
@@ -260,7 +266,7 @@ export function release_attack_hold(state) {
     return "swing";
   }
   if (charge.phase === "charging") {
-    begin_charge_active(charge, state.player, state.events);
+    begin_charge_active(charge, state.player, state.rig, state.events);
     return "charge";
   }
   return null;
@@ -352,7 +358,7 @@ function advance_charge(charge, player, rig, delta, events) {
       charge.radius = get_spin_radius(charge.elapsed, ability);
     }
     if (ability.windup.max_hold !== undefined && charge.elapsed >= ability.windup.duration + ability.windup.max_hold) {
-      begin_charge_active(charge, player, events);
+      begin_charge_active(charge, player, rig, events);
     }
   } else if (charge.phase === "active") {
     charge.release_elapsed += delta;
@@ -379,7 +385,7 @@ function advance_charge(charge, player, rig, delta, events) {
 function reset_combat_round(state) {
   const player = state.player;
   const slime = state.slime;
-  const charge_ability = get_ability(player.def, "charge_attack");
+  const charge_ability = get_active_charge_ability(player, state.rig);
   player.x = ROOM_WORLD_WIDTH / 2;
   player.y = ROOM_WORLD_HEIGHT / 2;
   player.hp = player.max_hp;
@@ -387,6 +393,7 @@ function reset_combat_round(state) {
   player.flash_timer = 0;
   player.hurt_timer = 0;
   player.walk_time = 0;
+  player.walk_blend = 0;
   player.idle_time = 0;
   state.swing.phase = "idle";
   state.swing.elapsed = 0;
@@ -668,13 +675,19 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     player.invuln_timer = Math.max(0, player.invuln_timer - clamped_delta);
   }
 
+  const blend_target = is_moving ? 1 : 0;
+  player.walk_blend += (blend_target - player.walk_blend) * Math.min(1, clamped_delta * 14);
+
   if (is_moving) {
     player.x += direction.x * speed * clamped_delta;
     player.y += direction.y * speed * clamped_delta;
     player.walk_time += clamped_delta;
     player.idle_time = 0;
   } else {
-    player.walk_time = 0;
+    if (player.walk_blend < 0.02) {
+      player.walk_blend = 0;
+      player.walk_time = 0;
+    }
     player.idle_time = is_swinging || is_charging || is_releasing ? 0 : player.idle_time + clamped_delta;
   }
 
@@ -719,7 +732,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
       state.events.push({ type: "arrow_release", volume: 1.1 });
     }
   } else if (charge_ability?.kind === "spin") {
-    check_spin_hit(state);
+    check_spin_hit(state, charge_ability);
     if (state.dummy.hit_count > prev_spin_hits || state.slime.hit_count > prev_spin_slime_hits) {
       state.events.push({ type: "dummy_hit", strength: 1.25 });
     }

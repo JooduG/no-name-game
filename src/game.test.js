@@ -34,7 +34,6 @@ import {
   start_attack_hold,
   start_swing,
   switch_character,
-  toggle_hero_rig,
   toggle_slime,
   update_aim,
   update_game_state,
@@ -1172,7 +1171,8 @@ describe("mannequin paper doll rig", () => {
   it("swings legs and arms opposite when unarmed and holds weapon pose while walking", () => {
     const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
     state.player.is_moving = true;
-    state.player.walk_time = MANNEQUIN.walk_cycle_duration / 4;
+    state.player.walk_blend = 1;
+    state.player.walk_time = 0;
 
     set_rig_weapon(state, "none");
     const unarmed_pose = compute_rig_pose(state.player, state.swing, state.rig);
@@ -1180,8 +1180,8 @@ describe("mannequin paper doll rig", () => {
     expect(Math.sign(unarmed_pose.parts.arm_front.angle)).toBe(-Math.sign(unarmed_pose.parts.leg_front.angle));
 
     set_rig_weapon(state, "greatsword");
-    const armed_pose = compute_rig_pose(state.player, state.swing, state.rig);
-    expect(armed_pose.parts.leg_front.angle).toBeCloseTo(unarmed_pose.parts.leg_front.angle, 5);
+    const armed_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
+    expect(armed_pose.parts.leg_front.angle).toBeCloseTo(MANNEQUIN.rig.weapons.greatsword.feel.leg_amplitude, 5);
     expect(armed_pose.weapon?.id).toBe("greatsword");
   });
 
@@ -1216,47 +1216,26 @@ describe("mannequin paper doll rig", () => {
     expect(toggle_slime(state)).toBe(true);
   });
 
-  it("harmonizes Cowen and Julien onto the shared rig with toggle_hero_rig", () => {
-    expect(COWEN.rig_loadout).toEqual({ outfit: "cowen", weapon: "greatsword" });
-    expect(JULIEN.rig_loadout).toEqual({ outfit: "julien", weapon: "bow" });
+  it("gives the bare mannequin weapon-specific walk feel for greatsword vs bow", () => {
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
+    state.player.is_moving = true;
+    state.player.walk_blend = 1;
+    state.player.walk_time = 0;
 
-    const asset_paths = [
-      "src/characters/rig/weapons/greatsword.png",
-      "src/characters/rig/weapons/bow.png",
-      "src/characters/rig/outfits/cowen/head.png",
-      "src/characters/rig/outfits/cowen/torso.png",
-      "src/characters/rig/outfits/cowen/arm.png",
-      "src/characters/rig/outfits/cowen/leg.png",
-      "src/characters/rig/outfits/julien/head.png",
-      "src/characters/rig/outfits/julien/torso.png",
-      "src/characters/rig/outfits/julien/arm.png",
-      "src/characters/rig/outfits/julien/leg.png",
-    ];
-    for (const rel_path of asset_paths) {
-      const full_path = path.resolve(rel_path);
-      expect(fs.existsSync(full_path)).toBe(true);
-      const buffer = fs.readFileSync(full_path);
-      expect(buffer.readUInt32BE(16)).toBe(64);
-      expect(buffer.readUInt32BE(20)).toBe(64);
-      expect(buffer[25]).toBe(6);
-    }
+    set_rig_weapon(state, "greatsword");
+    const sword_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
+    set_rig_weapon(state, "bow");
+    const bow_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
 
-    const cowen_state = create_game_state(COWEN, DUMMY, SLIME);
-    expect(cowen_state.use_rig_for_heroes).toBe(true);
-    expect(toggle_hero_rig(cowen_state)).toBe(false);
-    expect(toggle_hero_rig(cowen_state)).toBe(true);
+    expect(sword_pose.parts.torso.angle).toBeGreaterThan(bow_pose.parts.torso.angle);
+    expect(Math.abs(sword_pose.parts.leg_front.angle)).toBeLessThan(Math.abs(bow_pose.parts.leg_front.angle));
+    expect(sword_pose.parts.leg_back.x).toBeGreaterThan(bow_pose.parts.leg_back.x);
 
-    cowen_state.charge.phase = "active";
-    cowen_state.charge.release_elapsed = 0.25;
-    const spin_pose = compute_rig_pose(cowen_state.player, cowen_state.swing, cowen_state.charge, cowen_state.rig);
+    state.rig.weapon = "greatsword";
+    state.charge.phase = "active";
+    state.charge.release_elapsed = 0.25;
+    const spin_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
     expect(spin_pose.body_scale_x).toBe(1);
-    expect(spin_pose.parts.arm_front.angle + spin_pose.weapon.angle).toBeCloseTo(Math.PI, 4);
-    expect(spin_pose.weapon?.id).toBe("greatsword");
-
-    const julien_state = create_game_state(JULIEN, DUMMY, SLIME);
-    julien_state.charge.phase = "charging";
-    julien_state.charge.elapsed = 0.3;
-    const draw_pose = compute_rig_pose(julien_state.player, julien_state.swing, julien_state.charge, julien_state.rig);
-    expect(draw_pose.weapon?.id).toBe("bow");
+    expect(spin_pose.parts.arm_front.angle + spin_pose.weapon.angle).toBeCloseTo(0.15, 4);
   });
 });
