@@ -1,5 +1,6 @@
-import { BASE_RIG, RIG_SHARED_SPRITES, compute_rig_pose } from "./entities/character/character.js";
-import { get_ability, get_active_window, get_volley_angles, half_arc_radians } from "./combat.js";
+import { get_active_window, get_volley_angles, half_arc_radians } from "./combat.js";
+import { BASE_RIG, compute_rig_pose } from "./entities/character/character.js";
+import { WEAPON_LIST, get_weapon } from "./entities/weapons/index.js";
 import { is_muted } from "./sound.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
 
@@ -21,6 +22,20 @@ function make_white_silhouette(image) {
   context.globalCompositeOperation = "source-in";
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+function make_tinted_canvas(image, color) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  context.globalCompositeOperation = "multiply";
+  context.fillStyle = color;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = "destination-in";
+  context.drawImage(image, 0, 0);
   return canvas;
 }
 
@@ -64,25 +79,10 @@ function get_rig_buffer() {
   return rig_buffer;
 }
 
-function make_tinted_canvas(image, color) {
-  const canvas = document.createElement("canvas");
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const context = canvas.getContext("2d");
-  context.drawImage(image, 0, 0);
-  context.globalCompositeOperation = "multiply";
-  context.fillStyle = color;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.globalCompositeOperation = "destination-in";
-  context.drawImage(image, 0, 0);
-  return canvas;
-}
-
-async function load_character_sprites(character) {
+async function load_entity_sprites(entity) {
   const loaded = {};
-  const entries = Object.entries(character.sprites);
   await Promise.all(
-    entries.map(async ([key, value]) => {
+    Object.entries(entity.sprites).map(async ([key, value]) => {
       if (Array.isArray(value)) {
         loaded[key] = await Promise.all(value.map((url) => load_image(url)));
       } else {
@@ -93,26 +93,13 @@ async function load_character_sprites(character) {
   if (loaded.hurt) {
     loaded.hurt_flash = make_white_silhouette(loaded.hurt);
   }
-  if (character.rig) {
-    loaded.flashes = {};
-    for (const [key, img] of Object.entries(loaded)) {
-      if (img instanceof HTMLImageElement) {
-        loaded.flashes[key] = make_white_silhouette(img);
-      }
-    }
-    if (character.rig.tunic && loaded[character.rig.tunic.sprite]) {
-      loaded.tunic_variants = character.rig.tunic.variants.map((variant) =>
-        variant.color ? make_tinted_canvas(loaded[character.rig.tunic.sprite], variant.color) : null,
-      );
-    }
-  }
   return loaded;
 }
 
-async function load_rig_sprites() {
+async function load_rig_sprites(player_def) {
   const loaded = {};
   await Promise.all(
-    Object.entries(RIG_SHARED_SPRITES).map(async ([key, url]) => {
+    Object.entries(player_def.sprites).map(async ([key, url]) => {
       loaded[key] = await load_image(url);
     }),
   );
@@ -122,26 +109,44 @@ async function load_rig_sprites() {
       loaded.flashes[key] = make_white_silhouette(img);
     }
   }
-  loaded.tunic_variants = BASE_RIG.tunic.variants.map((variant) => (variant.color ? make_tinted_canvas(loaded[BASE_RIG.tunic.sprite], variant.color) : null));
+  const tunic = player_def.rig?.tunic;
+  if (tunic && loaded[tunic.sprite]) {
+    loaded.tunic_variants = tunic.variants.map((variant) => (variant.color ? make_tinted_canvas(loaded[tunic.sprite], variant.color) : null));
+  }
   return loaded;
 }
 
-export async function load_game_sprites(heroes, dummy, slime) {
-  const hero_list = Array.isArray(heroes) ? heroes : [heroes];
-  const [hero_entries, dummy_idle, slime_sprites, rig_sprites, floor, wall] = await Promise.all([
-    Promise.all(hero_list.map(async (hero) => [hero.id, await load_character_sprites(hero)])),
+async function load_weapon_sprites(weapons) {
+  const sprites = {};
+  const flashes = {};
+  await Promise.all(
+    weapons
+      .filter((weapon) => weapon.sprite_url)
+      .map(async (weapon) => {
+        const img = await load_image(weapon.sprite_url);
+        sprites[weapon.id] = img;
+        flashes[weapon.id] = make_white_silhouette(img);
+      }),
+  );
+  return { sprites, flashes };
+}
+
+export async function load_game_sprites(player_def, dummy, slime) {
+  const [rig_sprites, weapon_assets, dummy_idle, slime_sprites, floor, wall] = await Promise.all([
+    load_rig_sprites(player_def),
+    load_weapon_sprites(WEAPON_LIST),
     load_image(dummy.sprites.idle),
-    slime ? load_character_sprites(slime) : Promise.resolve(null),
-    load_rig_sprites(),
+    slime ? load_entity_sprites(slime) : Promise.resolve(null),
     load_image(FLOOR_TILE),
     load_image(WALL_TILE),
   ]);
   return {
-    characters: Object.fromEntries(hero_entries),
+    rig: rig_sprites,
+    weapons: weapon_assets.sprites,
+    weapon_flashes: weapon_assets.flashes,
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
     slime: slime_sprites,
-    rig: rig_sprites,
     floor,
     wall,
   };
@@ -358,61 +363,18 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
-export function get_player_sprite(player, swing, charge, swing_ability, hero_sprites) {
-  if (hero_sprites.draw && hero_sprites.release) {
-    if (charge.phase === "charging") {
-      return player.is_facing_up && hero_sprites.draw_back ? hero_sprites.draw_back : hero_sprites.draw;
-    }
-    if (charge.phase === "active" || charge.phase === "recovery") return hero_sprites.release;
-    if (swing.phase === "swinging") {
-      if (swing.elapsed < swing_ability.windup.duration) {
-        return player.is_facing_up && hero_sprites.draw_back ? hero_sprites.draw_back : hero_sprites.draw;
-      }
-      return hero_sprites.release;
-    }
-  } else {
-    if (charge.phase === "charging") {
-      return hero_sprites.swing[0];
-    }
-    if (swing.phase === "swinging") {
-      const { start: active_start, end: active_end } = get_active_window(swing_ability);
-      const active_mid = (active_start + active_end) / 2;
-      if (swing.elapsed < active_start) return hero_sprites.swing[0];
-      if (swing.elapsed < active_mid) return hero_sprites.swing[1];
-      if (swing.elapsed < active_end) return hero_sprites.swing[2];
-      return hero_sprites.swing[3];
-    }
-  }
-
-  if (player.hurt_timer > 0 && hero_sprites.hurt) {
-    return hero_sprites.hurt;
-  }
-
-  const idle_frame = player.is_facing_up ? hero_sprites.idle_back : hero_sprites.idle;
-  if (player.is_moving) {
-    const walk_frames = player.is_facing_up ? hero_sprites.walk_back : hero_sprites.walk;
-    if (walk_frames?.length >= 2) {
-      const sequence = [walk_frames[0], idle_frame, walk_frames[1], idle_frame];
-      const interval = (player.def.walk_cycle_duration ?? 0.6) / sequence.length;
-      return sequence[Math.floor(player.walk_time / interval) % sequence.length];
-    }
-  }
-
-  return idle_frame;
-}
-
-function draw_rig_player(context, player, swing, charge, rig_state, sprites) {
+function draw_player(context, player, swing, charge, sprites, rig_state) {
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
   const rig = player.def.rig ?? BASE_RIG;
-  const rig_sprites = sprites.rig ?? sprites.characters[player.def.id];
-  const weapon_id = rig_state?.weapon ?? "none";
-  const active_weapon = rig.weapons[weapon_id];
-  const charge_ability = active_weapon?.charge_ability ?? null;
+  const rig_sprites = sprites.rig;
+  const weapon = get_weapon(rig_state?.weapon);
+  const basic_ability = weapon.basic_attack;
+  const charge_ability = weapon.charge_attack;
 
   draw_shadow(context, foot_x, foot_y);
-  if (active_weapon?.ability?.kind === "slash") {
-    draw_slash_sector(context, foot_x, foot_y, swing, active_weapon.ability);
+  if (basic_ability?.kind === "slash") {
+    draw_slash_sector(context, foot_x, foot_y, swing, basic_ability);
   }
   if (charge_ability?.kind === "spin") {
     draw_spin_ring(context, foot_x, foot_y, charge, charge_ability);
@@ -420,7 +382,7 @@ function draw_rig_player(context, player, swing, charge, rig_state, sprites) {
     draw_volley_telegraph(context, foot_x, foot_y, player, charge, charge_ability);
   }
 
-  const pose = compute_rig_pose(player, swing, charge, rig_state);
+  const pose = compute_rig_pose(player, swing, charge, weapon);
   const sorted_parts = Object.entries(rig.parts).sort(([, a], [, b]) => a.z_index - b.z_index);
   const use_flash = player.flash_timer > 0;
   const tunic_index = rig_state?.tunic_index ?? 0;
@@ -449,8 +411,8 @@ function draw_rig_player(context, player, swing, charge, rig_state, sprites) {
       bctx.drawImage(draw_tunic, -part_def.pivot.x, -part_def.pivot.y);
     }
 
-    if (part_id === active_weapon?.attach_to && pose.weapon) {
-      const weapon_img = use_flash ? (rig_sprites.flashes?.[pose.weapon.sprite] ?? rig_sprites[pose.weapon.sprite]) : rig_sprites[pose.weapon.sprite];
+    if (part_id === weapon.attach_to && pose.weapon) {
+      const weapon_img = use_flash ? (sprites.weapon_flashes[pose.weapon.id] ?? sprites.weapons[pose.weapon.id]) : sprites.weapons[pose.weapon.id];
       if (weapon_img) {
         bctx.save();
         bctx.translate(pose.weapon.hand_offset.x, pose.weapon.hand_offset.y);
@@ -471,50 +433,6 @@ function draw_rig_player(context, player, swing, charge, rig_state, sprites) {
   }
   context.imageSmoothingEnabled = false;
   context.drawImage(buffer, foot_x - RIG_ORIGIN_X, foot_y - RIG_ORIGIN_Y);
-  context.restore();
-}
-
-function draw_player(context, player, swing, charge, sprites, rig_state) {
-  if (player.def.rig) {
-    draw_rig_player(context, player, swing, charge, rig_state, sprites);
-    return;
-  }
-  const foot_x = Math.round(player.x);
-  const foot_y = Math.round(player.y * PROJECTION_Y);
-  const is_busy = swing.phase === "swinging" || charge.phase === "charging" || charge.phase === "active" || charge.phase === "recovery";
-  const idle_bob = !player.is_moving && !is_busy ? Math.round(Math.sin(player.idle_time * 3.2) * 1.5) : 0;
-  const bob = idle_bob;
-  const swing_ability = get_ability(player.def, "basic_attack");
-  const charge_ability = get_ability(player.def, "charge_attack");
-  const hero_sprites = sprites.characters[player.def.id];
-
-  draw_shadow(context, foot_x, foot_y);
-  if (swing_ability?.kind === "slash") {
-    draw_slash_sector(context, foot_x, foot_y, swing, swing_ability);
-  }
-  if (charge_ability?.kind === "spin") {
-    draw_spin_ring(context, foot_x, foot_y, charge, charge_ability);
-  } else if (charge_ability?.kind === "volley") {
-    draw_volley_telegraph(context, foot_x, foot_y, player, charge, charge_ability);
-  }
-  context.imageSmoothingEnabled = false;
-
-  let player_sprite = get_player_sprite(player, swing, charge, swing_ability, hero_sprites);
-  let facing = player.facing;
-  const scale = player.def.scale;
-  const player_width = player_sprite.width * scale;
-  const player_height = player_sprite.height * scale;
-  const draw_x = -Math.round(player_width * player.def.anchor.x);
-  const draw_y = -Math.round(player_height * player.def.anchor.y);
-  context.save();
-  context.translate(foot_x, foot_y - bob);
-  context.scale(facing, 1);
-  if (player.invuln_timer > 0 && Math.floor(player.invuln_timer * 14) % 2 === 0) {
-    context.globalAlpha = 0.55;
-  }
-  context.imageSmoothingEnabled = false;
-  const draw_sprite = player.flash_timer > 0 && player_sprite === hero_sprites.hurt && hero_sprites.hurt_flash ? hero_sprites.hurt_flash : player_sprite;
-  context.drawImage(draw_sprite, draw_x, draw_y, player_width, player_height);
   context.restore();
 }
 
@@ -644,12 +562,10 @@ function draw_hud(context, state) {
   context.textBaseline = "alphabetic";
   const text_x = 16 + total_hearts * 20 + 14;
   const wave = (state.slime?.level ?? 0) + 1;
-  let hud_text = `Wave: ${wave}  |  Hits: ${state.dummy.hit_count}  |  Hero: ${state.player.def.name} [Tab]  |  ${is_muted() ? "Muted" : "Sound"} [M]`;
-  if (state.player.def.rig) {
-    const weapon_name = state.player.def.rig.weapons[state.rig?.weapon]?.name ?? "Unarmed";
-    const tunic_name = state.player.def.rig.tunic?.variants[state.rig?.tunic_index ?? 0]?.name ?? "Bare";
-    hud_text += `  |  Weapon: ${weapon_name} [1/2/3]  |  Tunic: ${tunic_name} [T]`;
-  }
+  const weapon_name = get_weapon(state.rig?.weapon).name;
+  const weapon_keys = WEAPON_LIST.map((_, i) => i + 1).join("/");
+  const tunic_name = state.player.def.rig?.tunic?.variants[state.rig?.tunic_index ?? 0]?.name ?? "Bare";
+  const hud_text = `Wave: ${wave}  |  Hits: ${state.dummy.hit_count}  |  Weapon: ${weapon_name} [Tab / ${weapon_keys}]  |  Tunic: ${tunic_name} [T]  |  ${is_muted() ? "Muted" : "Sound"} [M]`;
   context.fillText(hud_text, text_x, 26);
 }
 

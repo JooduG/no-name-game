@@ -1,5 +1,6 @@
 <script>
   import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
+  import { WEAPON_LIST } from "./entities/weapons/index.js";
   import {
     cancel_attack_hold,
     create_game_state,
@@ -71,23 +72,18 @@
       }
       if (event.code === "Tab") {
         event.preventDefault();
-        const weapons = ["greatsword", "bow", "none"];
-        const current_index = weapons.indexOf(state.rig.weapon);
-        const next_weapon = weapons[(current_index + 1) % weapons.length];
-        set_rig_weapon(state, next_weapon);
+        const current_index = WEAPON_LIST.findIndex((weapon) => weapon.id === state.rig.weapon);
+        const next_weapon = WEAPON_LIST[(current_index + 1) % WEAPON_LIST.length];
+        set_rig_weapon(state, next_weapon.id);
         return;
       }
-      if (event.code === "Digit1") {
-        set_rig_weapon(state, "greatsword");
-        return;
-      }
-      if (event.code === "Digit2") {
-        set_rig_weapon(state, "bow");
-        return;
-      }
-      if (event.code === "Digit3") {
-        set_rig_weapon(state, "none");
-        return;
+      if (event.code.startsWith("Digit")) {
+        const index = Number(event.code.slice(5)) - 1;
+        const weapon = WEAPON_LIST[index];
+        if (weapon) {
+          set_rig_weapon(state, weapon.id);
+          return;
+        }
       }
       if (event.code === "KeyT") {
         cycle_rig_tunic(state);
@@ -170,7 +166,7 @@
     canvas.addEventListener("pointermove", handle_pointer_move);
     canvas.addEventListener("pointerdown", handle_pointer_down);
 
-    load_game_sprites([MANNEQUIN], DUMMY, SLIME).then((loaded_sprites) => {
+    load_game_sprites(MANNEQUIN, DUMMY, SLIME).then((loaded_sprites) => {
       if (is_cancelled) return;
       sprites = loaded_sprites;
       previous_time = performance.now();

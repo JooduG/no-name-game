@@ -2,12 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { CHARACTERS, DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
-import { RIG_WEAPONS, compute_rig_pose } from "./entities/character/character.js";
+import { compute_rig_pose } from "./entities/character/character.js";
+import { WEAPONS } from "./entities/weapons/index.js";
 import { get_slime_max_hp, get_slime_speed_scale } from "./entities/slime/slime.js";
 import { get_ability_duration, get_active_window, get_volley_angles, get_volley_shot_count } from "./combat.js";
 
-const BASIC_ATTACK = RIG_WEAPONS.greatsword.ability;
-const CHARGE_ATTACK = RIG_WEAPONS.greatsword.charge_ability;
+const BASIC_ATTACK = WEAPONS.greatsword.basic_attack;
+const CHARGE_ATTACK = WEAPONS.greatsword.charge_attack;
 const SWING_DURATION = get_ability_duration(BASIC_ATTACK);
 const { start: SWING_ACTIVE_START, end: SWING_ACTIVE_END } = get_active_window(BASIC_ATTACK);
 const SWING_ARC_DEGREES = BASIC_ATTACK.arc_degrees;
@@ -34,7 +35,6 @@ import {
   update_aim,
   update_game_state,
 } from "./game.js";
-import { get_player_sprite } from "./render.js";
 import { is_muted, set_muted, toggle_mute } from "./sound.js";
 import {
   CAMERA_ZOOM,
@@ -260,7 +260,7 @@ describe("twin-stick aim and coordinate conversion", () => {
 });
 
 describe("sword swing and target dummy", () => {
-  const swing_cooldown = RIG_WEAPONS.greatsword.ability.cooldown;
+  const swing_cooldown = WEAPONS.greatsword.basic_attack.cooldown;
 
   it("transitions idle -> swinging -> cooldown -> idle and blocks restart until idle", () => {
     const state = create_game_state();
@@ -299,7 +299,7 @@ describe("sword swing and target dummy", () => {
   it("scales movement speed during basic_attack active window only", () => {
     const normal = create_game_state();
     const swinging = create_game_state();
-    const scale = RIG_WEAPONS.greatsword.ability.active.move_speed_scale;
+    const scale = WEAPONS.greatsword.basic_attack.active.move_speed_scale;
 
     update_game_state(normal, new Set(["KeyD"]), 0.04);
     const normal_dx = normal.player.x - ROOM_WORLD_WIDTH / 2;
@@ -335,7 +335,7 @@ describe("sword swing and target dummy", () => {
     expect(SWING_ACTIVE_END).toBe(0.3);
     expect(SWING_DURATION).toBeCloseTo(0.45, 6);
     expect(SWING_ARC_DEGREES).toBe(70);
-    expect(RIG_WEAPONS.greatsword.ability.cooldown).toBe(0.2);
+    expect(WEAPONS.greatsword.basic_attack.cooldown).toBe(0.2);
   });
 
   it("hits dummy once per swing when inside the active hitbox", () => {
@@ -666,8 +666,8 @@ describe("hold-to-charge circle attack", () => {
 });
 
 describe("bow and multishot", () => {
-  const basic = RIG_WEAPONS.bow.ability;
-  const charge = RIG_WEAPONS.bow.charge_ability;
+  const basic = WEAPONS.bow.basic_attack;
+  const charge = WEAPONS.bow.charge_attack;
 
   it("fires one arrow projectile straight toward aim, hits dummy for 1 damage, and despawns", () => {
     const state = (() => {
@@ -785,43 +785,6 @@ describe("bow and multishot", () => {
     expect(state.dummy.hp).toBe(DUMMY.hp - 1);
     expect(state.projectiles).toHaveLength(0);
   });
-
-  it("selects draw_back when aiming up during windup", () => {
-    const sprites = {
-      idle: "idle",
-      idle_back: "idle_back",
-      draw: "draw",
-      draw_back: "draw_back",
-      release: "release",
-    };
-    const state = (() => {
-      const s = create_game_state(MANNEQUIN, DUMMY);
-      set_rig_weapon(s, "bow");
-      return s;
-    })();
-
-    start_swing(state);
-    state.player.is_facing_up = false;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("draw");
-    state.player.is_facing_up = true;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("draw_back");
-
-    state.swing.elapsed = basic.windup.duration;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("release");
-
-    state.swing.phase = "idle";
-    state.charge.phase = "charging";
-    state.charge.shot_count = charge.min_shots;
-    state.player.is_facing_up = false;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("draw");
-    state.player.is_facing_up = true;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("draw_back");
-
-    state.charge.phase = "active";
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("release");
-    state.charge.phase = "recovery";
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("release");
-  });
 });
 
 describe("sound events and mute toggle", () => {
@@ -834,7 +797,7 @@ describe("sound events and mute toggle", () => {
     start_swing(state);
     expect(drain_events(state)).toEqual([{ type: "sword_swing", volume: 1 }]);
 
-    advance_time(state, new Set(), RIG_WEAPONS.greatsword.ability.windup.duration + 0.05);
+    advance_time(state, new Set(), WEAPONS.greatsword.basic_attack.windup.duration + 0.05);
     expect(drain_events(state).some((event) => event.type === "dummy_hit")).toBe(true);
 
     state.dummy.hp = 0;
@@ -856,7 +819,7 @@ describe("sound events and mute toggle", () => {
     start_swing(state);
     expect(drain_events(state).some((event) => event.type === "bow_draw")).toBe(true);
 
-    advance_time(state, new Set(), RIG_WEAPONS.bow.ability.windup.duration + 0.25);
+    advance_time(state, new Set(), WEAPONS.bow.basic_attack.windup.duration + 0.25);
     const types = drain_events(state).map((event) => event.type);
     expect(types).toContain("arrow_release");
     expect(types).toContain("arrow_hit");
@@ -970,7 +933,7 @@ describe("slime enemy", () => {
     state.slime.hp = 1;
     update_aim(state, state.slime.x, state.slime.y);
     start_swing(state);
-    advance_time(state, new Set(), RIG_WEAPONS.greatsword.ability.windup.duration + 0.05);
+    advance_time(state, new Set(), WEAPONS.greatsword.basic_attack.windup.duration + 0.05);
     expect(state.slime.phase).toBe("dead");
     expect(drain_events(state).some((event) => event.type === "slime_death")).toBe(true);
 
@@ -1030,13 +993,13 @@ describe("mannequin paper doll rig", () => {
     state.player.walk_time = 0;
 
     set_rig_weapon(state, "none");
-    const unarmed_pose = compute_rig_pose(state.player, state.swing, state.rig);
+    const unarmed_pose = compute_rig_pose(state.player, state.swing, null, WEAPONS.none);
     expect(unarmed_pose.parts.leg_front.angle).toBeCloseTo(-unarmed_pose.parts.leg_back.angle, 5);
     expect(Math.sign(unarmed_pose.parts.arm_front.angle)).toBe(-Math.sign(unarmed_pose.parts.leg_front.angle));
 
     set_rig_weapon(state, "greatsword");
-    const armed_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
-    expect(armed_pose.parts.leg_front.angle).toBeCloseTo(MANNEQUIN.rig.weapons.greatsword.feel.leg_amplitude, 5);
+    const armed_pose = compute_rig_pose(state.player, state.swing, state.charge, WEAPONS.greatsword);
+    expect(armed_pose.parts.leg_front.angle).toBeCloseTo(WEAPONS.greatsword.feel.leg_amplitude, 5);
     expect(armed_pose.weapon?.id).toBe("greatsword");
   });
 
@@ -1048,12 +1011,12 @@ describe("mannequin paper doll rig", () => {
 
     set_rig_weapon(state, "greatsword");
     expect(start_swing(state)).toBe(true);
-    advance_time(state, new Set(), MANNEQUIN.rig.weapons.greatsword.ability.windup.duration + 0.05);
+    advance_time(state, new Set(), WEAPONS.greatsword.basic_attack.windup.duration + 0.05);
     expect(state.dummy.hit_count).toBe(1);
 
     set_rig_weapon(state, "bow");
     expect(start_swing(state)).toBe(true);
-    advance_time(state, new Set(), MANNEQUIN.rig.weapons.bow.ability.windup.duration + 0.2);
+    advance_time(state, new Set(), WEAPONS.bow.basic_attack.windup.duration + 0.2);
     expect(state.dummy.hit_count).toBe(2);
 
     set_rig_weapon(state, "none");
@@ -1078,9 +1041,9 @@ describe("mannequin paper doll rig", () => {
     state.player.walk_time = 0;
 
     set_rig_weapon(state, "greatsword");
-    const sword_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
+    const sword_pose = compute_rig_pose(state.player, state.swing, state.charge, WEAPONS.greatsword);
     set_rig_weapon(state, "bow");
-    const bow_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
+    const bow_pose = compute_rig_pose(state.player, state.swing, state.charge, WEAPONS.bow);
 
     expect(sword_pose.parts.torso.angle).toBeGreaterThan(bow_pose.parts.torso.angle);
     expect(Math.abs(sword_pose.parts.leg_front.angle)).toBeLessThan(Math.abs(bow_pose.parts.leg_front.angle));
@@ -1089,7 +1052,7 @@ describe("mannequin paper doll rig", () => {
     state.rig.weapon = "greatsword";
     state.charge.phase = "active";
     state.charge.release_elapsed = 0.25;
-    const spin_pose = compute_rig_pose(state.player, state.swing, state.charge, state.rig);
+    const spin_pose = compute_rig_pose(state.player, state.swing, state.charge, WEAPONS.greatsword);
     expect(spin_pose.body_scale_x).toBe(1);
     expect(spin_pose.parts.arm_front.angle + spin_pose.weapon.angle).toBeCloseTo(0.15, 4);
   });

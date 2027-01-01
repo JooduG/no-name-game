@@ -1,5 +1,3 @@
-import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
-import { get_slime_max_hp, get_slime_speed_scale } from "./entities/slime/slime.js";
 import {
   apply_hit,
   check_slash_hit,
@@ -10,6 +8,9 @@ import {
   get_volley_shot_count,
   spawn_projectiles,
 } from "./combat.js";
+import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
+import { get_slime_max_hp, get_slime_speed_scale } from "./entities/slime/slime.js";
+import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon } from "./entities/weapons/index.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
 const MAX_DELTA_SECONDS = 0.05;
@@ -27,9 +28,17 @@ const SAFE_CORNERS = [
   { x: ROOM_WORLD_WIDTH - 80, y: ROOM_WORLD_HEIGHT - 80 },
 ];
 
+export function get_active_basic_ability(rig) {
+  return get_weapon(rig?.weapon).basic_attack;
+}
+
+export function get_active_charge_ability(rig) {
+  return get_weapon(rig?.weapon).charge_attack;
+}
+
 export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime = SLIME) {
-  const rig = { weapon: "greatsword", tunic_index: 0 };
-  const charge_ability = get_active_charge_ability({ def: player_def }, rig);
+  const rig = { weapon: DEFAULT_WEAPON_ID, tunic_index: 0 };
+  const charge_ability = get_active_charge_ability(rig);
   return {
     player: {
       def: player_def,
@@ -129,24 +138,10 @@ export function update_aim(state, world_x, world_y) {
   }
 }
 
-export function get_active_basic_ability(player, rig) {
-  if (player.def.rig) {
-    return player.def.rig.weapons[rig?.weapon]?.ability ?? null;
-  }
-  return get_ability(player.def, "basic_attack");
-}
-
-export function get_active_charge_ability(player, rig) {
-  if (player.def.rig) {
-    return player.def.rig.weapons[rig?.weapon]?.charge_ability ?? null;
-  }
-  return get_ability(player.def, "charge_attack");
-}
-
 export function set_rig_weapon(state, weapon_id) {
-  if (!state.player.def.rig?.weapons[weapon_id]) return false;
+  if (!WEAPONS[weapon_id]) return false;
   state.rig.weapon = weapon_id;
-  const charge_ability = get_active_charge_ability(state.player, state.rig);
+  const charge_ability = get_active_charge_ability(state.rig);
   state.swing.phase = "idle";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
@@ -178,7 +173,7 @@ export function cycle_rig_tunic(state) {
 
 export function start_swing(state) {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
-  const basic_ability = get_active_basic_ability(state.player, state.rig);
+  const basic_ability = get_active_basic_ability(state.rig);
   if (!basic_ability) return false;
   state.swing.aim_angle = state.player.aim_angle;
   state.swing.phase = "swinging";
@@ -195,7 +190,7 @@ export function start_swing(state) {
 
 export function start_attack_hold(state) {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
-  const charge_ability = get_active_charge_ability(state.player, state.rig);
+  const charge_ability = get_active_charge_ability(state.rig);
   if (!charge_ability) {
     return start_swing(state);
   }
@@ -208,8 +203,7 @@ export function start_attack_hold(state) {
 }
 
 function begin_charge_active(charge, player, rig, events) {
-  // lock in the ring size / volley shot count at release; damage happens during the active ticks
-  const charge_ability = get_active_charge_ability(player, rig);
+  const charge_ability = get_active_charge_ability(rig);
   charge.release_radius = charge.radius;
   charge.release_aim_angle = player.aim_angle;
   charge.release_shot_count = charge.shot_count;
@@ -281,8 +275,8 @@ function advance_dummy_timers(dummy, delta, events) {
   }
 }
 
-function advance_swing(swing, player, rig, delta) {
-  const ability = get_active_basic_ability(player, rig);
+function advance_swing(swing, rig, delta) {
+  const ability = get_active_basic_ability(rig);
   if (!ability) {
     swing.phase = "idle";
     swing.elapsed = 0;
@@ -295,7 +289,7 @@ function advance_swing(swing, player, rig, delta) {
       swing.elapsed = 0;
     }
   } else if (swing.phase === "cooldown") {
-    const cooldown = ability?.cooldown ?? 0;
+    const cooldown = ability.cooldown ?? 0;
     swing.elapsed += delta;
     if (swing.elapsed >= cooldown) {
       swing.phase = "idle";
@@ -305,7 +299,7 @@ function advance_swing(swing, player, rig, delta) {
 }
 
 function advance_charge(charge, player, rig, delta, events) {
-  const ability = get_active_charge_ability(player, rig);
+  const ability = get_active_charge_ability(rig);
   if (!ability) return;
   if (charge.phase === "holding") {
     charge.hold_elapsed += delta;
@@ -332,7 +326,6 @@ function advance_charge(charge, player, rig, delta, events) {
   } else if (charge.phase === "active") {
     charge.release_elapsed += delta;
     if (charge.release_elapsed >= ability.active.duration) {
-      // keep release_elapsed running so the sprite holds its last active frame through recovery
       charge.phase = "recovery";
     }
   } else if (charge.phase === "recovery") {
@@ -354,7 +347,7 @@ function advance_charge(charge, player, rig, delta, events) {
 function reset_combat_round(state) {
   const player = state.player;
   const slime = state.slime;
-  const charge_ability = get_active_charge_ability(player, state.rig);
+  const charge_ability = get_active_charge_ability(state.rig);
   player.x = ROOM_WORLD_WIDTH / 2;
   player.y = ROOM_WORLD_HEIGHT / 2;
   player.hp = player.max_hp;
@@ -603,32 +596,35 @@ function advance_projectiles(state, delta) {
 export function update_game_state(state, pressed_keys, delta_seconds) {
   const clamped_delta = Math.min(Math.max(delta_seconds, 0), MAX_DELTA_SECONDS);
   const player = state.player;
-  const charge_ability = get_active_charge_ability(player, state.rig);
+  const basic_ability = get_active_basic_ability(state.rig);
+  const charge_ability = get_active_charge_ability(state.rig);
 
   advance_dummy_timers(state.dummy, clamped_delta, state.events);
-  advance_swing(state.swing, player, state.rig, clamped_delta);
+  advance_swing(state.swing, state.rig, clamped_delta);
   advance_charge(state.charge, player, state.rig, clamped_delta, state.events);
 
   const direction = compute_movement_vector(pressed_keys);
   const is_moving = direction.x !== 0 || direction.y !== 0;
   const is_swinging = state.swing.phase === "swinging";
-  const basic_ability = get_active_basic_ability(player, state.rig);
   const is_charging = state.charge.phase === "charging";
   const is_releasing = state.charge.phase === "active" || state.charge.phase === "recovery";
+
   let speed_scale = 1;
-  if (is_charging) {
-    speed_scale = charge_ability.windup.move_speed_scale ?? 1;
-  } else if (state.charge.phase === "active") {
-    speed_scale = charge_ability.active.move_speed_scale ?? 1;
-  } else if (state.charge.phase === "recovery") {
-    speed_scale = charge_ability.recovery.move_speed_scale ?? 1;
-  } else if (is_swinging) {
-    if (state.swing.elapsed < basic_ability.windup.duration) {
-      speed_scale = basic_ability.windup.move_speed_scale ?? 1;
-    } else if (state.swing.elapsed < basic_ability.windup.duration + basic_ability.active.duration) {
-      speed_scale = basic_ability.active.move_speed_scale ?? 1;
+  if (is_charging && charge_ability) {
+    speed_scale = charge_ability.windup?.move_speed_scale ?? 1;
+  } else if (state.charge.phase === "active" && charge_ability) {
+    speed_scale = charge_ability.active?.move_speed_scale ?? 1;
+  } else if (state.charge.phase === "recovery" && charge_ability) {
+    speed_scale = charge_ability.recovery?.move_speed_scale ?? 1;
+  } else if (is_swinging && basic_ability) {
+    const windup = basic_ability.windup?.duration ?? 0;
+    const active = basic_ability.active?.duration ?? 0;
+    if (state.swing.elapsed < windup) {
+      speed_scale = basic_ability.windup?.move_speed_scale ?? 1;
+    } else if (state.swing.elapsed < windup + active) {
+      speed_scale = basic_ability.active?.move_speed_scale ?? 1;
     } else {
-      speed_scale = basic_ability.recovery.move_speed_scale ?? 1;
+      speed_scale = basic_ability.recovery?.move_speed_scale ?? 1;
     }
   }
   const speed = player.def.speed * speed_scale;
