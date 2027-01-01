@@ -28,6 +28,7 @@
     toggle_mute,
     unlock_audio,
   } from "./sound.js";
+  import { get_map } from "./world/maps.js";
   import { client_to_world, compute_camera } from "./world/world.js";
 
   let canvas_element = $state(null);
@@ -44,7 +45,7 @@
     if (!canvas) return;
 
     const context = canvas.getContext("2d");
-    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME, "home");
     active_state = state;
     slime_enabled = state.slime_enabled;
     const pressed_keys = new Set();
@@ -61,7 +62,8 @@
     }
 
     function get_camera() {
-      return compute_camera(state.player, canvas.width, canvas.height);
+      const active_map = state.map_id ? get_map(state.map_id) : null;
+      return compute_camera(state.player, canvas.width, canvas.height, undefined, active_map);
     }
 
     function handle_key_down(event) {

@@ -11,6 +11,7 @@ import {
 import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
 import { get_slime_max_hp, get_slime_speed_scale } from "./entities/slime/slime.js";
 import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon } from "./entities/weapons/index.js";
+import { get_map, move_with_collision } from "./world/maps.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
 const MAX_DELTA_SECONDS = 0.05;
@@ -36,14 +37,24 @@ export function get_active_charge_ability(rig) {
   return get_weapon(rig?.weapon).charge_attack;
 }
 
-export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime = SLIME) {
+export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime = SLIME, map_id = null) {
   const rig = { weapon: DEFAULT_WEAPON_ID, tunic_index: 0 };
   const charge_ability = get_active_charge_ability(rig);
+  const active_map = map_id ? get_map(map_id) : null;
+  const start_x = active_map ? active_map.spawn.x : ROOM_WORLD_WIDTH / 2;
+  const start_y = active_map ? active_map.spawn.y : ROOM_WORLD_HEIGHT / 2;
+  const dummy_x = active_map?.dummy_pos ? active_map.dummy_pos.x : DUMMY_X;
+  const dummy_y = active_map?.dummy_pos ? active_map.dummy_pos.y : DUMMY_Y;
+  const slime_x = active_map?.slime_pos ? active_map.slime_pos.x : SLIME_START_X;
+  const slime_y = active_map?.slime_pos ? active_map.slime_pos.y : SLIME_START_Y;
   return {
+    map_id,
+    world_time: 0,
+    portal_cooldown: 0,
     player: {
       def: player_def,
-      x: ROOM_WORLD_WIDTH / 2,
-      y: ROOM_WORLD_HEIGHT / 2,
+      x: start_x,
+      y: start_y,
       hp: player_def.hp,
       max_hp: player_def.hp,
       facing: 1,
@@ -76,8 +87,8 @@ export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime =
     projectiles: [],
     dummy: {
       def: dummy,
-      x: DUMMY_X,
-      y: DUMMY_Y,
+      x: dummy_x,
+      y: dummy_y,
       hp: dummy.hp,
       max_hp: dummy.hp,
       hit_count: 0,
@@ -86,8 +97,8 @@ export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime =
     },
     slime: {
       def: slime,
-      x: SLIME_START_X,
-      y: SLIME_START_Y,
+      x: slime_x,
+      y: slime_y,
       hp: slime.hp,
       max_hp: slime.hp,
       level: 0,
@@ -113,6 +124,16 @@ export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime =
     events: [],
     last_walk_step: -1,
   };
+}
+
+export function switch_map(state, target_map_id, target_x, target_y) {
+  const next_map = get_map(target_map_id);
+  state.map_id = next_map.id;
+  state.player.x = target_x ?? next_map.spawn.x;
+  state.player.y = target_y ?? next_map.spawn.y;
+  state.projectiles.length = 0;
+  state.portal_cooldown = 0.6;
+  state.events.push({ type: "footstep", is_left: true });
 }
 
 export function drain_events(state) {
@@ -542,29 +563,31 @@ function advance_slime(state, delta) {
     }
   }
 
-  clamp_to_room(slime, slime.def.radius);
+  const active_map = state.map_id ? get_map(state.map_id) : null;
+  if (active_map) {
+    clamp_to_room(slime, slime.def.radius, active_map);
+  } else {
+    clamp_to_room(slime, slime.def.radius);
+  }
 }
 
 function advance_projectiles(state, delta) {
   const { projectiles, dummy, slime } = state;
+  const active_map = state.map_id ? get_map(state.map_id) : null;
+  const bound_w = active_map ? active_map.width : ROOM_WORLD_WIDTH;
+  const bound_h = active_map ? active_map.height : ROOM_WORLD_HEIGHT;
   for (let i = projectiles.length - 1; i >= 0; i -= 1) {
     const projectile = projectiles[i];
     projectile.x += projectile.vx * delta;
     projectile.y += projectile.vy * delta;
     projectile.distance_traveled += projectile.speed * delta;
 
-    if (
-      projectile.distance_traveled >= projectile.max_range ||
-      projectile.x < 0 ||
-      projectile.x > ROOM_WORLD_WIDTH ||
-      projectile.y < 0 ||
-      projectile.y > ROOM_WORLD_HEIGHT
-    ) {
+    if (projectile.distance_traveled >= projectile.max_range || projectile.x < 0 || projectile.x > bound_w || projectile.y < 0 || projectile.y > bound_h) {
       projectiles.splice(i, 1);
       continue;
     }
 
-    if (dummy.hp > 0 && Math.hypot(projectile.x - dummy.x, projectile.y - dummy.y) <= DUMMY_HIT_RADIUS) {
+    if (state.map_id !== "mill_interior" && dummy.hp > 0 && Math.hypot(projectile.x - dummy.x, projectile.y - dummy.y) <= DUMMY_HIT_RADIUS) {
       if (!projectile.volley.hit_targets.has(dummy)) {
         projectile.volley.hit_targets.add(dummy);
         apply_hit(dummy, projectile.damage);
@@ -643,9 +666,14 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const blend_target = is_moving ? 1 : 0;
   player.walk_blend += (blend_target - player.walk_blend) * Math.min(1, clamped_delta * 14);
 
+  const active_map = state.map_id ? get_map(state.map_id) : null;
   if (is_moving) {
-    player.x += direction.x * speed * clamped_delta;
-    player.y += direction.y * speed * clamped_delta;
+    if (active_map) {
+      move_with_collision(active_map, player, direction.x * speed * clamped_delta, direction.y * speed * clamped_delta, player.def.radius);
+    } else {
+      player.x += direction.x * speed * clamped_delta;
+      player.y += direction.y * speed * clamped_delta;
+    }
     player.walk_time += clamped_delta;
     player.idle_time = 0;
   } else {
@@ -654,6 +682,19 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
       player.walk_time = 0;
     }
     player.idle_time = is_swinging || is_charging || is_releasing ? 0 : player.idle_time + clamped_delta;
+  }
+
+  state.world_time = (state.world_time ?? 0) + clamped_delta;
+  if (state.portal_cooldown > 0) {
+    state.portal_cooldown = Math.max(0, state.portal_cooldown - clamped_delta);
+  }
+  if (active_map && state.portal_cooldown <= 0) {
+    for (const portal of active_map.portals ?? []) {
+      if (Math.hypot(player.x - portal.x, player.y - portal.y) <= portal.radius) {
+        switch_map(state, portal.target_map, portal.target_x, portal.target_y);
+        return;
+      }
+    }
   }
 
   if (is_moving && !is_swinging && !is_charging && !is_releasing) {
@@ -668,7 +709,15 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     state.last_walk_step = -1;
   }
 
-  clamp_to_room(player, player.def.radius);
+  if (!active_map) {
+    clamp_to_room(player, player.def.radius);
+  }
+
+  // No combat targets inside the house interior
+  if (state.map_id === "mill_interior") {
+    advance_projectiles(state, clamped_delta);
+    return;
+  }
 
   const prev_dummy_hits = state.dummy.hit_count;
   const prev_slime_hits = state.slime.hit_count;

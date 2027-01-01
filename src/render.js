@@ -2,7 +2,8 @@ import { get_active_window, get_volley_angles, half_arc_radians } from "./combat
 import { BASE_RIG, compute_rig_pose } from "./entities/character/character.js";
 import { WEAPON_LIST, get_weapon } from "./entities/weapons/index.js";
 import { is_muted } from "./sound.js";
-import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";
+import { TILE, get_map } from "./world/maps.js";
+import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE, WORLD_TILES } from "./world/world.js";
 
 function load_image(url) {
   return new Promise((resolve, reject) => {
@@ -132,6 +133,8 @@ async function load_weapon_sprites(weapons) {
 }
 
 export async function load_game_sprites(player_def, dummy, slime) {
+  const world_tile_entries = await Promise.all(Object.entries(WORLD_TILES).map(async ([key, url]) => [key, await load_image(url)]));
+  const world_tiles = Object.fromEntries(world_tile_entries);
   const [rig_sprites, weapon_assets, dummy_idle, slime_sprites, floor, wall] = await Promise.all([
     load_rig_sprites(player_def),
     load_weapon_sprites(WEAPON_LIST),
@@ -149,6 +152,7 @@ export async function load_game_sprites(player_def, dummy, slime) {
     slime: slime_sprites,
     floor,
     wall,
+    world: world_tiles,
   };
 }
 
@@ -569,6 +573,240 @@ function draw_hud(context, state) {
   context.fillText(hud_text, text_x, 26);
 }
 
+function draw_animated_water_tile(context, tile_x, tile_y, tile_h, world_time, is_shallow, world_sprites, col, row) {
+  context.drawImage(world_sprites.water, tile_x, tile_y, TILE_SIZE, tile_h);
+  if (is_shallow) {
+    context.fillStyle = "rgba(130, 210, 235, 0.28)";
+    context.fillRect(tile_x, tile_y, TILE_SIZE, tile_h);
+  }
+  // Flowing southward river current lines
+  const speed = is_shallow ? 14 : 26;
+  const phase = (world_time * speed + col * 19 + row * 11) % tile_h;
+  context.fillStyle = is_shallow ? "rgba(220, 245, 255, 0.35)" : "rgba(210, 240, 255, 0.45)";
+  context.fillRect(tile_x + 12 + ((col * 17) % 14), tile_y + phase, 14, 2);
+  const phase2 = (phase + tile_h * 0.5) % tile_h;
+  context.fillRect(tile_x + 34 - ((row * 7) % 12), tile_y + phase2, 12, 2);
+}
+
+function draw_wooden_bridge_tile(context, tile_x, tile_y, tile_h) {
+  // Base deck planks
+  context.fillStyle = "#5c3b20";
+  context.fillRect(tile_x, tile_y - 2, TILE_SIZE, tile_h + 4);
+  for (let px = 0; px < TILE_SIZE; px += 8) {
+    context.fillStyle = px % 16 === 0 ? "#8a5a32" : "#784c28";
+    context.fillRect(tile_x + px, tile_y + 2, 7, tile_h - 4);
+    context.fillStyle = "#422915";
+    context.fillRect(tile_x + px + 7, tile_y + 2, 1, tile_h - 4);
+  }
+  // Top & bottom timber railings
+  context.fillStyle = "#694121";
+  context.fillRect(tile_x, tile_y - 5, TILE_SIZE, 5);
+  context.fillRect(tile_x, tile_y + tile_h, TILE_SIZE, 5);
+  context.fillStyle = "#9c6b3d";
+  context.fillRect(tile_x, tile_y - 5, TILE_SIZE, 2);
+  context.fillRect(tile_x, tile_y + tile_h, TILE_SIZE, 2);
+  // Posts
+  context.fillStyle = "#4a2e17";
+  context.fillRect(tile_x + 2, tile_y - 9, 6, 10);
+  context.fillRect(tile_x + TILE_SIZE - 8, tile_y - 9, 6, 10);
+  context.fillRect(tile_x + 2, tile_y + tile_h - 2, 6, 10);
+  context.fillRect(tile_x + TILE_SIZE - 8, tile_y + tile_h - 2, 6, 10);
+}
+
+function draw_tile_map(context, map, world_sprites, world_time) {
+  const tile_h = Math.round(TILE_SIZE * PROJECTION_Y);
+  context.imageSmoothingEnabled = false;
+
+  for (let r = 0; r < map.rows; r += 1) {
+    const ty = r * tile_h;
+    for (let c = 0; c < map.cols; c += 1) {
+      const tx = c * TILE_SIZE;
+      const t = map.grid[r][c];
+      if (t === TILE.GRASS) {
+        context.drawImage(world_sprites.grass_light, tx, ty, TILE_SIZE, tile_h);
+      } else if (t === TILE.FOREST) {
+        context.drawImage(world_sprites.grass_dark, tx, ty, TILE_SIZE, tile_h);
+      } else if (t === TILE.PATH) {
+        context.drawImage(world_sprites.grass_light, tx, ty, TILE_SIZE, tile_h);
+        context.drawImage(world_sprites.path, tx, ty, TILE_SIZE, tile_h);
+      } else if (t === TILE.WATER) {
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, false, world_sprites, c, r);
+      } else if (t === TILE.SHALLOW_WATER) {
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, true, world_sprites, c, r);
+      } else if (t === TILE.BRIDGE) {
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, false, world_sprites, c, r);
+        draw_wooden_bridge_tile(context, tx, ty, tile_h);
+      } else if (t === TILE.STEPPING_STONE) {
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, true, world_sprites, c, r);
+        context.drawImage(world_sprites.stepping_stone, tx, ty, TILE_SIZE, tile_h);
+      } else if (t === TILE.WOOD_FLOOR) {
+        context.drawImage(world_sprites.wood_floor, tx, ty, TILE_SIZE, tile_h);
+      } else if (t === TILE.WALL) {
+        context.drawImage(world_sprites.stone_wall, tx, ty, TILE_SIZE, tile_h);
+      }
+    }
+  }
+
+  // Ambient wildflowers / shrubs on home map
+  if (map.id === "home") {
+    for (let r = 2; r < map.rows - 1; r += 1) {
+      for (let c = 1; c < map.cols - 2; c += 1) {
+        const t = map.grid[r][c];
+        if (t !== TILE.GRASS && t !== TILE.FOREST) continue;
+        const hash = (r * 73 + c * 37) % 19;
+        if (hash === 0 || hash === 5) {
+          const fx = c * TILE_SIZE + 14 + ((hash * 7) % 30);
+          const fy = r * tile_h + 10 + ((hash * 11) % 24);
+          context.fillStyle = hash === 0 ? "#f2e088" : "#e892a8";
+          context.fillRect(fx, fy, 3, 3);
+          context.fillStyle = "#ffffff";
+          context.fillRect(fx + 1, fy + 1, 1, 1);
+        }
+      }
+    }
+  }
+
+  // Cozy interior floor rug & doorway welcome mat
+  if (map.id === "mill_interior") {
+    const rug_x = 3.5 * TILE_SIZE;
+    const rug_y = 3.3 * tile_h;
+    const rug_w = 3 * TILE_SIZE;
+    const rug_h = 2.0 * tile_h;
+    context.fillStyle = "#7a322d";
+    context.fillRect(rug_x, rug_y, rug_w, rug_h);
+    context.strokeStyle = "#c9a459";
+    context.lineWidth = 3;
+    context.strokeRect(rug_x + 4, rug_y + 4, rug_w - 8, rug_h - 8);
+    // Warm sunlit doorway mat
+    context.fillStyle = "rgba(255, 224, 150, 0.25)";
+    context.fillRect(4 * TILE_SIZE, 6.9 * tile_h, 2 * TILE_SIZE, tile_h);
+  }
+}
+
+function draw_waterwheel(context, wheel_x, wheel_y, world_time) {
+  const cx = Math.round(wheel_x);
+  const cy = Math.round(wheel_y * PROJECTION_Y);
+  const radius = 26;
+  const angle = world_time * 1.4;
+
+  context.save();
+  context.translate(cx, cy);
+
+  // Outer rim
+  context.strokeStyle = "#4d2f18";
+  context.lineWidth = 6;
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.stroke();
+
+  context.strokeStyle = "#8a5a32";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.stroke();
+
+  // Rotating spokes & paddles
+  for (let i = 0; i < 8; i += 1) {
+    const a = angle + (i * Math.PI) / 4;
+    const px = Math.cos(a) * radius;
+    const py = Math.sin(a) * radius;
+    context.strokeStyle = "#784c28";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(px, py);
+    context.stroke();
+    // Paddle
+    context.fillStyle = "#5c3b20";
+    context.fillRect(px - 3, py - 3, 6, 6);
+  }
+
+  // Hub
+  context.fillStyle = "#3b2312";
+  context.beginPath();
+  context.arc(0, 0, 5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  // Splash foam beneath the wheel
+  const splash = (Math.sin(world_time * 8) * 0.5 + 0.5) * 6;
+  context.fillStyle = "rgba(220, 245, 255, 0.65)";
+  context.fillRect(cx - 14 - splash * 0.4, cy + radius - 4, 28 + splash * 0.8, 4);
+}
+
+function draw_house_and_wheel(context, house, world_sprites, world_time) {
+  const foot_x = Math.round(house.x);
+  const foot_y = Math.round(house.y * PROJECTION_Y);
+  const w = house.width;
+  const h = house.height;
+  // Ground shadow
+  context.fillStyle = "rgba(10, 12, 16, 0.32)";
+  context.beginPath();
+  context.ellipse(foot_x, foot_y + 4, w * 0.46, 18, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.imageSmoothingEnabled = false;
+  context.drawImage(world_sprites.watermill_house, foot_x - Math.round(w / 2), foot_y - h + 16, w, h);
+
+  // Turning waterwheel on the west side dipping into the river
+  draw_waterwheel(context, house.wheel_x, house.wheel_y, world_time);
+
+  // Chimney smoke wisps
+  const chimney_x = foot_x + 48;
+  const chimney_y = foot_y - h + 22;
+  for (let i = 0; i < 3; i += 1) {
+    const t = (world_time * 0.45 + i * 0.33) % 1;
+    const sx = chimney_x + Math.sin(world_time * 2 + i * 2) * 6 + t * 14;
+    const sy = chimney_y - t * 32;
+    const sr = 3 + t * 7;
+    context.fillStyle = `rgba(225, 230, 238, ${(1 - t) * 0.45})`;
+    context.beginPath();
+    context.arc(sx, sy, sr, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+function draw_tree(context, tree, world_sprites) {
+  const foot_x = Math.round(tree.x);
+  const foot_y = Math.round(tree.y * PROJECTION_Y);
+  const sprite = tree.kind === "pine" ? world_sprites.tree_pine : world_sprites.tree_oak;
+  const size = tree.kind === "pine" ? 96 : 92;
+
+  context.fillStyle = "rgba(10, 12, 16, 0.35)";
+  context.beginPath();
+  context.ellipse(foot_x, foot_y + 2, 24, 9, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.imageSmoothingEnabled = false;
+  context.drawImage(sprite, foot_x - Math.round(size / 2), foot_y - size + 12, size, size);
+}
+
+function draw_furniture_item(context, item, world_sprites) {
+  const foot_x = Math.round(item.x);
+  const foot_y = Math.round(item.y * PROJECTION_Y);
+  const sprite = world_sprites[item.kind];
+  if (!sprite) return;
+  const size = item.kind === "millstone" ? 72 : 76;
+
+  context.fillStyle = "rgba(10, 12, 16, 0.32)";
+  context.beginPath();
+  context.ellipse(foot_x, foot_y + 4, 24, 10, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.imageSmoothingEnabled = false;
+  context.drawImage(sprite, foot_x - Math.round(size / 2), foot_y - size + 18, size, size);
+
+  if (item.kind === "table") {
+    // Small glowing candle + loaf of bread on top of the table
+    context.fillStyle = "#c98b49";
+    context.fillRect(foot_x - 10, foot_y - 36, 14, 7);
+    context.fillStyle = "#f2e7d0";
+    context.fillRect(foot_x + 10, foot_y - 40, 4, 9);
+    context.fillStyle = "#ffcb57";
+    context.fillRect(foot_x + 11, foot_y - 44, 2, 4);
+  }
+}
+
 export function render_game(context, state, sprites, camera) {
   context.clearRect(0, 0, camera.viewport_width, camera.viewport_height);
   context.fillStyle = "#14171f";
@@ -579,25 +817,73 @@ export function render_game(context, state, sprites, camera) {
   context.scale(camera.zoom, camera.zoom);
   context.translate(-Math.round(camera.x), -Math.round(camera.y));
 
-  draw_room(context, sprites);
+  const active_map = state.map_id ? get_map(state.map_id) : null;
+  if (active_map && sprites.world) {
+    draw_tile_map(context, active_map, sprites.world, state.world_time ?? 0);
 
-  // 3/4 perspective Y-sort: lower Y renders behind higher Y
-  const entities = [
-    { y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) },
-    {
-      y: state.player.y,
-      draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig),
-    },
-  ];
-  if (state.slime && state.slime_enabled !== false) {
-    entities.push({
-      y: state.slime.y,
-      draw: () => draw_slime(context, state.slime, sprites),
-    });
-  }
-  entities.sort((a, b) => a.y - b.y);
-  for (const entity of entities) {
-    entity.draw();
+    const entities = [
+      {
+        y: state.player.y,
+        draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig),
+      },
+    ];
+
+    if (active_map.id !== "mill_interior") {
+      entities.push({ y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) });
+      if (state.slime && state.slime_enabled !== false) {
+        entities.push({
+          y: state.slime.y,
+          draw: () => draw_slime(context, state.slime, sprites),
+        });
+      }
+    }
+
+    if (active_map.house) {
+      entities.push({
+        y: active_map.house.y,
+        draw: () => draw_house_and_wheel(context, active_map.house, sprites.world, state.world_time ?? 0),
+      });
+    }
+
+    for (const tree of active_map.trees ?? []) {
+      entities.push({
+        y: tree.y,
+        draw: () => draw_tree(context, tree, sprites.world),
+      });
+    }
+
+    for (const item of active_map.furniture ?? []) {
+      entities.push({
+        y: item.y,
+        draw: () => draw_furniture_item(context, item, sprites.world),
+      });
+    }
+
+    entities.sort((a, b) => a.y - b.y);
+    for (const entity of entities) {
+      entity.draw();
+    }
+  } else {
+    draw_room(context, sprites);
+
+    // 3/4 perspective Y-sort: lower Y renders behind higher Y
+    const entities = [
+      { y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) },
+      {
+        y: state.player.y,
+        draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig),
+      },
+    ];
+    if (state.slime && state.slime_enabled !== false) {
+      entities.push({
+        y: state.slime.y,
+        draw: () => draw_slime(context, state.slime, sprites),
+      });
+    }
+    entities.sort((a, b) => a.y - b.y);
+    for (const entity of entities) {
+      entity.draw();
+    }
   }
 
   draw_projectiles(context, state.projectiles);

@@ -1,0 +1,336 @@
+import { TILE_SIZE } from "./world.js";
+
+// Tile codes
+export const TILE = {
+  GRASS: 0,
+  FOREST: 1,
+  PATH: 2,
+  WATER: 3,
+  BRIDGE: 4,
+  STEPPING_STONE: 5,
+  WOOD_FLOOR: 6,
+  WALL: 7,
+  SHALLOW_WATER: 8,
+};
+
+export const SOLID_TILES = new Set([TILE.WATER, TILE.SHALLOW_WATER, TILE.WALL]);
+
+// Build a 22x16 Home Valley grid matching home-map-sketch.png
+function build_home_grid() {
+  const cols = 22;
+  const rows = 16;
+  const grid = Array.from({ length: rows }, () => Array(cols).fill(TILE.GRASS));
+
+  // Forest floor border and patches
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      if (r <= 1 || r >= rows - 1 || c <= 1 || c >= cols - 2) {
+        grid[r][c] = TILE.FOREST;
+      } else if ((r + c) % 5 === 0 || (r * 3 + c * 7) % 11 === 0) {
+        grid[r][c] = TILE.FOREST;
+      }
+    }
+  }
+
+  // River running north -> south, slightly curving from east at top, fanning out south
+  for (let r = 0; r <= 1; r += 1) {
+    grid[r][11] = TILE.WATER;
+    grid[r][12] = TILE.WATER;
+  }
+  for (let r = 2; r <= 10; r += 1) {
+    grid[r][10] = TILE.WATER;
+    grid[r][11] = TILE.WATER;
+  }
+  // Wide shallow water fanning out at the south (rows 11-15)
+  grid[11][9] = TILE.SHALLOW_WATER;
+  grid[11][10] = TILE.WATER;
+  grid[11][11] = TILE.WATER;
+  grid[11][12] = TILE.SHALLOW_WATER;
+  for (let r = 12; r <= 15; r += 1) {
+    const west = r === 12 ? 8 : r === 13 ? 7 : 6;
+    const east = r === 12 ? 13 : r === 13 ? 14 : 15;
+    for (let c = west; c <= east; c += 1) {
+      grid[r][c] = TILE.SHALLOW_WATER;
+    }
+  }
+
+  // Dirt path from west edge off the map -> curving to bridge -> east to house door
+  for (let c = 0; c <= 9; c += 1) {
+    const r = c <= 4 ? 9 : c <= 6 ? 9 : 8;
+    grid[r][c] = TILE.PATH;
+  }
+  // Smooth connector at bend
+  grid[8][6] = TILE.PATH;
+  grid[9][7] = TILE.PATH;
+
+  // Wooden bridge across the river south of the house (row 8, cols 10-11)
+  grid[8][10] = TILE.BRIDGE;
+  grid[8][11] = TILE.BRIDGE;
+
+  // Path from east side of bridge up to watermill door
+  grid[8][12] = TILE.PATH;
+  grid[8][13] = TILE.PATH;
+  grid[7][13] = TILE.PATH;
+  // Clearing around door and east yard for dummy
+  grid[7][12] = TILE.GRASS;
+  grid[7][14] = TILE.GRASS;
+  grid[7][15] = TILE.GRASS;
+  grid[7][16] = TILE.GRASS;
+  grid[8][14] = TILE.GRASS;
+  grid[8][15] = TILE.GRASS;
+  grid[8][16] = TILE.GRASS;
+
+  // Stepping stones forming a walkable crossing across the wide shallow water (row 13)
+  grid[13][7] = TILE.STEPPING_STONE;
+  grid[13][8] = TILE.STEPPING_STONE;
+  grid[13][9] = TILE.STEPPING_STONE;
+  grid[12][10] = TILE.STEPPING_STONE;
+  grid[13][10] = TILE.STEPPING_STONE;
+  grid[13][11] = TILE.STEPPING_STONE;
+  grid[14][11] = TILE.STEPPING_STONE;
+  grid[13][12] = TILE.STEPPING_STONE;
+  grid[13][13] = TILE.STEPPING_STONE;
+  grid[13][14] = TILE.STEPPING_STONE;
+
+  // Extra scattered stepping stones for visual fidelity to sketch
+  grid[14][8] = TILE.STEPPING_STONE;
+  grid[15][9] = TILE.STEPPING_STONE;
+  grid[14][13] = TILE.STEPPING_STONE;
+  grid[12][12] = TILE.STEPPING_STONE;
+
+  return grid;
+}
+
+// Forest trees placed around the valley (avoiding river, path, bridge, house, clearings)
+function build_home_trees() {
+  const trees = [
+    // North forest wall
+    { kind: "pine", col: 0.5, row: 0.8 },
+    { kind: "oak", col: 2.2, row: 0.9 },
+    { kind: "pine", col: 3.8, row: 0.7 },
+    { kind: "oak", col: 5.5, row: 1.0 },
+    { kind: "pine", col: 7.2, row: 0.8 },
+    { kind: "oak", col: 8.8, row: 1.2 },
+    { kind: "pine", col: 13.8, row: 0.8 },
+    { kind: "oak", col: 15.6, row: 1.0 },
+    { kind: "pine", col: 17.5, row: 0.9 },
+    { kind: "oak", col: 19.3, row: 1.1 },
+    { kind: "pine", col: 20.8, row: 0.8 },
+
+    // West forest frame
+    { kind: "oak", col: 0.7, row: 2.4 },
+    { kind: "pine", col: 1.8, row: 3.1 },
+    { kind: "oak", col: 0.8, row: 4.7 },
+    { kind: "pine", col: 1.6, row: 6.2 },
+    { kind: "oak", col: 0.8, row: 7.6 },
+    // Leave rows 8.5-9.5 open for west dirt path
+    { kind: "pine", col: 0.9, row: 11.2 },
+    { kind: "oak", col: 2.1, row: 12.1 },
+    { kind: "pine", col: 0.8, row: 13.8 },
+    { kind: "oak", col: 2.4, row: 14.8 },
+    { kind: "pine", col: 4.2, row: 14.4 },
+    { kind: "oak", col: 4.4, row: 11.6 },
+
+    // West clearing border (framing the slime combat area)
+    { kind: "pine", col: 3.6, row: 2.6 },
+    { kind: "oak", col: 6.4, row: 2.4 },
+    { kind: "pine", col: 8.4, row: 3.2 },
+    { kind: "oak", col: 8.2, row: 5.4 },
+    { kind: "pine", col: 3.2, row: 5.2 },
+    { kind: "oak", col: 3.4, row: 7.3 },
+
+    // East bank forest framing the watermill & dummy yard
+    { kind: "pine", col: 14.2, row: 2.5 },
+    { kind: "oak", col: 16.4, row: 2.6 },
+    { kind: "pine", col: 18.6, row: 2.8 },
+    { kind: "oak", col: 20.4, row: 3.4 },
+    { kind: "pine", col: 19.2, row: 5.2 },
+    { kind: "oak", col: 20.6, row: 6.8 },
+    { kind: "pine", col: 19.4, row: 8.8 },
+    { kind: "oak", col: 20.5, row: 10.6 },
+    { kind: "pine", col: 17.6, row: 10.8 },
+    { kind: "oak", col: 18.8, row: 12.8 },
+    { kind: "pine", col: 16.8, row: 14.4 },
+    { kind: "oak", col: 19.2, row: 14.8 },
+    { kind: "pine", col: 14.4, row: 10.6 },
+  ];
+
+  return trees.map((t) => ({
+    kind: t.kind,
+    x: t.col * TILE_SIZE,
+    y: t.row * TILE_SIZE,
+    radius: { x: 18, y: 12 },
+  }));
+}
+
+// Build cozy 10x8 Watermill Interior
+function build_interior_grid() {
+  const cols = 10;
+  const rows = 8;
+  const grid = Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: cols }, (_, c) => {
+      if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) {
+        return TILE.WALL;
+      }
+      return TILE.WOOD_FLOOR;
+    }),
+  );
+  // Open doorway on south wall (cols 4-5)
+  grid[rows - 1][4] = TILE.WOOD_FLOOR;
+  grid[rows - 1][5] = TILE.WOOD_FLOOR;
+  return grid;
+}
+
+export const HOME_MAP = {
+  id: "home",
+  name: "Home Valley",
+  cols: 22,
+  rows: 16,
+  width: 22 * TILE_SIZE,
+  height: 16 * TILE_SIZE,
+  grid: build_home_grid(),
+  trees: build_home_trees(),
+  house: {
+    x: 13.5 * TILE_SIZE,
+    y: 6.4 * TILE_SIZE,
+    width: 192,
+    height: 160,
+    // Solid footprint of the cottage (excludes doorway gap on south)
+    collider: {
+      x: 12.1 * TILE_SIZE,
+      y: 4.9 * TILE_SIZE,
+      width: 2.7 * TILE_SIZE,
+      height: 1.45 * TILE_SIZE,
+    },
+    wheel_x: 11.7 * TILE_SIZE,
+    wheel_y: 5.7 * TILE_SIZE,
+    door: {
+      x: 13.3 * TILE_SIZE,
+      y: 6.45 * TILE_SIZE,
+      radius: 26,
+    },
+    exit_spawn: {
+      x: 13.3 * TILE_SIZE,
+      y: 7.35 * TILE_SIZE,
+    },
+  },
+  furniture: [],
+  spawn: { x: 13.3 * TILE_SIZE, y: 7.6 * TILE_SIZE },
+  dummy_pos: { x: 16.0 * TILE_SIZE, y: 7.4 * TILE_SIZE },
+  slime_pos: { x: 5.5 * TILE_SIZE, y: 6.2 * TILE_SIZE },
+  portals: [
+    {
+      x: 13.3 * TILE_SIZE,
+      y: 6.5 * TILE_SIZE,
+      radius: 24,
+      target_map: "mill_interior",
+      target_x: 5.0 * TILE_SIZE,
+      target_y: 6.1 * TILE_SIZE,
+    },
+  ],
+};
+
+export const MILL_INTERIOR_MAP = {
+  id: "mill_interior",
+  name: "Watermill Interior",
+  cols: 10,
+  rows: 8,
+  width: 10 * TILE_SIZE,
+  height: 8 * TILE_SIZE,
+  grid: build_interior_grid(),
+  trees: [],
+  house: null,
+  furniture: [
+    { kind: "bed", x: 2.0 * TILE_SIZE, y: 2.1 * TILE_SIZE, radius: { x: 24, y: 20 } },
+    { kind: "table", x: 7.4 * TILE_SIZE, y: 2.5 * TILE_SIZE, radius: { x: 26, y: 16 } },
+    { kind: "millstone", x: 2.1 * TILE_SIZE, y: 4.8 * TILE_SIZE, radius: { x: 24, y: 18 } },
+  ],
+  spawn: { x: 5.0 * TILE_SIZE, y: 6.0 * TILE_SIZE },
+  dummy_pos: null,
+  slime_pos: null,
+  portals: [
+    {
+      x: 5.0 * TILE_SIZE,
+      y: 7.3 * TILE_SIZE,
+      radius: 28,
+      target_map: "home",
+      target_x: 13.3 * TILE_SIZE,
+      target_y: 7.4 * TILE_SIZE,
+    },
+  ],
+};
+
+export const MAPS = {
+  home: HOME_MAP,
+  mill_interior: MILL_INTERIOR_MAP,
+};
+
+export function get_map(map_id) {
+  return MAPS[map_id] ?? HOME_MAP;
+}
+
+export function is_tile_solid(map, col, row) {
+  if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return true;
+  return SOLID_TILES.has(map.grid[row][col]);
+}
+
+function collides_with_rect(x, y, rx, ry, rect) {
+  return x + rx > rect.x && x - rx < rect.x + rect.width && y + ry > rect.y && y - ry < rect.y + rect.height;
+}
+
+export function is_position_blocked(map, x, y, radius) {
+  const rx = radius.x;
+  const ry = radius.y;
+
+  // Map bounds
+  if (x - rx < 0 || x + rx > map.width || y - ry < 0 || y + ry > map.height) {
+    return true;
+  }
+
+  // Check overlapping tile corners
+  const min_c = Math.floor((x - rx) / TILE_SIZE);
+  const max_c = Math.floor((x + rx) / TILE_SIZE);
+  const min_r = Math.floor((y - ry) / TILE_SIZE);
+  const max_r = Math.floor((y + ry) / TILE_SIZE);
+  for (let r = min_r; r <= max_r; r += 1) {
+    for (let c = min_c; c <= max_c; c += 1) {
+      if (is_tile_solid(map, c, r)) return true;
+    }
+  }
+
+  // House collider
+  if (map.house && collides_with_rect(x, y, rx, ry, map.house.collider)) {
+    return true;
+  }
+
+  // Tree trunk colliders
+  for (const tree of map.trees) {
+    const dx = x - tree.x;
+    const dy = y - tree.y;
+    if (Math.abs(dx) < tree.radius.x + rx * 0.5 && Math.abs(dy) < tree.radius.y + ry * 0.5) {
+      return true;
+    }
+  }
+
+  // Interior furniture colliders
+  for (const item of map.furniture) {
+    const dx = x - item.x;
+    const dy = y - item.y;
+    if (Math.abs(dx) < item.radius.x + rx * 0.5 && Math.abs(dy) < item.radius.y + ry * 0.5) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function move_with_collision(map, entity, dx, dy, radius) {
+  const next_x = Math.min(Math.max(entity.x + dx, radius.x), map.width - radius.x);
+  if (!is_position_blocked(map, next_x, entity.y, radius)) {
+    entity.x = next_x;
+  }
+  const next_y = Math.min(Math.max(entity.y + dy, radius.y), map.height - radius.y);
+  if (!is_position_blocked(map, entity.x, next_y, radius)) {
+    entity.y = next_y;
+  }
+}
