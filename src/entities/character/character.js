@@ -1,13 +1,13 @@
-import { get_active_window } from "../combat.js";
-import arm_back_url from "./character/arm_back.png";
-import arm_front_url from "./character/arm_front.png";
-import head_url from "./character/head.png";
-import leg_back_url from "./character/leg_back.png";
-import leg_front_url from "./character/leg_front.png";
-import torso_url from "./character/torso.png";
-import tunic_url from "./character/tunic.png";
-import bow_url from "./weapons/bow.png";
-import greatsword_url from "./weapons/greatsword.png";
+import { get_active_window } from "../../combat.js";
+import arm_back_url from "./arm_back.png";
+import arm_front_url from "./arm_front.png";
+import head_url from "./head.png";
+import leg_back_url from "./leg_back.png";
+import leg_front_url from "./leg_front.png";
+import torso_url from "./torso.png";
+import tunic_url from "./tunic.png";
+import bow_url from "../weapons/bow.png";
+import greatsword_url from "../weapons/greatsword.png";
 
 export const RIG_SHARED_SPRITES = {
   head: head_url,
@@ -221,7 +221,9 @@ function attach_to_torso(hip_x, hip_y, torso_angle, part_attach, torso_attach) {
   return { x: hip_x + lx * c - ly * s, y: hip_y + lx * s + ly * c };
 }
 
-export function compute_rig_pose(player, swing, charge, rig_state) {
+export function compute_rig_pose(player, swing, charge_or_rig_state, maybe_rig_state) {
+  const charge = maybe_rig_state !== undefined ? charge_or_rig_state : null;
+  const rig_state = maybe_rig_state !== undefined ? maybe_rig_state : charge_or_rig_state;
   const rig = player.def.rig ?? BASE_RIG;
   const anim = rig.animation;
   const weapon_id = rig_state?.weapon ?? "none";
@@ -434,3 +436,29 @@ export function compute_rig_pose(player, swing, charge, rig_state) {
       : null,
   };
 }
+
+export const MANNEQUIN = {
+  id: "mannequin",
+  name: "Mannequin",
+  hp: 10,
+  speed: 240,
+  scale: 1,
+  anchor: { x: 0.5, y: 61 / 64 },
+  radius: { x: 16, y: 12 },
+  walk_cycle_duration: 0.6,
+  hit_flash: 0.14,
+  hurt_duration: 0.25,
+  sprites: {
+    head: RIG_SHARED_SPRITES.head,
+    torso: RIG_SHARED_SPRITES.torso,
+    arm_back: RIG_SHARED_SPRITES.arm_back,
+    arm_front: RIG_SHARED_SPRITES.arm_front,
+    leg_back: RIG_SHARED_SPRITES.leg_back,
+    leg_front: RIG_SHARED_SPRITES.leg_front,
+    greatsword: RIG_SHARED_SPRITES.greatsword,
+    bow: RIG_SHARED_SPRITES.bow,
+    tunic: RIG_SHARED_SPRITES.tunic,
+  },
+  abilities: [],
+  rig: BASE_RIG,
+};

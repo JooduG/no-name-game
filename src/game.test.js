@@ -2,8 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { CHARACTERS, DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
-import { compute_rig_pose } from "./entities/character/mannequin.js";
-import { RIG_WEAPONS } from "./entities/rig.js";
+import { RIG_WEAPONS, compute_rig_pose } from "./entities/character/character.js";
 import { get_slime_max_hp, get_slime_speed_scale } from "./entities/slime/slime.js";
 import { get_ability_duration, get_active_window, get_volley_angles, get_volley_shot_count } from "./combat.js";
 
