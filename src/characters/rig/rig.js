@@ -204,13 +204,13 @@ export function compute_rig_pose(player, swing, charge, rig_state) {
     if (charge?.phase === "charging") {
       bob -= 1.5;
       torso_tilt = -0.18;
-      arm_front_angle = 0.45;
-      arm_back_angle = 0.25;
-      weapon_angle = 2.15;
+      arm_front_angle = -2.05;
+      arm_back_angle = -1.85;
+      weapon_angle = -0.15;
     } else if (charge?.phase === "active" || charge?.phase === "recovery") {
       const active_duration = 0.5;
       const spin_phase = (charge.release_elapsed / active_duration) * Math.PI * 2;
-      body_scale_x = Math.cos(spin_phase) >= 0 ? 1 : -1;
+      body_scale_x = 1;
       arm_front_angle = spin_phase - Math.PI / 2;
       arm_back_angle = spin_phase - Math.PI / 2 + 0.15;
       weapon_angle = Math.PI / 2;

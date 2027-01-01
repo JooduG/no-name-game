@@ -1249,7 +1249,8 @@ describe("mannequin paper doll rig", () => {
     cowen_state.charge.phase = "active";
     cowen_state.charge.release_elapsed = 0.25;
     const spin_pose = compute_rig_pose(cowen_state.player, cowen_state.swing, cowen_state.charge, cowen_state.rig);
-    expect(spin_pose.body_scale_x).toBe(-1);
+    expect(spin_pose.body_scale_x).toBe(1);
+    expect(spin_pose.parts.arm_front.angle + spin_pose.weapon.angle).toBeCloseTo(Math.PI, 4);
     expect(spin_pose.weapon?.id).toBe("greatsword");
 
     const julien_state = create_game_state(JULIEN, DUMMY, SLIME);
