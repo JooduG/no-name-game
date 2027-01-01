@@ -1,5 +1,5 @@
 <script>
-  import { COWEN, DUMMY, PLAYABLE_CHARACTERS, SLIME } from "./characters/index.js";
+  import { DUMMY, MANNEQUIN, SLIME } from "./characters/index.js";
   import {
     cancel_attack_hold,
     create_game_state,
@@ -8,7 +8,6 @@
     release_attack_hold,
     set_rig_weapon,
     start_attack_hold,
-    switch_character,
     toggle_slime,
     update_aim,
     update_game_state,
@@ -44,7 +43,7 @@
     if (!canvas) return;
 
     const context = canvas.getContext("2d");
-    const state = create_game_state(COWEN, DUMMY, SLIME);
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
     active_state = state;
     slime_enabled = state.slime_enabled;
     const pressed_keys = new Set();
@@ -72,28 +71,27 @@
       }
       if (event.code === "Tab") {
         event.preventDefault();
-        const current_index = PLAYABLE_CHARACTERS.findIndex((hero) => hero.id === state.player.def.id);
-        const next_hero = PLAYABLE_CHARACTERS[(current_index + 1) % PLAYABLE_CHARACTERS.length];
-        switch_character(state, next_hero);
+        const weapons = ["greatsword", "bow", "none"];
+        const current_index = weapons.indexOf(state.rig.weapon);
+        const next_weapon = weapons[(current_index + 1) % weapons.length];
+        set_rig_weapon(state, next_weapon);
         return;
       }
-      if (state.player.def.rig) {
-        if (event.code === "Digit1") {
-          set_rig_weapon(state, "greatsword");
-          return;
-        }
-        if (event.code === "Digit2") {
-          set_rig_weapon(state, "bow");
-          return;
-        }
-        if (event.code === "Digit3") {
-          set_rig_weapon(state, "none");
-          return;
-        }
-        if (event.code === "KeyT") {
-          cycle_rig_tunic(state);
-          return;
-        }
+      if (event.code === "Digit1") {
+        set_rig_weapon(state, "greatsword");
+        return;
+      }
+      if (event.code === "Digit2") {
+        set_rig_weapon(state, "bow");
+        return;
+      }
+      if (event.code === "Digit3") {
+        set_rig_weapon(state, "none");
+        return;
+      }
+      if (event.code === "KeyT") {
+        cycle_rig_tunic(state);
+        return;
       }
       if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD") {
         pressed_keys.add(event.code);
@@ -172,7 +170,7 @@
     canvas.addEventListener("pointermove", handle_pointer_move);
     canvas.addEventListener("pointerdown", handle_pointer_down);
 
-    load_game_sprites(PLAYABLE_CHARACTERS, DUMMY, SLIME).then((loaded_sprites) => {
+    load_game_sprites([MANNEQUIN], DUMMY, SLIME).then((loaded_sprites) => {
       if (is_cancelled) return;
       sprites = loaded_sprites;
       previous_time = performance.now();

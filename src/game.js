@@ -1,8 +1,15 @@
-import { check_slash_hit, check_spin_hit, get_spin_radius } from "./characters/cowen/cowen.js";
-import { COWEN, DUMMY, SLIME } from "./characters/index.js";
-import { get_volley_shot_count, spawn_projectiles } from "./characters/julien/julien.js";
+import { DUMMY, MANNEQUIN, SLIME } from "./characters/index.js";
 import { get_slime_max_hp, get_slime_speed_scale } from "./characters/slime/slime.js";
-import { apply_hit, get_ability, get_ability_duration } from "./combat.js";
+import {
+  apply_hit,
+  check_slash_hit,
+  check_spin_hit,
+  get_ability,
+  get_ability_duration,
+  get_spin_radius,
+  get_volley_shot_count,
+  spawn_projectiles,
+} from "./combat.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
 
 const MAX_DELTA_SECONDS = 0.05;
@@ -20,7 +27,7 @@ const SAFE_CORNERS = [
   { x: ROOM_WORLD_WIDTH - 80, y: ROOM_WORLD_HEIGHT - 80 },
 ];
 
-export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLIME) {
+export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime = SLIME) {
   const rig = { weapon: "greatsword", tunic_index: 0 };
   const charge_ability = get_active_charge_ability({ def: player_def }, rig);
   return {
@@ -94,8 +101,6 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLI
     },
     rig,
     slime_enabled: true,
-    use_rig_for_heroes: true,
-    ghost_overlay: false,
     events: [],
     last_walk_step: -1,
   };
@@ -103,32 +108,6 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLI
 
 export function drain_events(state) {
   return state.events.splice(0, state.events.length);
-}
-
-export function switch_character(state, next_def) {
-  const charge_ability = get_active_charge_ability({ def: next_def }, state.rig);
-  state.player.def = next_def;
-  state.player.hp = Math.min(state.player.hp, next_def.hp);
-  state.player.max_hp = next_def.hp;
-  state.player.walk_time = 0;
-  state.player.walk_blend = 0;
-  state.player.flash_timer = 0;
-  state.player.hurt_timer = 0;
-  state.swing.phase = "idle";
-  state.swing.elapsed = 0;
-  state.swing.has_hit = false;
-  state.charge.phase = "idle";
-  state.charge.hold_elapsed = 0;
-  state.charge.elapsed = 0;
-  state.charge.radius = charge_ability?.min_radius ?? 0;
-  state.charge.shot_count = 0;
-  state.charge.cooldown = 0;
-  state.charge.release_elapsed = 0;
-  state.charge.release_radius = 0;
-  state.charge.release_shot_count = 0;
-  state.charge.has_hit = false;
-  state.projectiles.length = 0;
-  state.last_walk_step = -1;
 }
 
 export function update_aim(state, world_x, world_y) {
@@ -185,19 +164,9 @@ export function set_rig_weapon(state, weapon_id) {
   return true;
 }
 
-export function toggle_ghost_overlay(state) {
-  state.ghost_overlay = !state.ghost_overlay;
-  return state.ghost_overlay;
-}
-
 export function toggle_slime(state) {
   state.slime_enabled = !state.slime_enabled;
   return state.slime_enabled;
-}
-
-export function toggle_hero_rig(state) {
-  state.use_rig_for_heroes = !state.use_rig_for_heroes;
-  return state.use_rig_for_heroes;
 }
 
 export function cycle_rig_tunic(state) {

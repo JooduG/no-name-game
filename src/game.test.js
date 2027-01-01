@@ -1,29 +1,27 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { get_spin_frame } from "./characters/cowen/cowen.js";
-import { CHARACTERS, COWEN, DUMMY, JULIEN, MANNEQUIN, PLAYABLE_CHARACTERS, SLIME } from "./characters/index.js";
-import { get_volley_angles, get_volley_shot_count } from "./characters/julien/julien.js";
+import { CHARACTERS, DUMMY, MANNEQUIN, SLIME } from "./characters/index.js";
 import { compute_rig_pose } from "./characters/mannequin/mannequin.js";
+import { RIG_WEAPONS } from "./characters/rig/rig.js";
 import { get_slime_max_hp, get_slime_speed_scale } from "./characters/slime/slime.js";
-import { apply_hit, get_ability, get_ability_duration, get_active_window } from "./combat.js";
+import { get_ability_duration, get_active_window, get_volley_angles, get_volley_shot_count } from "./combat.js";
 
-const COWEN_BASIC_ATTACK = get_ability(COWEN, "basic_attack");
-const COWEN_CHARGE_ATTACK = get_ability(COWEN, "charge_attack");
-const SWING_DURATION = get_ability_duration(COWEN_BASIC_ATTACK);
-const { start: SWING_ACTIVE_START, end: SWING_ACTIVE_END } = get_active_window(COWEN_BASIC_ATTACK);
-const SWING_ARC_DEGREES = COWEN_BASIC_ATTACK.arc_degrees;
-const CHARGE_HOLD_THRESHOLD = COWEN_CHARGE_ATTACK.hold_threshold;
-const CHARGE_MIN_RADIUS = COWEN_CHARGE_ATTACK.min_radius;
-const CHARGE_MAX_RADIUS = COWEN_CHARGE_ATTACK.max_radius;
-const CHARGE_GROW_DURATION = COWEN_CHARGE_ATTACK.windup.duration;
-const CHARGE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.windup.move_speed_scale;
-const CHARGE_COOLDOWN = COWEN_CHARGE_ATTACK.cooldown;
-const CHARGE_ACTIVE_DURATION = COWEN_CHARGE_ATTACK.active.duration;
-const CHARGE_RECOVERY_DURATION = COWEN_CHARGE_ATTACK.recovery.duration;
-const CHARGE_RELEASE_FRAME_INTERVAL = CHARGE_ACTIVE_DURATION / COWEN.sprites.spin.length;
-const CHARGE_ACTIVE_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.active.move_speed_scale;
-const CHARGE_RECOVERY_MOVE_SPEED_SCALE = COWEN_CHARGE_ATTACK.recovery.move_speed_scale;
+const BASIC_ATTACK = RIG_WEAPONS.greatsword.ability;
+const CHARGE_ATTACK = RIG_WEAPONS.greatsword.charge_ability;
+const SWING_DURATION = get_ability_duration(BASIC_ATTACK);
+const { start: SWING_ACTIVE_START, end: SWING_ACTIVE_END } = get_active_window(BASIC_ATTACK);
+const SWING_ARC_DEGREES = BASIC_ATTACK.arc_degrees;
+const CHARGE_HOLD_THRESHOLD = CHARGE_ATTACK.hold_threshold;
+const CHARGE_MIN_RADIUS = CHARGE_ATTACK.min_radius;
+const CHARGE_MAX_RADIUS = CHARGE_ATTACK.max_radius;
+const CHARGE_GROW_DURATION = CHARGE_ATTACK.windup.duration;
+const CHARGE_MOVE_SPEED_SCALE = CHARGE_ATTACK.windup.move_speed_scale;
+const CHARGE_COOLDOWN = CHARGE_ATTACK.cooldown;
+const CHARGE_ACTIVE_DURATION = CHARGE_ATTACK.active.duration;
+const CHARGE_RECOVERY_DURATION = CHARGE_ATTACK.recovery.duration;
+const CHARGE_ACTIVE_MOVE_SPEED_SCALE = CHARGE_ATTACK.active.move_speed_scale;
+const CHARGE_RECOVERY_MOVE_SPEED_SCALE = CHARGE_ATTACK.recovery.move_speed_scale;
 import {
   compute_movement_vector,
   create_game_state,
@@ -33,7 +31,6 @@ import {
   set_rig_weapon,
   start_attack_hold,
   start_swing,
-  switch_character,
   toggle_slime,
   update_aim,
   update_game_state,
@@ -104,14 +101,14 @@ describe("update_game_state", () => {
     for (let i = 0; i < 200; i += 1) {
       update_game_state(state, new Set(["KeyA", "KeyW"]), 0.05);
     }
-    expect(state.player.x).toBe(COWEN.radius.x);
-    expect(state.player.y).toBe(COWEN.radius.y);
+    expect(state.player.x).toBe(MANNEQUIN.radius.x);
+    expect(state.player.y).toBe(MANNEQUIN.radius.y);
 
     for (let i = 0; i < 200; i += 1) {
       update_game_state(state, new Set(["KeyD", "KeyS"]), 0.05);
     }
-    expect(state.player.x).toBe(ROOM_WORLD_WIDTH - COWEN.radius.x);
-    expect(state.player.y).toBe(ROOM_WORLD_HEIGHT - COWEN.radius.y);
+    expect(state.player.x).toBe(ROOM_WORLD_WIDTH - MANNEQUIN.radius.x);
+    expect(state.player.y).toBe(ROOM_WORLD_HEIGHT - MANNEQUIN.radius.y);
   });
 });
 
@@ -136,47 +133,13 @@ function assert_valid_png(url, expected_width, expected_height) {
 
 describe("sprites and definitions", () => {
   it("defines valid character sprites for hero, dummy, floor, and wall", () => {
-    assert_valid_png(COWEN.sprites.idle, 64, 64);
-    assert_valid_png(COWEN.sprites.idle_back, 64, 64);
-    expect(COWEN.sprites.walk).toHaveLength(2);
-    for (const url of COWEN.sprites.walk) {
-      assert_valid_png(url, 64, 64);
-    }
-    expect(COWEN.sprites.walk_back).toHaveLength(2);
-    for (const url of COWEN.sprites.walk_back) {
-      assert_valid_png(url, 64, 64);
-    }
-    assert_valid_png(COWEN.sprites.hurt, 64, 64);
-    expect(COWEN.sprites.swing).toHaveLength(4);
-    for (const url of COWEN.sprites.swing) {
-      assert_valid_png(url, 64, 64);
-    }
-    expect(COWEN.sprites.spin).toHaveLength(4);
-    for (const url of COWEN.sprites.spin) {
-      assert_valid_png(url, 64, 64);
-    }
-    assert_valid_png(DUMMY.sprites.idle, 64, 64);
-    assert_valid_png(JULIEN.sprites.idle, 64, 64);
-    assert_valid_png(JULIEN.sprites.idle_back, 64, 64);
-    expect(JULIEN.sprites.walk).toHaveLength(2);
-    for (const url of JULIEN.sprites.walk) {
-      assert_valid_png(url, 64, 64);
-    }
-    expect(JULIEN.sprites.walk_back).toHaveLength(2);
-    for (const url of JULIEN.sprites.walk_back) {
-      assert_valid_png(url, 64, 64);
-    }
-    assert_valid_png(JULIEN.sprites.hurt, 64, 64);
-    assert_valid_png(JULIEN.sprites.draw, 64, 64);
-    assert_valid_png(JULIEN.sprites.draw_back, 64, 64);
-    assert_valid_png(JULIEN.sprites.release, 64, 64);
     assert_valid_png(FLOOR_TILE, 64, 64);
     assert_valid_png(WALL_TILE, 64, 64);
   });
 
   it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(2);
-    expect(COWEN.scale).toBe(1);
+    expect(MANNEQUIN.scale).toBe(1);
     expect(DUMMY.scale).toBe(1);
     for (const character of CHARACTERS) {
       expect(typeof character.id).toBe("string");
@@ -298,7 +261,7 @@ describe("twin-stick aim and coordinate conversion", () => {
 });
 
 describe("sword swing and target dummy", () => {
-  const swing_cooldown = get_ability(COWEN, "basic_attack").cooldown;
+  const swing_cooldown = RIG_WEAPONS.greatsword.ability.cooldown;
 
   it("transitions idle -> swinging -> cooldown -> idle and blocks restart until idle", () => {
     const state = create_game_state();
@@ -337,7 +300,7 @@ describe("sword swing and target dummy", () => {
   it("scales movement speed during basic_attack active window only", () => {
     const normal = create_game_state();
     const swinging = create_game_state();
-    const scale = get_ability(COWEN, "basic_attack").active.move_speed_scale;
+    const scale = RIG_WEAPONS.greatsword.ability.active.move_speed_scale;
 
     update_game_state(normal, new Set(["KeyD"]), 0.04);
     const normal_dx = normal.player.x - ROOM_WORLD_WIDTH / 2;
@@ -373,7 +336,7 @@ describe("sword swing and target dummy", () => {
     expect(SWING_ACTIVE_END).toBe(0.3);
     expect(SWING_DURATION).toBeCloseTo(0.45, 6);
     expect(SWING_ARC_DEGREES).toBe(70);
-    expect(get_ability(COWEN, "basic_attack").cooldown).toBe(0.2);
+    expect(RIG_WEAPONS.greatsword.ability.cooldown).toBe(0.2);
   });
 
   it("hits dummy once per swing when inside the active hitbox", () => {
@@ -515,7 +478,7 @@ describe("hold-to-charge circle attack", () => {
 
   it("auto-releases into active spin after windup + max_hold with full locked radius", () => {
     const state = create_game_state();
-    const max_hold = COWEN_CHARGE_ATTACK.windup.max_hold;
+    const max_hold = CHARGE_ATTACK.windup.max_hold;
     expect(max_hold).toBe(0.7);
 
     start_attack_hold(state);
@@ -657,26 +620,6 @@ describe("hold-to-charge circle attack", () => {
     expect(start_attack_hold(state)).toBe(true);
   });
 
-  it("plays one non-looping 4-frame rotation over 0.5s active at 0.125s per frame and holds last frame in recovery", () => {
-    expect(CHARGE_ACTIVE_DURATION).toBe(0.5);
-    expect(CHARGE_RECOVERY_DURATION).toBe(0.15);
-    expect(CHARGE_RELEASE_FRAME_INTERVAL).toBe(0.125);
-
-    const right = { release_base_facing: 1, release_elapsed: 0 };
-    expect(get_spin_frame({ ...right, release_elapsed: 0 })).toBe(0);
-    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(1);
-    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(2);
-    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(3);
-    expect(get_spin_frame({ ...right, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(3);
-
-    const left = { release_base_facing: -1, release_elapsed: 0 };
-    expect(get_spin_frame({ ...left, release_elapsed: 0 })).toBe(2);
-    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL + 0.001 })).toBe(3);
-    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 2 + 0.001 })).toBe(0);
-    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_RELEASE_FRAME_INTERVAL * 3 + 0.001 })).toBe(1);
-    expect(get_spin_frame({ ...left, release_elapsed: CHARGE_ACTIVE_DURATION + CHARGE_RECOVERY_DURATION })).toBe(1);
-  });
-
   it("slows movement to 25% during active spin and recovery and restores full speed on cooldown", () => {
     const normal = create_game_state();
     const spinning = create_game_state();
@@ -723,12 +666,16 @@ describe("hold-to-charge circle attack", () => {
   });
 });
 
-describe("julien bow and multishot", () => {
-  const basic = get_ability(JULIEN, "basic_attack");
-  const charge = get_ability(JULIEN, "charge_attack");
+describe("bow and multishot", () => {
+  const basic = RIG_WEAPONS.bow.ability;
+  const charge = RIG_WEAPONS.bow.charge_ability;
 
   it("fires one arrow projectile straight toward aim, hits dummy for 1 damage, and despawns", () => {
-    const state = create_game_state(JULIEN, DUMMY);
+    const state = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     state.player.x = state.dummy.x - 100;
     state.player.y = state.dummy.y;
     update_aim(state, state.dummy.x, state.dummy.y);
@@ -747,7 +694,11 @@ describe("julien bow and multishot", () => {
   });
 
   it("despawns arrows at max_range and at room bounds", () => {
-    const range_state = create_game_state(JULIEN, DUMMY);
+    const range_state = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     range_state.player.x = 100;
     range_state.player.y = 400;
     update_aim(range_state, 500, 400);
@@ -757,7 +708,11 @@ describe("julien bow and multishot", () => {
     advance_time(range_state, new Set(), basic.projectile.range / basic.projectile.speed + 0.05);
     expect(range_state.projectiles).toHaveLength(0);
 
-    const bounds_state = create_game_state(JULIEN, DUMMY);
+    const bounds_state = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     bounds_state.player.x = ROOM_WORLD_WIDTH - 30;
     bounds_state.player.y = 400;
     update_aim(bounds_state, ROOM_WORLD_WIDTH + 100, 400);
@@ -769,7 +724,11 @@ describe("julien bow and multishot", () => {
   });
 
   it("scales multishot stage counts 1 -> 3 -> 5 and spreads arrows evenly around aim", () => {
-    const quick = create_game_state(JULIEN, DUMMY);
+    const quick = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     update_aim(quick, quick.player.x + 100, quick.player.y);
     start_attack_hold(quick);
     advance_time(quick, new Set(), charge.hold_threshold - 0.05);
@@ -777,7 +736,11 @@ describe("julien bow and multishot", () => {
     advance_time(quick, new Set(), basic.windup.duration + 0.01);
     expect(quick.projectiles).toHaveLength(1);
 
-    const mid = create_game_state(JULIEN, DUMMY);
+    const mid = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     update_aim(mid, mid.player.x + 100, mid.player.y);
     start_attack_hold(mid);
     advance_time(mid, new Set(), charge.hold_threshold + 0.1);
@@ -789,7 +752,11 @@ describe("julien bow and multishot", () => {
     expect(mid.projectiles).toHaveLength(3);
     expect(mid.projectiles[1].angle).toBeCloseTo(0, 6);
 
-    const full = create_game_state(JULIEN, DUMMY);
+    const full = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     update_aim(full, full.player.x + 100, full.player.y);
     start_attack_hold(full);
     advance_time(full, new Set(), charge.hold_threshold + charge.windup.duration + 0.05);
@@ -803,7 +770,11 @@ describe("julien bow and multishot", () => {
   });
 
   it("caps multishot volley at 1 hit per target and despawns extra arrows on contact", () => {
-    const state = create_game_state(JULIEN, DUMMY);
+    const state = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     state.player.x = state.dummy.x - 10;
     state.player.y = state.dummy.y;
     update_aim(state, state.dummy.x, state.dummy.y);
@@ -824,7 +795,11 @@ describe("julien bow and multishot", () => {
       draw_back: "draw_back",
       release: "release",
     };
-    const state = create_game_state(JULIEN, DUMMY);
+    const state = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
 
     start_swing(state);
     state.player.is_facing_up = false;
@@ -848,123 +823,11 @@ describe("julien bow and multishot", () => {
     state.charge.phase = "recovery";
     expect(get_player_sprite(state.player, state.swing, state.charge, basic, sprites)).toBe("release");
   });
-
-  it("switches playable character definition while preserving position and dummy state", () => {
-    expect(PLAYABLE_CHARACTERS).toEqual([COWEN, JULIEN, MANNEQUIN]);
-    const state = create_game_state(COWEN, DUMMY);
-    state.player.x = 180;
-    state.player.y = 220;
-    state.dummy.hit_count = 3;
-    state.dummy.hp = DUMMY.hp - 3;
-    start_swing(state);
-
-    switch_character(state, JULIEN);
-    expect(state.player.def).toBe(JULIEN);
-    expect(state.player.x).toBe(180);
-    expect(state.player.y).toBe(220);
-    expect(state.dummy.hit_count).toBe(3);
-    expect(state.dummy.hp).toBe(DUMMY.hp - 3);
-    expect(state.swing.phase).toBe("idle");
-    expect(state.charge.phase).toBe("idle");
-    expect(state.projectiles).toHaveLength(0);
-  });
-});
-
-describe("walk cycle and hurt frame", () => {
-  const cowen_sprites = {
-    idle: "idle",
-    idle_back: "idle_back",
-    walk: ["walk_0", "walk_1"],
-    walk_back: ["walk_back_0", "walk_back_1"],
-    hurt: "hurt",
-    swing: ["swing_0", "swing_1", "swing_2", "swing_3"],
-    spin: ["spin_0", "spin_1", "spin_2", "spin_3"],
-  };
-  const julien_sprites = {
-    idle: "idle",
-    idle_back: "idle_back",
-    walk: ["walk_0", "walk_1"],
-    walk_back: ["walk_back_0", "walk_back_1"],
-    hurt: "hurt",
-    draw: "draw",
-    draw_back: "draw_back",
-    release: "release",
-  };
-
-  it("cycles walk_0 -> idle -> walk_1 -> idle while moving and stops when idle", () => {
-    const state = create_game_state(COWEN, DUMMY);
-    const basic = get_ability(COWEN, "basic_attack");
-    const step = COWEN.walk_cycle_duration / 4;
-
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
-
-    state.player.is_moving = true;
-    state.player.walk_time = 0;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("walk_0");
-    state.player.walk_time = step + 0.01;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
-    state.player.walk_time = step * 2 + 0.01;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("walk_1");
-    state.player.walk_time = step * 3 + 0.01;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
-
-    update_game_state(state, new Set(), 0.05);
-    expect(state.player.is_moving).toBe(false);
-    expect(state.player.walk_time).toBe(0);
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
-  });
-
-  it("selects walk_back cycle when aiming up while moving", () => {
-    const state = create_game_state(JULIEN, DUMMY);
-    const basic = get_ability(JULIEN, "basic_attack");
-    const step = JULIEN.walk_cycle_duration / 4;
-
-    state.player.is_facing_up = true;
-    state.player.is_moving = true;
-    state.player.walk_time = 0;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("walk_back_0");
-    state.player.walk_time = step + 0.01;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("idle_back");
-    state.player.walk_time = step * 2 + 0.01;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("walk_back_1");
-    state.player.walk_time = step * 3 + 0.01;
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, julien_sprites)).toBe("idle_back");
-  });
-
-  it("overrides walk and hurt sprites during attacks", () => {
-    const cowen_state = create_game_state(COWEN, DUMMY);
-    const cowen_basic = get_ability(COWEN, "basic_attack");
-    cowen_state.player.is_moving = true;
-    apply_hit(cowen_state.player, 1);
-    start_swing(cowen_state);
-    expect(get_player_sprite(cowen_state.player, cowen_state.swing, cowen_state.charge, cowen_basic, cowen_sprites)).toBe("swing_0");
-
-    const julien_state = create_game_state(JULIEN, DUMMY);
-    const julien_basic = get_ability(JULIEN, "basic_attack");
-    julien_state.player.is_moving = true;
-    apply_hit(julien_state.player, 1);
-    start_swing(julien_state);
-    expect(get_player_sprite(julien_state.player, julien_state.swing, julien_state.charge, julien_basic, julien_sprites)).toBe("draw");
-  });
-
-  it("shows hurt sprite on damage and clears after hurt_duration", () => {
-    const state = create_game_state(COWEN, DUMMY);
-    const basic = get_ability(COWEN, "basic_attack");
-    apply_hit(state.player, 1);
-    expect(state.player.hp).toBe(COWEN.hp - 1);
-    expect(state.player.flash_timer).toBe(COWEN.hit_flash);
-    expect(state.player.hurt_timer).toBe(COWEN.hurt_duration);
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("hurt");
-
-    advance_time(state, new Set(), COWEN.hurt_duration + 0.02);
-    expect(state.player.hurt_timer).toBe(0);
-    expect(get_player_sprite(state.player, state.swing, state.charge, basic, cowen_sprites)).toBe("idle");
-  });
 });
 
 describe("sound events and mute toggle", () => {
-  it("emits sword_swing, dummy_hit, and dummy_respawn for Cowen", () => {
-    const state = create_game_state(COWEN, DUMMY);
+  it("emits sword_swing, dummy_hit, and dummy_respawn for greatsword", () => {
+    const state = create_game_state(MANNEQUIN, DUMMY);
     state.player.x = state.dummy.x - 40;
     state.player.y = state.dummy.y;
     update_aim(state, state.dummy.x, state.dummy.y);
@@ -972,7 +835,7 @@ describe("sound events and mute toggle", () => {
     start_swing(state);
     expect(drain_events(state)).toEqual([{ type: "sword_swing", volume: 1 }]);
 
-    advance_time(state, new Set(), get_ability(COWEN, "basic_attack").windup.duration + 0.05);
+    advance_time(state, new Set(), RIG_WEAPONS.greatsword.ability.windup.duration + 0.05);
     expect(drain_events(state).some((event) => event.type === "dummy_hit")).toBe(true);
 
     state.dummy.hp = 0;
@@ -981,8 +844,12 @@ describe("sound events and mute toggle", () => {
     expect(drain_events(state).some((event) => event.type === "dummy_respawn")).toBe(true);
   });
 
-  it("emits bow_draw, arrow_release, and arrow_hit for Julien", () => {
-    const state = create_game_state(JULIEN, DUMMY);
+  it("emits bow_draw, arrow_release, and arrow_hit for bow", () => {
+    const state = (() => {
+      const s = create_game_state(MANNEQUIN, DUMMY);
+      set_rig_weapon(s, "bow");
+      return s;
+    })();
     state.player.x = state.dummy.x - 80;
     state.player.y = state.dummy.y;
     update_aim(state, state.dummy.x, state.dummy.y);
@@ -990,18 +857,18 @@ describe("sound events and mute toggle", () => {
     start_swing(state);
     expect(drain_events(state).some((event) => event.type === "bow_draw")).toBe(true);
 
-    advance_time(state, new Set(), get_ability(JULIEN, "basic_attack").windup.duration + 0.25);
+    advance_time(state, new Set(), RIG_WEAPONS.bow.ability.windup.duration + 0.25);
     const types = drain_events(state).map((event) => event.type);
     expect(types).toContain("arrow_release");
     expect(types).toContain("arrow_hit");
   });
 
   it("emits alternating left/right footsteps on walk frame transitions only", () => {
-    const state = create_game_state(COWEN, DUMMY);
+    const state = create_game_state(MANNEQUIN, DUMMY);
     advance_time(state, new Set(), 0.3);
     expect(drain_events(state).filter((event) => event.type === "footstep")).toHaveLength(0);
 
-    advance_time(state, new Set(["KeyD"]), COWEN.walk_cycle_duration);
+    advance_time(state, new Set(["KeyD"]), MANNEQUIN.walk_cycle_duration);
     const footsteps = drain_events(state).filter((event) => event.type === "footstep");
     expect(footsteps.length).toBeGreaterThanOrEqual(2);
     expect(footsteps[0].is_left).toBe(true);
@@ -1019,9 +886,8 @@ describe("sound events and mute toggle", () => {
 });
 
 describe("slime enemy", () => {
-  it("registers SLIME with all 9 valid 64x64 RGBA sprites outside PLAYABLE_CHARACTERS", () => {
+  it("registers SLIME with all 9 valid 64x64 RGBA sprites", () => {
     expect(CHARACTERS).toContain(SLIME);
-    expect(PLAYABLE_CHARACTERS).not.toContain(SLIME);
     const sprite_dir = path.resolve("src/characters/slime");
     const expected_files = [
       "slime_idle.png",
@@ -1045,7 +911,7 @@ describe("slime enemy", () => {
   });
 
   it("hops toward the player and emits slime_land on landing", () => {
-    const state = create_game_state(COWEN, DUMMY, SLIME);
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
     const start_dist = Math.hypot(state.player.x - state.slime.x, state.player.y - state.slime.y);
     let saw_hop = false;
     let saw_land = false;
@@ -1061,7 +927,7 @@ describe("slime enemy", () => {
   });
 
   it("telegraphs and lunges for 1 damage with knockback and invulnerability", () => {
-    const state = create_game_state(COWEN, DUMMY, SLIME);
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
     state.slime.x = state.player.x - 40;
     state.slime.y = state.player.y;
     state.slime.phase = "pause";
@@ -1074,21 +940,14 @@ describe("slime enemy", () => {
     for (let i = 0; i < 35; i += 1) {
       update_game_state(state, new Set(), 0.02);
     }
-    expect(state.player.hp).toBe(COWEN.hp - 1);
+    expect(state.player.hp).toBe(MANNEQUIN.hp - 1);
     expect(state.player.invuln_timer).toBeGreaterThan(0);
     expect(state.player.x).toBeGreaterThan(start_player_x);
     expect(drain_events(state).some((event) => event.type === "player_hurt")).toBe(true);
   });
 
-  it("preserves player HP when switching characters with Tab", () => {
-    const state = create_game_state(COWEN, DUMMY, SLIME);
-    state.player.hp = 6;
-    switch_character(state, JULIEN);
-    expect(state.player.hp).toBe(6);
-  });
-
   it("resets player, slime, and escalation to wave 1 when player HP reaches 0", () => {
-    const state = create_game_state(COWEN, DUMMY, SLIME);
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
     state.player.hp = 1;
     state.slime.level = 3;
     state.slime.x = state.player.x - 10;
@@ -1100,19 +959,19 @@ describe("slime enemy", () => {
     state.slime.lunge_has_hit = false;
 
     update_game_state(state, new Set(), 0.02);
-    expect(state.player.hp).toBe(COWEN.hp);
+    expect(state.player.hp).toBe(MANNEQUIN.hp);
     expect(state.slime.level).toBe(0);
     expect(state.slime.hp).toBe(SLIME.hp);
   });
 
   it("can be killed by sword and arrows and escalates with capped speed on respawn", () => {
-    const state = create_game_state(COWEN, DUMMY, SLIME);
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
     state.slime.x = state.player.x + 40;
     state.slime.y = state.player.y;
     state.slime.hp = 1;
     update_aim(state, state.slime.x, state.slime.y);
     start_swing(state);
-    advance_time(state, new Set(), get_ability(COWEN, "basic_attack").windup.duration + 0.05);
+    advance_time(state, new Set(), RIG_WEAPONS.greatsword.ability.windup.duration + 0.05);
     expect(state.slime.phase).toBe("dead");
     expect(drain_events(state).some((event) => event.type === "slime_death")).toBe(true);
 
@@ -1125,8 +984,7 @@ describe("slime enemy", () => {
 });
 
 describe("mannequin paper doll rig", () => {
-  it("registers MANNEQUIN in PLAYABLE_CHARACTERS with 9 valid 64x64 RGBA PNGs", () => {
-    expect(PLAYABLE_CHARACTERS).toContain(MANNEQUIN);
+  it("registers MANNEQUIN with 9 valid 64x64 RGBA PNGs", () => {
     const sprite_dir = path.resolve("src/characters/mannequin");
     const expected_files = [
       "head.png",
@@ -1206,7 +1064,7 @@ describe("mannequin paper doll rig", () => {
   });
 
   it("toggles slime simulation on and off cleanly", () => {
-    const state = create_game_state(COWEN, DUMMY, SLIME);
+    const state = create_game_state(MANNEQUIN, DUMMY, SLIME);
     const start_x = state.slime.x;
     expect(state.slime_enabled).toBe(true);
     expect(toggle_slime(state)).toBe(false);
