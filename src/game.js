@@ -96,6 +96,7 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLI
     },
     slime_enabled: true,
     use_rig_for_heroes: true,
+    ghost_overlay: false,
     events: [],
     last_walk_step: -1,
   };
@@ -156,6 +157,13 @@ export function get_active_basic_ability(player, rig) {
   return get_ability(player.def, "basic_attack");
 }
 
+export function get_active_charge_ability(player, rig) {
+  if (player.def.rig) {
+    return player.def.rig.weapons[rig?.weapon]?.charge_ability ?? null;
+  }
+  return get_ability(player.def, "charge_attack");
+}
+
 export function set_rig_weapon(state, weapon_id) {
   if (!state.player.def.rig?.weapons[weapon_id]) return false;
   state.rig.weapon = weapon_id;
@@ -163,7 +171,17 @@ export function set_rig_weapon(state, weapon_id) {
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
   state.swing.hit_targets = new Set();
+  state.charge.phase = "idle";
+  state.charge.hold_elapsed = 0;
+  state.charge.elapsed = 0;
+  state.charge.release_elapsed = 0;
+  state.charge.has_hit = false;
   return true;
+}
+
+export function toggle_ghost_overlay(state) {
+  state.ghost_overlay = !state.ghost_overlay;
+  return state.ghost_overlay;
 }
 
 export function toggle_slime(state) {
@@ -202,7 +220,7 @@ export function start_swing(state) {
 
 export function start_attack_hold(state) {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
-  const charge_ability = get_ability(state.player.def, "charge_attack");
+  const charge_ability = get_active_charge_ability(state.player, state.rig);
   if (!charge_ability) {
     return start_swing(state);
   }
@@ -311,8 +329,8 @@ function advance_swing(swing, player, rig, delta) {
   }
 }
 
-function advance_charge(charge, player, delta, events) {
-  const ability = get_ability(player.def, "charge_attack");
+function advance_charge(charge, player, rig, delta, events) {
+  const ability = get_active_charge_ability(player, rig);
   if (!ability) return;
   if (charge.phase === "holding") {
     charge.hold_elapsed += delta;
@@ -609,11 +627,11 @@ function advance_projectiles(state, delta) {
 export function update_game_state(state, pressed_keys, delta_seconds) {
   const clamped_delta = Math.min(Math.max(delta_seconds, 0), MAX_DELTA_SECONDS);
   const player = state.player;
-  const charge_ability = get_ability(player.def, "charge_attack");
+  const charge_ability = get_active_charge_ability(player, state.rig);
 
   advance_dummy_timers(state.dummy, clamped_delta, state.events);
   advance_swing(state.swing, player, state.rig, clamped_delta);
-  advance_charge(state.charge, player, clamped_delta, state.events);
+  advance_charge(state.charge, player, state.rig, clamped_delta, state.events);
 
   const direction = compute_movement_vector(pressed_keys);
   const is_moving = direction.x !== 0 || direction.y !== 0;

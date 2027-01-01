@@ -389,37 +389,42 @@ export function get_player_sprite(player, swing, charge, swing_ability, hero_spr
   return idle_frame;
 }
 
-function draw_rig_player(context, player, swing, charge, rig_state, sprites) {
+function draw_rig_player(context, player, swing, charge, rig_state, sprites, options = {}) {
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
   const rig = player.def.rig ?? BASE_RIG;
   const rig_sprites = sprites.rig ?? sprites.characters[player.def.id];
-  const outfit_id = player.def.rig_loadout?.outfit ?? null;
+  const is_ghost = Boolean(options.is_ghost);
+  const outfit_id = is_ghost ? null : (player.def.rig_loadout?.outfit ?? null);
   const outfit = outfit_id ? RIG_OUTFITS[outfit_id] : null;
   const weapon_id = player.def.rig_loadout?.weapon ?? rig_state?.weapon ?? "none";
   const active_weapon = rig.weapons[weapon_id];
-  const charge_ability = get_ability(player.def, "charge_attack");
+  const charge_ability = get_ability(player.def, "charge_attack") ?? active_weapon?.charge_ability ?? null;
 
-  draw_shadow(context, foot_x, foot_y);
-  if (active_weapon?.ability?.kind === "slash") {
-    draw_slash_sector(context, foot_x, foot_y, swing, active_weapon.ability);
-  }
-  if (charge_ability?.kind === "spin") {
-    draw_spin_ring(context, foot_x, foot_y, charge, charge_ability);
-  } else if (charge_ability?.kind === "volley") {
-    draw_volley_telegraph(context, foot_x, foot_y, player, charge, charge_ability);
+  if (!is_ghost) {
+    draw_shadow(context, foot_x, foot_y);
+    if (active_weapon?.ability?.kind === "slash") {
+      draw_slash_sector(context, foot_x, foot_y, swing, active_weapon.ability);
+    }
+    if (charge_ability?.kind === "spin") {
+      draw_spin_ring(context, foot_x, foot_y, charge, charge_ability);
+    } else if (charge_ability?.kind === "volley") {
+      draw_volley_telegraph(context, foot_x, foot_y, player, charge, charge_ability);
+    }
   }
 
   const pose = compute_rig_pose(player, swing, charge, rig_state);
   const sorted_parts = Object.entries(rig.parts).sort(([, a], [, b]) => a.z_index - b.z_index);
   const use_flash = player.flash_timer > 0;
   const tunic_index = rig_state?.tunic_index ?? 0;
-  const tunic_canvas = !outfit ? (rig_sprites.tunic_variants?.[tunic_index] ?? null) : null;
+  const tunic_canvas = !is_ghost && !outfit ? (rig_sprites.tunic_variants?.[tunic_index] ?? null) : null;
 
   context.save();
   context.translate(foot_x, foot_y);
   context.scale(player.facing * (pose.body_scale_x ?? 1), 1);
-  if (player.invuln_timer > 0 && Math.floor(player.invuln_timer * 14) % 2 === 0) {
+  if (is_ghost) {
+    context.globalAlpha = 0.55;
+  } else if (player.invuln_timer > 0 && Math.floor(player.invuln_timer * 14) % 2 === 0) {
     context.globalAlpha = 0.55;
   }
   context.imageSmoothingEnabled = false;
@@ -457,8 +462,12 @@ function draw_rig_player(context, player, swing, charge, rig_state, sprites) {
   context.restore();
 }
 
-function draw_player(context, player, swing, charge, sprites, rig_state, use_rig_for_heroes = true) {
-  if (player.def.rig || (player.def.rig_loadout && use_rig_for_heroes !== false)) {
+function draw_player(context, player, swing, charge, sprites, rig_state, use_rig_for_heroes = true, ghost_overlay = false) {
+  if (player.def.rig) {
+    draw_rig_player(context, player, swing, charge, rig_state, sprites);
+    return;
+  }
+  if (player.def.rig_loadout && !ghost_overlay && use_rig_for_heroes !== false) {
     draw_rig_player(context, player, swing, charge, rig_state, sprites);
     return;
   }
@@ -505,6 +514,9 @@ function draw_player(context, player, swing, charge, sprites, rig_state, use_rig
   const draw_sprite = player.flash_timer > 0 && player_sprite === hero_sprites.hurt && hero_sprites.hurt_flash ? hero_sprites.hurt_flash : player_sprite;
   context.drawImage(draw_sprite, draw_x, draw_y, player_width, player_height);
   context.restore();
+  if (ghost_overlay && player.def.rig_loadout) {
+    draw_rig_player(context, player, swing, charge, rig_state, sprites, { is_ghost: true });
+  }
 }
 
 function draw_slime_telegraph(context, foot_x, foot_y, slime) {
@@ -639,7 +651,7 @@ function draw_hud(context, state) {
     const tunic_name = state.player.def.rig.tunic?.variants[state.rig?.tunic_index ?? 0]?.name ?? "Bare";
     hud_text += `  |  Weapon: ${weapon_name} [1/2/3]  |  Tunic: ${tunic_name} [T]`;
   } else if (state.player.def.rig_loadout) {
-    hud_text += `  |  Render: ${state.use_rig_for_heroes ? "Rig" : "Frames"} [R]`;
+    hud_text += `  |  Render: ${state.use_rig_for_heroes ? "Rig" : "Frames"} [R]  |  Ghost: ${state.ghost_overlay ? "On" : "Off"} [G]`;
   }
   context.fillText(hud_text, text_x, 26);
 }
@@ -659,7 +671,10 @@ export function render_game(context, state, sprites, camera) {
   // 3/4 perspective Y-sort: lower Y renders behind higher Y
   const entities = [
     { y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) },
-    { y: state.player.y, draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig, state.use_rig_for_heroes) },
+    {
+      y: state.player.y,
+      draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig, state.use_rig_for_heroes, state.ghost_overlay),
+    },
   ];
   if (state.slime && state.slime_enabled !== false) {
     entities.push({ y: state.slime.y, draw: () => draw_slime(context, state.slime, sprites) });
