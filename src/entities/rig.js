@@ -1,11 +1,11 @@
-import { get_active_window } from "../../combat.js";
-import arm_back_url from "../mannequin/arm_back.png";
-import arm_front_url from "../mannequin/arm_front.png";
-import head_url from "../mannequin/head.png";
-import leg_back_url from "../mannequin/leg_back.png";
-import leg_front_url from "../mannequin/leg_front.png";
-import torso_url from "../mannequin/torso.png";
-import tunic_url from "../mannequin/tunic.png";
+import { get_active_window } from "../combat.js";
+import arm_back_url from "./character/arm_back.png";
+import arm_front_url from "./character/arm_front.png";
+import head_url from "./character/head.png";
+import leg_back_url from "./character/leg_back.png";
+import leg_front_url from "./character/leg_front.png";
+import torso_url from "./character/torso.png";
+import tunic_url from "./character/tunic.png";
 import bow_url from "./weapons/bow.png";
 import greatsword_url from "./weapons/greatsword.png";
 

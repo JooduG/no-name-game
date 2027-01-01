@@ -1,4 +1,4 @@
-import { BASE_RIG, RIG_SHARED_SPRITES, compute_rig_pose as shared_compute_rig_pose } from "../rig/rig.js";
+import { BASE_RIG, RIG_SHARED_SPRITES, compute_rig_pose as shared_compute_rig_pose } from "../rig.js";
 
 export const MANNEQUIN = {
   id: "mannequin",

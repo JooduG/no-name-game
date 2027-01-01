@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { CHARACTERS, DUMMY, MANNEQUIN, SLIME } from "./characters/index.js";
-import { compute_rig_pose } from "./characters/mannequin/mannequin.js";
-import { RIG_WEAPONS } from "./characters/rig/rig.js";
-import { get_slime_max_hp, get_slime_speed_scale } from "./characters/slime/slime.js";
+import { CHARACTERS, DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
+import { compute_rig_pose } from "./entities/character/mannequin.js";
+import { RIG_WEAPONS } from "./entities/rig.js";
+import { get_slime_max_hp, get_slime_speed_scale } from "./entities/slime/slime.js";
 import { get_ability_duration, get_active_window, get_volley_angles, get_volley_shot_count } from "./combat.js";
 
 const BASIC_ATTACK = RIG_WEAPONS.greatsword.ability;
@@ -888,7 +888,7 @@ describe("sound events and mute toggle", () => {
 describe("slime enemy", () => {
   it("registers SLIME with all 9 valid 64x64 RGBA sprites", () => {
     expect(CHARACTERS).toContain(SLIME);
-    const sprite_dir = path.resolve("src/characters/slime");
+    const sprite_dir = path.resolve("src/entities/slime");
     const expected_files = [
       "slime_idle.png",
       "slime_squash.png",
@@ -985,20 +985,18 @@ describe("slime enemy", () => {
 
 describe("mannequin paper doll rig", () => {
   it("registers MANNEQUIN with 9 valid 64x64 RGBA PNGs", () => {
-    const sprite_dir = path.resolve("src/characters/mannequin");
-    const expected_files = [
-      "head.png",
-      "torso.png",
-      "arm_back.png",
-      "arm_front.png",
-      "leg_back.png",
-      "leg_front.png",
-      "greatsword.png",
-      "bow.png",
-      "tunic.png",
+    const expected_paths = [
+      path.resolve("src/entities/character/head.png"),
+      path.resolve("src/entities/character/torso.png"),
+      path.resolve("src/entities/character/arm_back.png"),
+      path.resolve("src/entities/character/arm_front.png"),
+      path.resolve("src/entities/character/leg_back.png"),
+      path.resolve("src/entities/character/leg_front.png"),
+      path.resolve("src/entities/character/tunic.png"),
+      path.resolve("src/entities/weapons/greatsword.png"),
+      path.resolve("src/entities/weapons/bow.png"),
     ];
-    for (const file of expected_files) {
-      const full_path = path.join(sprite_dir, file);
+    for (const full_path of expected_paths) {
       expect(fs.existsSync(full_path)).toBe(true);
       const buffer = fs.readFileSync(full_path);
       expect(buffer.readUInt32BE(16)).toBe(64);

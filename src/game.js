@@ -1,5 +1,5 @@
-import { DUMMY, MANNEQUIN, SLIME } from "./characters/index.js";
-import { get_slime_max_hp, get_slime_speed_scale } from "./characters/slime/slime.js";
+import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
+import { get_slime_max_hp, get_slime_speed_scale } from "./entities/slime/slime.js";
 import {
   apply_hit,
   check_slash_hit,

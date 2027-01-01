@@ -1,5 +1,5 @@
 import { DUMMY } from "./dummy/dummy.js";
-import { MANNEQUIN } from "./mannequin/mannequin.js";
+import { MANNEQUIN } from "./character/mannequin.js";
 import { SLIME } from "./slime/slime.js";
 
 export { DUMMY, MANNEQUIN, SLIME };

@@ -1,4 +1,4 @@
-import { BASE_RIG, RIG_SHARED_SPRITES, compute_rig_pose } from "./characters/rig/rig.js";
+import { BASE_RIG, RIG_SHARED_SPRITES, compute_rig_pose } from "./entities/rig.js";
 import { get_ability, get_active_window, get_volley_angles, half_arc_radians } from "./combat.js";
 import { is_muted } from "./sound.js";
 import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE } from "./world/world.js";

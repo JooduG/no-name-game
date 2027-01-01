@@ -1,5 +1,5 @@
 <script>
-  import { DUMMY, MANNEQUIN, SLIME } from "./characters/index.js";
+  import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
   import {
     cancel_attack_hold,
     create_game_state,
