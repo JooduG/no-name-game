@@ -21,12 +21,16 @@ function build_home_grid() {
   const rows = 16;
   const grid = Array.from({ length: rows }, () => Array(cols).fill(TILE.GRASS));
 
-  // Forest floor border and patches
+  // Organic forest floor border (no harsh checkerboard modulo)
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       if (r <= 1 || r >= rows - 1 || c <= 1 || c >= cols - 2) {
         grid[r][c] = TILE.FOREST;
-      } else if ((r + c) % 5 === 0 || (r * 3 + c * 7) % 11 === 0) {
+      } else if (r === 2 && (c <= 4 || c >= 14)) {
+        grid[r][c] = TILE.FOREST;
+      } else if (c === 2 && (r <= 6 || r >= 11)) {
+        grid[r][c] = TILE.FOREST;
+      } else if (c === cols - 3 && (r <= 4 || r >= 10)) {
         grid[r][c] = TILE.FOREST;
       }
     }
@@ -195,37 +199,37 @@ export const HOME_MAP = {
     y: 6.4 * TILE_SIZE,
     width: 192,
     height: 160,
-    // Solid footprint of the cottage (excludes doorway gap on south)
+    // Solid footprint of the cottage (stops above the doorway threshold so entering is reliable)
     collider: {
       x: 12.1 * TILE_SIZE,
-      y: 4.9 * TILE_SIZE,
+      y: 4.8 * TILE_SIZE,
       width: 2.7 * TILE_SIZE,
-      height: 1.45 * TILE_SIZE,
+      height: 1.35 * TILE_SIZE,
     },
     wheel_x: 11.7 * TILE_SIZE,
     wheel_y: 5.7 * TILE_SIZE,
     door: {
-      x: 13.3 * TILE_SIZE,
-      y: 6.45 * TILE_SIZE,
-      radius: 26,
+      x: 13.15 * TILE_SIZE,
+      y: 6.55 * TILE_SIZE,
+      radius: 30,
     },
     exit_spawn: {
-      x: 13.3 * TILE_SIZE,
-      y: 7.35 * TILE_SIZE,
+      x: 13.15 * TILE_SIZE,
+      y: 7.45 * TILE_SIZE,
     },
   },
   furniture: [],
-  spawn: { x: 13.3 * TILE_SIZE, y: 7.6 * TILE_SIZE },
+  spawn: { x: 13.15 * TILE_SIZE, y: 7.6 * TILE_SIZE },
   dummy_pos: { x: 16.0 * TILE_SIZE, y: 7.4 * TILE_SIZE },
   slime_pos: { x: 5.5 * TILE_SIZE, y: 6.2 * TILE_SIZE },
   portals: [
     {
-      x: 13.3 * TILE_SIZE,
-      y: 6.5 * TILE_SIZE,
-      radius: 24,
+      x: 13.15 * TILE_SIZE,
+      y: 6.55 * TILE_SIZE,
+      radius: 30,
       target_map: "mill_interior",
       target_x: 5.0 * TILE_SIZE,
-      target_y: 6.1 * TILE_SIZE,
+      target_y: 5.85 * TILE_SIZE,
     },
   ],
 };

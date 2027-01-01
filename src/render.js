@@ -555,65 +555,185 @@ function draw_heart(context, x, y, fill_hp) {
 
 function draw_hud(context, state) {
   const total_hearts = Math.ceil(state.player.max_hp / 2);
-  for (let i = 0; i < total_hearts; i += 1) {
-    const heart_hp = Math.min(2, Math.max(0, state.player.hp - i * 2));
-    draw_heart(context, 16 + i * 20, 14, heart_hp);
-  }
-
-  context.fillStyle = "#cfd6e4";
-  context.font = "14px ui-monospace, SFMono-Regular, Menlo, monospace";
-  context.textAlign = "left";
-  context.textBaseline = "alphabetic";
   const text_x = 16 + total_hearts * 20 + 14;
   const wave = (state.slime?.level ?? 0) + 1;
   const weapon_name = get_weapon(state.rig?.weapon).name;
   const weapon_keys = WEAPON_LIST.map((_, i) => i + 1).join("/");
   const tunic_name = state.player.def.rig?.tunic?.variants[state.rig?.tunic_index ?? 0]?.name ?? "Bare";
   const hud_text = `Wave: ${wave}  |  Hits: ${state.dummy.hit_count}  |  Weapon: ${weapon_name} [Tab / ${weapon_keys}]  |  Tunic: ${tunic_name} [T]  |  ${is_muted() ? "Muted" : "Sound"} [M]`;
+
+  context.font = "14px ui-monospace, SFMono-Regular, Menlo, monospace";
+  const text_width = context.measureText(hud_text).width;
+  context.fillStyle = "rgba(15, 19, 28, 0.72)";
+  context.fillRect(8, 8, text_x + text_width + 12, 26);
+  context.strokeStyle = "rgba(140, 160, 195, 0.32)";
+  context.lineWidth = 1;
+  context.strokeRect(8, 8, text_x + text_width + 12, 26);
+
+  for (let i = 0; i < total_hearts; i += 1) {
+    const heart_hp = Math.min(2, Math.max(0, state.player.hp - i * 2));
+    draw_heart(context, 16 + i * 20, 14, heart_hp);
+  }
+
+  context.fillStyle = "#e4eaf4";
+  context.textAlign = "left";
+  context.textBaseline = "alphabetic";
   context.fillText(hud_text, text_x, 26);
 }
 
-function draw_animated_water_tile(context, tile_x, tile_y, tile_h, world_time, is_shallow, world_sprites, col, row) {
-  context.drawImage(world_sprites.water, tile_x, tile_y, TILE_SIZE, tile_h);
-  if (is_shallow) {
-    context.fillStyle = "rgba(130, 210, 235, 0.28)";
-    context.fillRect(tile_x, tile_y, TILE_SIZE, tile_h);
-  }
-  // Flowing southward river current lines
-  const speed = is_shallow ? 14 : 26;
+function is_water_tile(map, c, r) {
+  if (r < 0 || r >= map.rows || c < 0 || c >= map.cols) return false;
+  const t = map.grid[r][c];
+  return t === TILE.WATER || t === TILE.SHALLOW_WATER || t === TILE.BRIDGE || t === TILE.STEPPING_STONE;
+}
+
+function is_path_tile(map, c, r) {
+  if (r < 0 || r >= map.rows || c < 0 || c >= map.cols) return false;
+  const t = map.grid[r][c];
+  return t === TILE.PATH || t === TILE.BRIDGE;
+}
+
+function draw_animated_water_tile(context, tile_x, tile_y, tile_h, world_time, is_shallow, col, row) {
+  context.fillStyle = is_shallow ? "#2a7eb8" : "#1f6aa0";
+  context.fillRect(tile_x, tile_y, TILE_SIZE, tile_h);
+
+  context.fillStyle = is_shallow ? "rgba(92, 182, 224, 0.22)" : "rgba(16, 72, 118, 0.24)";
+  const band = (row * 13 + col * 17) % 20;
+  context.fillRect(tile_x, tile_y + band, TILE_SIZE, 10);
+
+  const speed = is_shallow ? 15 : 28;
   const phase = (world_time * speed + col * 19 + row * 11) % tile_h;
-  context.fillStyle = is_shallow ? "rgba(220, 245, 255, 0.35)" : "rgba(210, 240, 255, 0.45)";
+  context.fillStyle = is_shallow ? "rgba(215, 242, 255, 0.36)" : "rgba(200, 234, 255, 0.42)";
   context.fillRect(tile_x + 12 + ((col * 17) % 14), tile_y + phase, 14, 2);
   const phase2 = (phase + tile_h * 0.5) % tile_h;
   context.fillRect(tile_x + 34 - ((row * 7) % 12), tile_y + phase2, 12, 2);
 }
 
-function draw_wooden_bridge_tile(context, tile_x, tile_y, tile_h) {
-  // Base deck planks
+function draw_shoreline_edges(context, map, c, r, tx, ty, tile_h) {
+  if (!is_water_tile(map, c - 1, r)) {
+    context.fillStyle = "#5c4a2e";
+    context.fillRect(tx, ty, 5, tile_h);
+    context.fillStyle = "rgba(215, 240, 255, 0.45)";
+    context.fillRect(tx + 5, ty, 2, tile_h);
+  }
+  if (!is_water_tile(map, c + 1, r)) {
+    context.fillStyle = "#5c4a2e";
+    context.fillRect(tx + TILE_SIZE - 5, ty, 5, tile_h);
+    context.fillStyle = "rgba(215, 240, 255, 0.45)";
+    context.fillRect(tx + TILE_SIZE - 7, ty, 2, tile_h);
+  }
+  if (!is_water_tile(map, c, r - 1)) {
+    context.fillStyle = "#5c4a2e";
+    context.fillRect(tx, ty, TILE_SIZE, 5);
+    context.fillStyle = "rgba(215, 240, 255, 0.45)";
+    context.fillRect(tx, ty + 5, TILE_SIZE, 2);
+  }
+  if (!is_water_tile(map, c, r + 1)) {
+    context.fillStyle = "#5c4a2e";
+    context.fillRect(tx, ty + tile_h - 5, TILE_SIZE, 5);
+  }
+}
+
+function draw_autotiled_path_tile(context, map, c, r, tx, ty, tile_h) {
+  const n = is_path_tile(map, c, r - 1);
+  const s = is_path_tile(map, c, r + 1);
+  const w = is_path_tile(map, c - 1, r);
+  const e = is_path_tile(map, c + 1, r);
+  const pad_x = 8;
+  const pad_y = 6;
+  const left = w ? tx : tx + pad_x;
+  const right = e ? tx + TILE_SIZE : tx + TILE_SIZE - pad_x;
+  const top = n ? ty : ty + pad_y;
+  const bottom = s ? ty + tile_h : ty + tile_h - pad_y;
+
+  context.fillStyle = "#7a5330";
+  context.fillRect(left - 2, top - 2, right - left + 4, bottom - top + 4);
+  context.fillStyle = "#b07f4a";
+  context.fillRect(left, top, right - left, bottom - top);
+  context.fillStyle = "#8f6438";
+  context.fillRect(tx + 18 + ((c * 13 + r * 7) % 16), ty + 14 + ((r * 11) % 10), 3, 2);
+  context.fillStyle = "#c99a62";
+  context.fillRect(tx + 34 - ((c * 9) % 12), ty + 24 - ((r * 5) % 8), 4, 2);
+}
+
+function draw_grounded_stepping_stone(context, tx, ty, tile_h, world_time, col, row) {
+  const cx = tx + TILE_SIZE / 2;
+  const cy = ty + tile_h / 2;
+  const pulse = (Math.sin(world_time * 3 + col * 1.4 + row * 0.9) * 0.5 + 0.5) * 3;
+
+  context.save();
+  context.strokeStyle = "rgba(220, 245, 255, 0.42)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.ellipse(cx, cy + 2, 22 + pulse, 13 + pulse * 0.6, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+
+  context.fillStyle = "#2b3842";
+  context.beginPath();
+  context.ellipse(cx, cy + 4, 19, 11, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#7c8085";
+  context.beginPath();
+  context.ellipse(cx, cy, 18, 10, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#a3a7ad";
+  context.beginPath();
+  context.ellipse(cx - 4, cy - 3, 9, 4, -0.2, 0, Math.PI * 2);
+  context.fill();
+}
+
+function draw_wooden_bridge_tile(context, map, c, r, tile_x, tile_y, tile_h) {
+  const is_west_end = !is_water_tile(map, c - 1, r);
+  const is_east_end = !is_water_tile(map, c + 1, r);
+
+  context.fillStyle = "rgba(10, 22, 34, 0.42)";
+  context.fillRect(tile_x, tile_y + tile_h - 1, TILE_SIZE, 6);
+
   context.fillStyle = "#5c3b20";
   context.fillRect(tile_x, tile_y - 2, TILE_SIZE, tile_h + 4);
   for (let px = 0; px < TILE_SIZE; px += 8) {
-    context.fillStyle = px % 16 === 0 ? "#8a5a32" : "#784c28";
+    context.fillStyle = px % 16 === 0 ? "#8e5d34" : "#7a4e2a";
     context.fillRect(tile_x + px, tile_y + 2, 7, tile_h - 4);
     context.fillStyle = "#422915";
     context.fillRect(tile_x + px + 7, tile_y + 2, 1, tile_h - 4);
   }
-  // Top & bottom timber railings
   context.fillStyle = "#694121";
   context.fillRect(tile_x, tile_y - 5, TILE_SIZE, 5);
   context.fillRect(tile_x, tile_y + tile_h, TILE_SIZE, 5);
-  context.fillStyle = "#9c6b3d";
+  context.fillStyle = "#a67342";
   context.fillRect(tile_x, tile_y - 5, TILE_SIZE, 2);
   context.fillRect(tile_x, tile_y + tile_h, TILE_SIZE, 2);
-  // Posts
+
   context.fillStyle = "#4a2e17";
-  context.fillRect(tile_x + 2, tile_y - 9, 6, 10);
-  context.fillRect(tile_x + TILE_SIZE - 8, tile_y - 9, 6, 10);
-  context.fillRect(tile_x + 2, tile_y + tile_h - 2, 6, 10);
-  context.fillRect(tile_x + TILE_SIZE - 8, tile_y + tile_h - 2, 6, 10);
+  if (is_west_end) {
+    context.fillRect(tile_x, tile_y - 10, 7, 11);
+    context.fillRect(tile_x, tile_y + tile_h - 2, 7, 11);
+  }
+  if (is_east_end) {
+    context.fillRect(tile_x + TILE_SIZE - 7, tile_y - 10, 7, 11);
+    context.fillRect(tile_x + TILE_SIZE - 7, tile_y + tile_h - 2, 7, 11);
+  }
 }
 
-function draw_tile_map(context, map, world_sprites, world_time) {
+function draw_interior_stone_wall_tile(context, tx, ty, tile_h) {
+  context.fillStyle = "#4a4e57";
+  context.fillRect(tx, ty, TILE_SIZE, tile_h);
+  context.fillStyle = "#6b707a";
+  context.fillRect(tx, ty, TILE_SIZE, 10);
+  context.fillStyle = "#2f333a";
+  context.fillRect(tx, ty + 10, TILE_SIZE, 2);
+  context.fillRect(tx, ty + 26, TILE_SIZE, 2);
+  context.fillRect(tx, ty + tile_h - 3, TILE_SIZE, 3);
+  context.fillRect(tx + 20, ty + 10, 2, 16);
+  context.fillRect(tx + 48, ty + 10, 2, 16);
+  context.fillRect(tx + 8, ty + 26, 2, tile_h - 29);
+  context.fillRect(tx + 36, ty + 26, 2, tile_h - 29);
+}
+
+function draw_tile_map(context, map, world_sprites, world_time, player) {
   const tile_h = Math.round(TILE_SIZE * PROJECTION_Y);
   context.imageSmoothingEnabled = false;
 
@@ -623,53 +743,125 @@ function draw_tile_map(context, map, world_sprites, world_time) {
       const tx = c * TILE_SIZE;
       const t = map.grid[r][c];
       if (t === TILE.GRASS) {
-        context.drawImage(world_sprites.grass_light, tx, ty, TILE_SIZE, tile_h);
+        context.fillStyle = "#4f9b3d";
+        context.fillRect(tx, ty, TILE_SIZE, tile_h);
+        if ((r * 13 + c * 7) % 3 === 0) {
+          context.fillStyle = "#66b54c";
+          context.fillRect(tx + 14 + ((c * 11) % 24), ty + 10 + ((r * 9) % 18), 3, 5);
+          context.fillRect(tx + 18 + ((c * 11) % 24), ty + 12 + ((r * 9) % 18), 2, 4);
+        }
       } else if (t === TILE.FOREST) {
-        context.drawImage(world_sprites.grass_dark, tx, ty, TILE_SIZE, tile_h);
+        context.fillStyle = "#2d6b38";
+        context.fillRect(tx, ty, TILE_SIZE, tile_h);
+        context.fillStyle = "#3a7f42";
+        context.fillRect(tx + 10 + ((c * 17) % 28), ty + 8 + ((r * 13) % 20), 6, 4);
       } else if (t === TILE.PATH) {
-        context.drawImage(world_sprites.grass_light, tx, ty, TILE_SIZE, tile_h);
-        context.drawImage(world_sprites.path, tx, ty, TILE_SIZE, tile_h);
+        context.fillStyle = "#4f9b3d";
+        context.fillRect(tx, ty, TILE_SIZE, tile_h);
+        draw_autotiled_path_tile(context, map, c, r, tx, ty, tile_h);
       } else if (t === TILE.WATER) {
-        draw_animated_water_tile(context, tx, ty, tile_h, world_time, false, world_sprites, c, r);
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, false, c, r);
+        draw_shoreline_edges(context, map, c, r, tx, ty, tile_h);
       } else if (t === TILE.SHALLOW_WATER) {
-        draw_animated_water_tile(context, tx, ty, tile_h, world_time, true, world_sprites, c, r);
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, true, c, r);
+        draw_shoreline_edges(context, map, c, r, tx, ty, tile_h);
       } else if (t === TILE.BRIDGE) {
-        draw_animated_water_tile(context, tx, ty, tile_h, world_time, false, world_sprites, c, r);
-        draw_wooden_bridge_tile(context, tx, ty, tile_h);
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, false, c, r);
+        draw_wooden_bridge_tile(context, map, c, r, tx, ty, tile_h);
       } else if (t === TILE.STEPPING_STONE) {
-        draw_animated_water_tile(context, tx, ty, tile_h, world_time, true, world_sprites, c, r);
-        context.drawImage(world_sprites.stepping_stone, tx, ty, TILE_SIZE, tile_h);
+        draw_animated_water_tile(context, tx, ty, tile_h, world_time, true, c, r);
+        draw_shoreline_edges(context, map, c, r, tx, ty, tile_h);
+        draw_grounded_stepping_stone(context, tx, ty, tile_h, world_time, c, r);
       } else if (t === TILE.WOOD_FLOOR) {
         context.drawImage(world_sprites.wood_floor, tx, ty, TILE_SIZE, tile_h);
       } else if (t === TILE.WALL) {
-        context.drawImage(world_sprites.stone_wall, tx, ty, TILE_SIZE, tile_h);
+        draw_interior_stone_wall_tile(context, tx, ty, tile_h);
       }
     }
   }
 
-  // Ambient wildflowers / shrubs on home map
+  // Ambient wildflowers / undervegetation on home map
   if (map.id === "home") {
     for (let r = 2; r < map.rows - 1; r += 1) {
       for (let c = 1; c < map.cols - 2; c += 1) {
         const t = map.grid[r][c];
         if (t !== TILE.GRASS && t !== TILE.FOREST) continue;
-        const hash = (r * 73 + c * 37) % 19;
+        const hash = (r * 73 + c * 37) % 17;
         if (hash === 0 || hash === 5) {
           const fx = c * TILE_SIZE + 14 + ((hash * 7) % 30);
           const fy = r * tile_h + 10 + ((hash * 11) % 24);
           context.fillStyle = hash === 0 ? "#f2e088" : "#e892a8";
-          context.fillRect(fx, fy, 3, 3);
+          context.fillRect(fx, fy, 4, 4);
           context.fillStyle = "#ffffff";
-          context.fillRect(fx + 1, fy + 1, 1, 1);
+          context.fillRect(fx + 1, fy + 1, 2, 2);
+        } else if (hash === 9 || hash === 12) {
+          const bx = c * TILE_SIZE + 22;
+          const by = r * tile_h + 18;
+          context.fillStyle = "#1d4f28";
+          context.beginPath();
+          context.ellipse(bx, by + 3, 10, 5, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = "#2d7a36";
+          context.beginPath();
+          context.ellipse(bx, by, 9, 6, 0, 0, Math.PI * 2);
+          context.fill();
+          context.fillStyle = "#48a346";
+          context.fillRect(bx - 4, by - 3, 4, 3);
         }
+      }
+    }
+
+    if (map.dummy_pos) {
+      const dx = Math.round(map.dummy_pos.x);
+      const dy = Math.round(map.dummy_pos.y * PROJECTION_Y);
+      context.fillStyle = "rgba(122, 83, 48, 0.55)";
+      context.beginPath();
+      context.ellipse(dx, dy + 2, 42, 24, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = "#5c3b20";
+      context.fillRect(dx - 38, dy - 18, 5, 16);
+      context.fillRect(dx + 34, dy - 18, 5, 16);
+      context.fillRect(dx - 38, dy - 14, 14, 3);
+      context.fillRect(dx + 25, dy - 14, 14, 3);
+    }
+
+    if (map.house?.door && player) {
+      const door_x = Math.round(map.house.door.x);
+      const door_y = Math.round(map.house.door.y * PROJECTION_Y);
+      const dist = Math.hypot(player.x - map.house.door.x, player.y - map.house.door.y);
+      context.fillStyle = "rgba(255, 224, 140, 0.25)";
+      context.beginPath();
+      context.ellipse(door_x, door_y, 24, 10, 0, 0, Math.PI * 2);
+      context.fill();
+      if (dist < 72) {
+        context.fillStyle = "#ffe599";
+        context.font = "bold 11px ui-monospace, monospace";
+        context.textAlign = "center";
+        context.fillText("↑ Enter", door_x, door_y - 46);
+        context.textAlign = "left";
       }
     }
   }
 
-  // Cozy interior floor rug & doorway welcome mat
+  // Cozy interior floor rug, hearth, flour sacks & doorway welcome mat
   if (map.id === "mill_interior") {
+    const hx = 5 * TILE_SIZE;
+    const hy = tile_h - 14;
+    context.fillStyle = "#2b2420";
+    context.fillRect(hx - 22, hy - 12, 44, 22);
+    context.fillStyle = "#ff9d3b";
+    context.fillRect(hx - 10, hy - 4, 20, 10);
+    context.fillStyle = "#ffe57f";
+    context.fillRect(hx - 6, hy - 2, 12, 6);
+
+    context.fillStyle = "#d9c8a9";
+    context.fillRect(1.1 * TILE_SIZE, 4.1 * tile_h, 16, 18);
+    context.fillRect(1.4 * TILE_SIZE, 4.25 * tile_h, 14, 16);
+    context.fillStyle = "#9e8c6e";
+    context.fillRect(1.1 * TILE_SIZE + 4, 4.1 * tile_h + 4, 8, 2);
+
     const rug_x = 3.5 * TILE_SIZE;
-    const rug_y = 3.3 * tile_h;
+    const rug_y = 3.2 * tile_h;
     const rug_w = 3 * TILE_SIZE;
     const rug_h = 2.0 * tile_h;
     context.fillStyle = "#7a322d";
@@ -677,61 +869,15 @@ function draw_tile_map(context, map, world_sprites, world_time) {
     context.strokeStyle = "#c9a459";
     context.lineWidth = 3;
     context.strokeRect(rug_x + 4, rug_y + 4, rug_w - 8, rug_h - 8);
-    // Warm sunlit doorway mat
-    context.fillStyle = "rgba(255, 224, 150, 0.25)";
-    context.fillRect(4 * TILE_SIZE, 6.9 * tile_h, 2 * TILE_SIZE, tile_h);
+
+    context.fillStyle = "rgba(255, 224, 150, 0.3)";
+    context.fillRect(4 * TILE_SIZE, 6.8 * tile_h, 2 * TILE_SIZE, tile_h * 1.2);
+    context.fillStyle = "#ffe599";
+    context.font = "bold 11px ui-monospace, monospace";
+    context.textAlign = "center";
+    context.fillText("↓ Exit", 5 * TILE_SIZE, 7.35 * tile_h);
+    context.textAlign = "left";
   }
-}
-
-function draw_waterwheel(context, wheel_x, wheel_y, world_time) {
-  const cx = Math.round(wheel_x);
-  const cy = Math.round(wheel_y * PROJECTION_Y);
-  const radius = 26;
-  const angle = world_time * 1.4;
-
-  context.save();
-  context.translate(cx, cy);
-
-  // Outer rim
-  context.strokeStyle = "#4d2f18";
-  context.lineWidth = 6;
-  context.beginPath();
-  context.arc(0, 0, radius, 0, Math.PI * 2);
-  context.stroke();
-
-  context.strokeStyle = "#8a5a32";
-  context.lineWidth = 3;
-  context.beginPath();
-  context.arc(0, 0, radius, 0, Math.PI * 2);
-  context.stroke();
-
-  // Rotating spokes & paddles
-  for (let i = 0; i < 8; i += 1) {
-    const a = angle + (i * Math.PI) / 4;
-    const px = Math.cos(a) * radius;
-    const py = Math.sin(a) * radius;
-    context.strokeStyle = "#784c28";
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(0, 0);
-    context.lineTo(px, py);
-    context.stroke();
-    // Paddle
-    context.fillStyle = "#5c3b20";
-    context.fillRect(px - 3, py - 3, 6, 6);
-  }
-
-  // Hub
-  context.fillStyle = "#3b2312";
-  context.beginPath();
-  context.arc(0, 0, 5, 0, Math.PI * 2);
-  context.fill();
-  context.restore();
-
-  // Splash foam beneath the wheel
-  const splash = (Math.sin(world_time * 8) * 0.5 + 0.5) * 6;
-  context.fillStyle = "rgba(220, 245, 255, 0.65)";
-  context.fillRect(cx - 14 - splash * 0.4, cy + radius - 4, 28 + splash * 0.8, 4);
 }
 
 function draw_house_and_wheel(context, house, world_sprites, world_time) {
@@ -739,7 +885,6 @@ function draw_house_and_wheel(context, house, world_sprites, world_time) {
   const foot_y = Math.round(house.y * PROJECTION_Y);
   const w = house.width;
   const h = house.height;
-  // Ground shadow
   context.fillStyle = "rgba(10, 12, 16, 0.32)";
   context.beginPath();
   context.ellipse(foot_x, foot_y + 4, w * 0.46, 18, 0, 0, Math.PI * 2);
@@ -748,16 +893,22 @@ function draw_house_and_wheel(context, house, world_sprites, world_time) {
   context.imageSmoothingEnabled = false;
   context.drawImage(world_sprites.watermill_house, foot_x - Math.round(w / 2), foot_y - h + 16, w, h);
 
-  // Turning waterwheel on the west side dipping into the river
-  draw_waterwheel(context, house.wheel_x, house.wheel_y, world_time);
+  // Subtle animated splash foam directly underneath the baked-in waterwheel
+  const wheel_foam_x = foot_x - 66;
+  const wheel_foam_y = foot_y - 16;
+  const splash = (Math.sin(world_time * 9) * 0.5 + 0.5) * 6;
+  context.fillStyle = "rgba(220, 245, 255, 0.65)";
+  context.fillRect(wheel_foam_x - 16 - splash * 0.4, wheel_foam_y, 32 + splash * 0.8, 4);
+  context.fillStyle = "rgba(255, 255, 255, 0.45)";
+  context.fillRect(wheel_foam_x - 10, wheel_foam_y + 4, 20, 2);
 
-  // Chimney smoke wisps
-  const chimney_x = foot_x + 48;
-  const chimney_y = foot_y - h + 22;
+  // Chimney smoke wisps aligned directly over the chimney mouth
+  const chimney_x = foot_x + 56;
+  const chimney_y = foot_y - h + 20;
   for (let i = 0; i < 3; i += 1) {
     const t = (world_time * 0.45 + i * 0.33) % 1;
-    const sx = chimney_x + Math.sin(world_time * 2 + i * 2) * 6 + t * 14;
-    const sy = chimney_y - t * 32;
+    const sx = chimney_x + Math.sin(world_time * 2 + i * 2) * 5 + t * 12;
+    const sy = chimney_y - t * 30;
     const sr = 3 + t * 7;
     context.fillStyle = `rgba(225, 230, 238, ${(1 - t) * 0.45})`;
     context.beginPath();
@@ -795,16 +946,6 @@ function draw_furniture_item(context, item, world_sprites) {
 
   context.imageSmoothingEnabled = false;
   context.drawImage(sprite, foot_x - Math.round(size / 2), foot_y - size + 18, size, size);
-
-  if (item.kind === "table") {
-    // Small glowing candle + loaf of bread on top of the table
-    context.fillStyle = "#c98b49";
-    context.fillRect(foot_x - 10, foot_y - 36, 14, 7);
-    context.fillStyle = "#f2e7d0";
-    context.fillRect(foot_x + 10, foot_y - 40, 4, 9);
-    context.fillStyle = "#ffcb57";
-    context.fillRect(foot_x + 11, foot_y - 44, 2, 4);
-  }
 }
 
 export function render_game(context, state, sprites, camera) {
@@ -819,7 +960,7 @@ export function render_game(context, state, sprites, camera) {
 
   const active_map = state.map_id ? get_map(state.map_id) : null;
   if (active_map && sprites.world) {
-    draw_tile_map(context, active_map, sprites.world, state.world_time ?? 0);
+    draw_tile_map(context, active_map, sprites.world, state.world_time ?? 0, state.player);
 
     const entities = [
       {
