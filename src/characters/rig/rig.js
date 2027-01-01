@@ -70,9 +70,9 @@ export const RIG_WEAPONS = {
     name: "Greatsword",
     sprite: "greatsword",
     attach_to: "arm_front",
-    grip: { x: 16, y: 32 },
-    hand_offset: { x: 2, y: 12 },
-    angle_offset: 0.45,
+    grip: { x: 14, y: 32 },
+    hand_offset: { x: 0, y: 13 },
+    angle_offset: 0,
     ability: {
       id: "basic_attack",
       kind: "slash",
@@ -90,8 +90,8 @@ export const RIG_WEAPONS = {
     name: "Bow",
     sprite: "bow",
     attach_to: "arm_front",
-    grip: { x: 32, y: 32 },
-    hand_offset: { x: 2, y: 13 },
+    grip: { x: 30, y: 32 },
+    hand_offset: { x: 2, y: 20 },
     angle_offset: 0,
     ability: {
       id: "basic_attack",
@@ -172,55 +172,62 @@ export function compute_rig_pose(player, swing, charge, rig_state) {
   let torso_tilt = 0;
 
   if (weapon_id === "greatsword") {
-    arm_front_angle = -0.35;
-    arm_back_angle = -0.55;
-    weapon_angle = 0.75;
+    arm_front_angle = 0.25;
+    arm_back_angle = 0.1;
+    weapon_angle = 2.15;
     if (charge?.phase === "charging") {
       bob -= 1.5;
       torso_tilt = -0.18;
-      arm_front_angle = -1.15;
-      arm_back_angle = -1.35;
-      weapon_angle = 0.2;
+      arm_front_angle = 0.45;
+      arm_back_angle = 0.25;
+      weapon_angle = 2.15;
     } else if (charge?.phase === "active" || charge?.phase === "recovery") {
       const active_duration = 0.5;
       const spin_phase = (charge.release_elapsed / active_duration) * Math.PI * 2;
       body_scale_x = Math.cos(spin_phase) >= 0 ? 1 : -1;
       arm_front_angle = spin_phase - Math.PI / 2;
-      arm_back_angle = spin_phase - Math.PI / 2 + 0.2;
-      weapon_angle = 0.4;
+      arm_back_angle = spin_phase - Math.PI / 2 + 0.15;
+      weapon_angle = Math.PI / 2;
     } else if (swing?.phase === "swinging" && weapon.ability) {
       const { start, end } = get_active_window(weapon.ability);
       if (swing.elapsed < start) {
         const t = swing.elapsed / Math.max(start, 0.001);
-        arm_front_angle = -0.35 - t * 1.45;
-        arm_back_angle = -0.55 - t * 1.25;
-        weapon_angle = 0.75 - t * 1.1;
+        arm_front_angle = 0.25 + (-2.25 - 0.25) * t;
+        arm_back_angle = 0.1 + (-2.0 - 0.1) * t;
+        weapon_angle = 2.15 + (-0.1 - 2.15) * t;
         torso_tilt = -0.12 * t;
       } else if (swing.elapsed < end) {
         const t = (swing.elapsed - start) / Math.max(end - start, 0.001);
-        arm_front_angle = -1.8 + t * 2.5;
-        arm_back_angle = -1.8 + t * 2.2;
-        weapon_angle = -0.35 + t * 1.1;
+        arm_front_angle = -2.25 + (0.35 - -2.25) * t;
+        arm_back_angle = -2.0 + (0.2 - -2.0) * t;
+        weapon_angle = -0.1 + (0.3 - -0.1) * t;
         torso_tilt = 0.14 * t;
       } else {
         const recovery = weapon.ability.recovery?.duration ?? 0.15;
         const t = Math.min(1, (swing.elapsed - end) / Math.max(recovery, 0.001));
-        arm_front_angle = 0.7 * (1 - t) + -0.35 * t;
-        arm_back_angle = 0.4 * (1 - t) + -0.55 * t;
-        weapon_angle = 0.75;
+        arm_front_angle = 0.35 + (0.25 - 0.35) * t;
+        arm_back_angle = 0.2 + (0.1 - 0.2) * t;
+        weapon_angle = 0.3 + (2.15 - 0.3) * t;
         torso_tilt = 0.14 * (1 - t);
       }
     }
   } else if (weapon_id === "bow") {
-    const aim = get_local_aim_angle(player);
     const is_charging = charge?.phase === "charging";
+    const is_releasing = charge?.phase === "active" || charge?.phase === "recovery";
     const is_drawing = is_charging || (swing?.phase === "swinging" && weapon.ability && swing.elapsed < weapon.ability.windup.duration);
-    const tremor = is_charging ? Math.sin(charge.elapsed * 42) * 0.03 : 0;
-    arm_front_angle = aim - Math.PI / 2 + tremor;
-    weapon_angle = Math.PI / 2;
-    arm_back_angle = aim - Math.PI / 2 + (is_drawing ? 0.58 : 0.22);
-    if (charge?.phase === "active" || charge?.phase === "recovery") {
-      arm_back_angle = aim - Math.PI / 2 + 0.85;
+    if (is_drawing || is_releasing || swing?.phase === "swinging") {
+      const aim = get_local_aim_angle(player);
+      const tremor = is_charging ? Math.sin(charge.elapsed * 42) * 0.03 : 0;
+      arm_front_angle = aim - Math.PI / 2 + tremor;
+      weapon_angle = Math.PI / 2;
+      arm_back_angle = aim - Math.PI / 2 + (is_drawing ? 0.58 : 0.22);
+      if (is_releasing) {
+        arm_back_angle = aim - Math.PI / 2 + 0.85;
+      }
+    } else {
+      arm_front_angle = -0.55;
+      arm_back_angle = 0.2;
+      weapon_angle = Math.PI / 2;
     }
   }
 
