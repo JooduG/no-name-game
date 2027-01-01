@@ -13,6 +13,7 @@ import walk_back_1_url from "./walk_back_1.png";
 export const JULIEN = {
   id: "julien",
   name: "Julien",
+  rig_loadout: { outfit: "julien", weapon: "bow" },
   hp: 10,
   speed: 240,
   scale: 1,

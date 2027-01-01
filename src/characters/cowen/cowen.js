@@ -18,6 +18,7 @@ import walk_back_1_url from "./walk_back_1.png";
 export const COWEN = {
   id: "cowen",
   name: "Cowen",
+  rig_loadout: { outfit: "cowen", weapon: "greatsword" },
   hp: 10,
   speed: 240,
   scale: 1,

@@ -9,6 +9,7 @@
     set_rig_weapon,
     start_attack_hold,
     switch_character,
+    toggle_hero_rig,
     toggle_slime,
     update_aim,
     update_game_state,
@@ -75,6 +76,10 @@
         const current_index = PLAYABLE_CHARACTERS.findIndex((hero) => hero.id === state.player.def.id);
         const next_hero = PLAYABLE_CHARACTERS[(current_index + 1) % PLAYABLE_CHARACTERS.length];
         switch_character(state, next_hero);
+        return;
+      }
+      if (state.player.def.rig_loadout && event.code === "KeyR") {
+        toggle_hero_rig(state);
         return;
       }
       if (state.player.def.rig) {

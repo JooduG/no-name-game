@@ -34,6 +34,7 @@ import {
   start_attack_hold,
   start_swing,
   switch_character,
+  toggle_hero_rig,
   toggle_slime,
   update_aim,
   update_game_state,
@@ -1213,5 +1214,48 @@ describe("mannequin paper doll rig", () => {
     advance_time(state, new Set(), 0.6);
     expect(state.slime.x).toBe(start_x);
     expect(toggle_slime(state)).toBe(true);
+  });
+
+  it("harmonizes Cowen and Julien onto the shared rig with toggle_hero_rig", () => {
+    expect(COWEN.rig_loadout).toEqual({ outfit: "cowen", weapon: "greatsword" });
+    expect(JULIEN.rig_loadout).toEqual({ outfit: "julien", weapon: "bow" });
+
+    const asset_paths = [
+      "src/characters/rig/weapons/greatsword.png",
+      "src/characters/rig/weapons/bow.png",
+      "src/characters/rig/outfits/cowen/head.png",
+      "src/characters/rig/outfits/cowen/torso.png",
+      "src/characters/rig/outfits/cowen/arm.png",
+      "src/characters/rig/outfits/cowen/leg.png",
+      "src/characters/rig/outfits/julien/head.png",
+      "src/characters/rig/outfits/julien/torso.png",
+      "src/characters/rig/outfits/julien/arm.png",
+      "src/characters/rig/outfits/julien/leg.png",
+    ];
+    for (const rel_path of asset_paths) {
+      const full_path = path.resolve(rel_path);
+      expect(fs.existsSync(full_path)).toBe(true);
+      const buffer = fs.readFileSync(full_path);
+      expect(buffer.readUInt32BE(16)).toBe(64);
+      expect(buffer.readUInt32BE(20)).toBe(64);
+      expect(buffer[25]).toBe(6);
+    }
+
+    const cowen_state = create_game_state(COWEN, DUMMY, SLIME);
+    expect(cowen_state.use_rig_for_heroes).toBe(true);
+    expect(toggle_hero_rig(cowen_state)).toBe(false);
+    expect(toggle_hero_rig(cowen_state)).toBe(true);
+
+    cowen_state.charge.phase = "active";
+    cowen_state.charge.release_elapsed = 0.25;
+    const spin_pose = compute_rig_pose(cowen_state.player, cowen_state.swing, cowen_state.charge, cowen_state.rig);
+    expect(spin_pose.body_scale_x).toBe(-1);
+    expect(spin_pose.weapon?.id).toBe("greatsword");
+
+    const julien_state = create_game_state(JULIEN, DUMMY, SLIME);
+    julien_state.charge.phase = "charging";
+    julien_state.charge.elapsed = 0.3;
+    const draw_pose = compute_rig_pose(julien_state.player, julien_state.swing, julien_state.charge, julien_state.rig);
+    expect(draw_pose.weapon?.id).toBe("bow");
   });
 });

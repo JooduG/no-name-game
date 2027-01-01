@@ -95,6 +95,7 @@ export function create_game_state(player_def = COWEN, dummy = DUMMY, slime = SLI
       tunic_index: 0,
     },
     slime_enabled: true,
+    use_rig_for_heroes: true,
     events: [],
     last_walk_step: -1,
   };
@@ -168,6 +169,11 @@ export function set_rig_weapon(state, weapon_id) {
 export function toggle_slime(state) {
   state.slime_enabled = !state.slime_enabled;
   return state.slime_enabled;
+}
+
+export function toggle_hero_rig(state) {
+  state.use_rig_for_heroes = !state.use_rig_for_heroes;
+  return state.use_rig_for_heroes;
 }
 
 export function cycle_rig_tunic(state) {
