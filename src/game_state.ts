@@ -5,7 +5,7 @@ import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.ts";
 import type { SlimeDef, SlimePhase } from "./entities/slime/slime.ts";
 import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon, type WeaponId } from "./entities/weapons/index.ts";
 import { get_map } from "./world/maps.ts";
-import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, type Vec2 } from "./world/world.ts";
+import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, type Point } from "./world/world.ts";
 
 export type GameEvent =
   | { type: "sword_swing"; volume: number }
@@ -318,7 +318,7 @@ export function cycle_rig_tunic(state: GameState): boolean {
   return true;
 }
 
-export function compute_movement_vector(pressed_keys: Set<string>): Vec2 {
+export function compute_movement_vector(pressed_keys: Set<string>): Point {
   let x = 0;
   let y = 0;
 
