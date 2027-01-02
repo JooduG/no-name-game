@@ -6,30 +6,30 @@ import leg_front_url from "./leg_front.png";
 import torso_url from "./torso.png";
 import tunic_url from "./tunic.png";
 
-export type RigPartId = "leg_back" | "arm_back" | "torso" | "leg_front" | "head" | "arm_front";
+type RigPartId = "leg_back" | "arm_back" | "torso" | "leg_front" | "head" | "arm_front";
 
-export interface RigPartDef {
+interface RigPartDefinition {
   sprite: string;
   pivot: { x: number; y: number };
   attach: { x: number; y: number };
   z_index: number;
 }
 
-export interface TunicVariant {
+interface TunicVariant {
   id: string;
   name: string;
   color: string | null;
 }
 
-export interface RigAnimationConfig {
+interface RigAnimationConfig {
   idle_bob_speed: number;
   idle_bob_amplitude: number;
   idle_arm_sway: number;
   hurt_recoil_angle: number;
 }
 
-export interface RigDef {
-  parts: Record<RigPartId, RigPartDef>;
+interface RigDefinition {
+  parts: Record<RigPartId, RigPartDefinition>;
   tunic?: {
     sprite: string;
     attach_to: RigPartId;
@@ -38,7 +38,7 @@ export interface RigDef {
   animation: RigAnimationConfig;
 }
 
-export interface CharacterDef {
+export interface CharacterDefinition {
   id: string;
   name: string;
   hp: number;
@@ -50,7 +50,7 @@ export interface CharacterDef {
   hit_flash: number;
   hurt_duration: number;
   sprites: Record<string, string>;
-  rig: RigDef;
+  rig: RigDefinition;
   abilities?: import("../../combat.ts").Ability[];
 }
 
@@ -66,9 +66,9 @@ export interface MutablePose {
   body_scale_x: number;
 }
 
-export interface RigPlayerLike {
+interface RigPlayerLike {
   def: {
-    rig?: RigDef;
+    rig?: RigDefinition;
     walk_cycle_duration?: number;
   };
   is_moving?: boolean;
@@ -80,18 +80,18 @@ export interface RigPlayerLike {
   hurt_timer: number;
 }
 
-export interface RigSwingLike {
+interface RigSwingLike {
   phase: string;
   elapsed: number;
 }
 
-export interface RigChargeLike {
+interface RigChargeLike {
   phase: string;
   elapsed: number;
   release_elapsed: number;
 }
 
-export interface WeaponFeelLike {
+interface WeaponFeelLike {
   leg_amplitude: number;
   bob_amplitude: number;
   stance_offset: number;
@@ -122,13 +122,13 @@ export interface RigWeaponLike {
   apply_pose?: (pose: MutablePose, context: WeaponPoseContext) => void;
 }
 
-export interface RigPartPose {
+interface RigPartPose {
   x: number;
   y: number;
   angle: number;
 }
 
-export interface RigPose {
+interface RigPose {
   bob: number;
   body_scale_x: number;
   parts: Record<RigPartId, RigPartPose>;
@@ -140,7 +140,7 @@ export interface RigPose {
   } | null;
 }
 
-export const BASE_RIG: RigDef = {
+export const BASE_RIG: RigDefinition = {
   parts: {
     leg_back: {
       sprite: "leg_back",
@@ -198,7 +198,7 @@ export const BASE_RIG: RigDef = {
   },
 };
 
-export const MANNEQUIN: CharacterDef = {
+export const MANNEQUIN: CharacterDefinition = {
   id: "mannequin",
   name: "Mannequin",
   hp: 10,
@@ -264,7 +264,7 @@ function attach_to_torso(
 }
 
 function build_rig_parts(
-  rig: RigDef,
+  rig: RigDefinition,
   pose: MutablePose,
   feel: WeaponFeelLike,
   leg_swing: number,

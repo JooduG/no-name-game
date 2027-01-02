@@ -1,5 +1,5 @@
-import type { CharacterDef } from "./entities/character/character.ts";
-import type { DummyDef } from "./entities/dummy/dummy.ts";
+import type { CharacterDefinition } from "./entities/character/character.ts";
+import type { DummyDefinition } from "./entities/dummy/dummy.ts";
 import type { SlimeDefinition } from "./entities/slime/slime.ts";
 import { WEAPON_LIST, type WeaponDefinition } from "./entities/weapons/index.ts";
 import { WORLD_TILES, type WorldSprites } from "./world/world.ts";
@@ -96,7 +96,7 @@ async function load_entity_sprites(entity: SlimeDefinition): Promise<SlimeSprite
   };
 }
 
-async function load_rig_sprites(player_def: CharacterDef): Promise<RigSprites> {
+async function load_rig_sprites(player_def: CharacterDefinition): Promise<RigSprites> {
   const loaded: RigSprites = { flashes: {} };
   await Promise.all(
     Object.entries(player_def.sprites).map(async ([key, url]) => {
@@ -133,7 +133,7 @@ async function load_weapon_sprites(
   return { sprites, flashes };
 }
 
-export async function load_game_sprites(player_def: CharacterDef, dummy: DummyDef, slime: SlimeDefinition | null): Promise<GameSprites> {
+export async function load_game_sprites(player_def: CharacterDefinition, dummy: DummyDefinition, slime: SlimeDefinition | null): Promise<GameSprites> {
   const world_tile_entries = await Promise.all(Object.entries(WORLD_TILES).map(async ([key, url]) => [key, await load_image(url)] as const));
   const world_tiles = Object.fromEntries(world_tile_entries) as WorldSprites;
   const [rig_sprites, weapon_assets, dummy_idle, slime_sprites] = await Promise.all([

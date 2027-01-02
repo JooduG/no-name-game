@@ -1,6 +1,6 @@
 import type { CombatTarget, Projectile, ShotAbility, SlashAbility, SpinAbility, VolleyAbility } from "./combat.ts";
-import type { CharacterDef } from "./entities/character/character.ts";
-import type { DummyDef } from "./entities/dummy/dummy.ts";
+import type { CharacterDefinition } from "./entities/character/character.ts";
+import type { DummyDefinition } from "./entities/dummy/dummy.ts";
 import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.ts";
 import type { SlimeDefinition, SlimePhase } from "./entities/slime/slime.ts";
 import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon, type WeaponId } from "./entities/weapons/index.ts";
@@ -20,7 +20,7 @@ export type GameEvent =
   | { type: "slime_death" };
 
 export interface PlayerState extends CombatTarget {
-  def: CharacterDef;
+  def: CharacterDefinition;
   max_hp: number;
   facing: number;
   is_facing_up: boolean;
@@ -58,7 +58,7 @@ export interface ChargeState {
 }
 
 export interface DummyState extends CombatTarget {
-  def: DummyDef;
+  def: DummyDefinition;
   max_hp: number;
   respawn_timer: number;
 }
@@ -118,8 +118,8 @@ export function get_active_charge_ability(rig: RigState | undefined): SpinAbilit
 }
 
 export function create_game_state(
-  player_def: CharacterDef = MANNEQUIN,
-  dummy: DummyDef = DUMMY,
+  player_def: CharacterDefinition = MANNEQUIN,
+  dummy: DummyDefinition = DUMMY,
   slime: SlimeDefinition = SLIME,
   map_id: string | null = null,
 ): GameState {

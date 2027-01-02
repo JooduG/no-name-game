@@ -1,6 +1,6 @@
 import idle_url from "./idle.png";
 
-export interface DummyDef {
+export interface DummyDefinition {
   id: string;
   name: string;
   hp: number;
@@ -11,7 +11,7 @@ export interface DummyDef {
   sprites: { idle: string };
 }
 
-export const DUMMY: DummyDef = {
+export const DUMMY: DummyDefinition = {
   id: "dummy",
   name: "Target Dummy",
   hp: 4,
