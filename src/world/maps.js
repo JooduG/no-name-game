@@ -15,6 +15,14 @@ export const TILE = {
 
 export const SOLID_TILES = new Set([TILE.WATER, TILE.SHALLOW_WATER, TILE.WALL]);
 
+export const STILL_FLOW = Object.freeze({ flowX: 0, flowY: 0, sway: 0 });
+const DEEP_FLOW = Object.freeze({ flowX: 0, flowY: 1, sway: 0 });
+const SHALLOW_FLOW = Object.freeze({ flowX: 0, flowY: 0.35, sway: 1 });
+
+export function get_water_flow(map, col, row) {
+  return map?.get_water_flow ? map.get_water_flow(col, row) : STILL_FLOW;
+}
+
 // Build a 22x16 Home Valley grid matching home-map-sketch.png
 function build_home_grid() {
   const cols = 22;
@@ -197,6 +205,14 @@ export const HOME_MAP = {
   width: 22 * TILE_SIZE,
   height: 16 * TILE_SIZE,
   grid: build_home_grid(),
+  get_water_flow(col, row) {
+    const c = Math.min(Math.max(col, 0), this.cols - 1);
+    const r = Math.min(Math.max(row, 0), this.rows - 1);
+    const t = this.grid[r][c];
+    if (t === TILE.WATER || t === TILE.BRIDGE) return DEEP_FLOW;
+    if (t === TILE.SHALLOW_WATER || t === TILE.STEPPING_STONE) return SHALLOW_FLOW;
+    return STILL_FLOW;
+  },
   trees: build_home_trees(),
   house: {
     x: 13.5 * TILE_SIZE,

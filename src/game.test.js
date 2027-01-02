@@ -36,8 +36,9 @@ import {
   update_game_state,
 } from "./game.js";
 import { is_muted, set_muted, toggle_mute } from "./sound.js";
-import { HOME_MAP, TILE } from "./world/maps.js";
+import { get_water_flow, HOME_MAP, STILL_FLOW, TILE } from "./world/maps.js";
 import { BIOMES, BIOME_LIST, build_biome_buffer, is_water_tile, value_noise_2d } from "./world/tile_maker.js";
+import { extract_water_overlay_data } from "./world/water_overlay.js";
 import {
   CAMERA_ZOOM,
   FLOOR_TILE,
@@ -1224,5 +1225,36 @@ describe("procedural ground tile maker", () => {
     expect(deep_count).toBeGreaterThan(0);
     expect(shallow_count).toBeGreaterThan(0);
     expect(seam_count).toBeGreaterThan(0);
+  });
+
+  it("marks liquid surfaces with isLiquid and decouples default-still flow", () => {
+    expect(BIOMES.water_deep.isLiquid).toBe(true);
+    expect(BIOMES.water_shallow.isLiquid).toBe(true);
+    expect(BIOMES.dirt.isLiquid).toBe(false);
+    expect(BIOMES.meadow.isLiquid).toBe(false);
+    expect(BIOMES.forest.isLiquid).toBe(false);
+
+    expect(get_water_flow({}, 0, 0)).toEqual(STILL_FLOW);
+    expect(get_water_flow(HOME_MAP, 10, 5)).toEqual({ flowX: 0, flowY: 1, sway: 0 });
+    expect(get_water_flow(HOME_MAP, 10, 13)).toEqual({ flowX: 0, flowY: 0.35, sway: 1 });
+  });
+
+  it("extracts sparse liquid overlay anchors, shorelines, and bridge flecks inside water_mask", () => {
+    const tile_h = Math.round(64 * PROJECTION_Y);
+    const width = HOME_MAP.cols * 64;
+    const height = HOME_MAP.rows * tile_h;
+    const buffers = build_biome_buffer(HOME_MAP, tile_h);
+    const surface = { ...buffers, width, height, tile_h };
+    const overlay = extract_water_overlay_data(HOME_MAP, surface);
+
+    expect(overlay.anchors.length).toBeGreaterThan(0);
+    expect(overlay.north_bands.length).toBeGreaterThan(0);
+    expect(overlay.impact_shore.length).toBeGreaterThan(0);
+    expect(overlay.bridge_flecks.length).toBeGreaterThan(0);
+    expect(overlay.side_shore).toBeUndefined();
+
+    for (const anchor of overlay.anchors) {
+      expect(surface.water_mask[anchor.y * width + anchor.x]).toBe(1);
+    }
   });
 });

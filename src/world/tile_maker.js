@@ -20,6 +20,8 @@ export const BIOMES = {
   dirt: {
     id: 0,
     priority: 1,
+    isLiquid: false,
+    supports_foliage: false,
     palette: ["#6b4931", "#966d46", "#a87e52", "#bd9566"], // shadow, base, mid, highlight
     weave_type: "dirt_grain",
     weave_color: "#8a633f",
@@ -30,6 +32,8 @@ export const BIOMES = {
   meadow: {
     id: 1,
     priority: 2,
+    isLiquid: false,
+    supports_foliage: true,
     palette: ["#2d6a3b", "#4b8e3d", "#589e42", "#7ab84d"],
     weave_type: "grass_weave",
     weave_color: "#458539",
@@ -40,6 +44,8 @@ export const BIOMES = {
   forest: {
     id: 2,
     priority: 3,
+    isLiquid: false,
+    supports_foliage: true,
     palette: ["#1d472c", "#2e6132", "#3b7438", "#508c41"],
     weave_type: "forest_floor",
     weave_color: "#29582e",
@@ -51,6 +57,8 @@ export const BIOMES = {
     id: 3,
     priority: 0,
     is_water: true,
+    isLiquid: true,
+    supports_foliage: false,
     palette: ["#154b75", "#1f6aa0", "#2779b5", "#358dc9"],
     weave_type: null,
     weave_color: "#1b5f90",
@@ -62,6 +70,8 @@ export const BIOMES = {
     id: 4,
     priority: 0,
     is_water: true,
+    isLiquid: true,
+    supports_foliage: false,
     palette: ["#1e6294", "#2a7eb8", "#3991cc", "#51a8de"],
     weave_type: null,
     weave_color: "#2572a8",
@@ -662,7 +672,14 @@ function stamp_noise_driven_clusters(data, buffers, width, height) {
       if (!stamp) continue;
 
       const flip_x = hash_pixel(cx, cy, 47) < 0.5;
-      blit_stamp(data, biome_buf, dims, { px, py, stamp, id, is_shaded, flip_x });
+      blit_stamp(data, biome_buf, dims, {
+        px,
+        py,
+        stamp,
+        id,
+        is_shaded,
+        flip_x,
+      });
     }
   }
 }

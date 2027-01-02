@@ -590,7 +590,7 @@ export function render_game(context, state, sprites, camera) {
 
   const active_map = state.map_id ? get_map(state.map_id) : null;
   if (active_map && sprites.world) {
-    draw_tile_map(context, active_map, sprites.world, state.world_time ?? 0, state.player);
+    draw_tile_map(context, active_map, sprites.world, state.world_time ?? 0, state.player, camera);
 
     const entities = [
       {

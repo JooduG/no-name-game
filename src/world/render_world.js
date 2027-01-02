@@ -1,9 +1,105 @@
 import { TILE } from "./maps.js";
-import { get_ground_surface, is_water_tile } from "./tile_maker.js";
+import { BIOME_LIST, get_ground_surface, hash_pixel, is_water_tile } from "./tile_maker.js";
+import { draw_water_overlay } from "./water_overlay.js";
 import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 
-// Phase 2 hook: animated water overlay (flow streaks, shoreline foam) clipped to surface.biome_buf
-export function draw_water_overlay(_context, _map, _surface, _world_time) {}
+export { draw_water_overlay };
+
+// Set to 0 if you prefer completely static grass tufts.
+export const GRASS_SWAY_FPS = 2;
+
+// Color-by-numbers sweeping grass tuft silhouettes:
+// '.' = empty, '1' = biome shadow (palette[0]), '2' = biome mid (palette[2]),
+// '3' = biome highlight (palette[3]), 's' = grounded contact shadow.
+const GRASS_TUFT_VARIANTS = [
+  // Variant 0: Tall 3-blade sweeping tuft (left arc, tall center spear, curving right blade)
+  [
+    "......3......",
+    ".3...33......",
+    ".2...23....3.",
+    "..2..22...32.",
+    "..2..22..22..",
+    "..22.12.21...",
+    "...2.12.1....",
+    "...12121.....",
+    "....111......",
+    ".....11......",
+    "....s11s.....",
+    "....ssss.....",
+  ],
+  // Variant 1: Compact 3-blade sprout
+  [".....3.....", ".3..33...3.", ".2..22..32.", "..2.22.22..", "..2.12.21..", "...11211...", "....111....", "...s111s...", "....sss...."],
+  // Variant 2: Airy 4-blade clump
+  [
+    "....3...3....",
+    "....3..33....",
+    ".3..2..22..3.",
+    ".2..22.22.32.",
+    "..2.12.12.2..",
+    "..2.12.121...",
+    "...112111....",
+    "....1111.....",
+    "...s1111s....",
+    "....ssss.....",
+  ],
+];
+
+const TUFT_SHADOW_FILL = "rgba(0, 0, 0, 0.26)";
+
+function sample_surface_biome(surface, wx, wy) {
+  const sx = Math.min(Math.max(Math.round(wx), 0), surface.width - 1);
+  const sy = Math.min(Math.max(Math.round(wy), 0), surface.height - 1);
+  return BIOME_LIST[surface.biome_buf[sy * surface.width + sx]];
+}
+
+function draw_grass_tuft(context, bx, by, biome, seed, world_time) {
+  const variant_idx = Math.floor(hash_pixel(seed, 1, 311) * GRASS_TUFT_VARIANTS.length);
+  const sprite = GRASS_TUFT_VARIANTS[variant_idx];
+  const flip_x = hash_pixel(seed, 2, 313) < 0.5;
+  const rows = sprite.length;
+  const cols = sprite[0].length;
+
+  const anchor_x = Math.floor(cols / 2);
+  const anchor_y = rows - 2;
+  const base_x = Math.round(bx) - anchor_x;
+  const base_y = Math.round(by) - anchor_y;
+
+  // Subtle stepped 1px breeze on upper blade tips only (roots remain planted)
+  let tip_dx = 0;
+  if (GRASS_SWAY_FPS > 0) {
+    const tick = Math.floor(world_time * GRASS_SWAY_FPS);
+    const phase = (tick + Math.floor(bx / 56) + Math.floor(by / 64)) & 3;
+    tip_dx = phase === 1 || phase === 2 ? 1 : 0;
+  }
+  const sway_cutoff_row = Math.floor(rows * 0.45);
+
+  const shadow_color = biome.palette[0];
+  const mid_color = biome.palette[2];
+  const highlight_color = biome.palette[3];
+
+  for (let sy = 0; sy < rows; sy += 1) {
+    const row = sprite[sy];
+    const row_dx = sy < sway_cutoff_row ? tip_dx : 0;
+    const py = base_y + sy;
+
+    for (let sx = 0; sx < cols; sx += 1) {
+      const ch = row[flip_x ? cols - 1 - sx : sx];
+      if (ch === ".") continue;
+
+      if (ch === "s") {
+        context.fillStyle = TUFT_SHADOW_FILL;
+      } else if (ch === "1") {
+        context.fillStyle = shadow_color;
+      } else if (ch === "2") {
+        context.fillStyle = mid_color;
+      } else {
+        context.fillStyle = highlight_color;
+      }
+
+      context.fillRect(base_x + sx + row_dx, py, 1, 1);
+    }
+  }
+}
 
 function draw_grounded_stepping_stone(context, cell, world_time) {
   const { c: col, r: row, tx, ty, tile_h } = cell;
@@ -100,63 +196,33 @@ function draw_tile_cell(context, map, cell, world_sprites, world_time) {
   }
 }
 
-function draw_pixel_bush(context, bx, by, seed) {
-  const shift = (seed % 3) - 1;
-  const x = Math.round(bx);
-  const y = Math.round(by);
-
-  // Pixel-stepped ground shadow
-  context.fillStyle = "#1d4f28";
-  context.fillRect(x - 8, y + 3, 16, 2);
-  context.fillRect(x - 6, y + 5, 12, 1);
-
-  // Deep shade silhouette (3 pixel-stepped rows forming organic shrub lobes)
-  context.fillStyle = "#2d6b38";
-  context.fillRect(x - 9, y - 1, 18, 4);
-  context.fillRect(x - 7, y - 4, 14, 3);
-  context.fillRect(x - 5 + shift, y - 6, 10, 2);
-
-  // Darker mid-tone leaf body
-  context.fillStyle = "#3e8234";
-  context.fillRect(x - 8, y - 2, 15, 3);
-  context.fillRect(x - 6, y - 4, 11, 2);
-  context.fillRect(x - 4 + shift, y - 6, 8, 2);
-
-  // Base green lit crown clusters
-  context.fillStyle = "#4f9b3d";
-  context.fillRect(x - 6, y - 3, 5, 2);
-  context.fillRect(x - 1 + shift, y - 5, 5, 2);
-  context.fillRect(x + 2, y - 2, 4, 2);
-
-  // Lighter green top-left highlights + occasional accent pixel
-  context.fillStyle = "#66b54c";
-  context.fillRect(x - 5, y - 3, 2, 1);
-  context.fillRect(x + shift, y - 5, 2, 1);
-  if (seed % 2 === 0) {
-    context.fillStyle = "#8ec957";
-    context.fillRect(x - 1 + shift, y - 5, 1, 1);
-  }
-}
-
-function draw_home_ambient(context, map, tile_h, player) {
+function draw_home_ambient(context, map, surface, tile_h, world_time, player) {
   for (let r = 2; r < map.rows - 1; r += 1) {
     for (let c = 1; c < map.cols - 2; c += 1) {
       const t = map.grid[r][c];
       if (t !== TILE.GRASS && t !== TILE.FOREST) continue;
       const hash = (r * 73 + c * 37) % 17;
+
       if (hash === 0 || hash === 5) {
         const fx = c * TILE_SIZE + 14 + ((hash * 7) % 30);
         const fy = r * tile_h + 10 + ((hash * 11) % 24);
-        context.fillStyle = "#2d6a3b";
+        const biome = sample_surface_biome(surface, fx + 1, fy + 3);
+        if (!biome?.supports_foliage) continue;
+
+        context.fillStyle = biome.palette[0];
         context.fillRect(fx, fy + 3, 3, 1);
         context.fillStyle = hash === 0 ? "#d4b86a" : "#c97b8e";
         context.fillRect(fx, fy, 3, 3);
         context.fillStyle = "#e0d9b8";
         context.fillRect(fx + 1, fy + 1, 1, 1);
       } else if (hash === 9 || hash === 12) {
-        const bx = c * TILE_SIZE + 22;
-        const by = r * tile_h + 18;
-        draw_pixel_bush(context, bx, by, r * 31 + c * 17);
+        const bx = c * TILE_SIZE + 12 + Math.floor(hash_pixel(c, r, 211) * (TILE_SIZE - 24));
+        const by = r * tile_h + 12 + Math.floor(hash_pixel(c, r, 223) * (tile_h - 18));
+        const biome = sample_surface_biome(surface, bx, by);
+        const biome_above = sample_surface_biome(surface, bx, by - 2);
+        if (!biome?.supports_foliage || !biome_above?.supports_foliage) continue;
+
+        draw_grass_tuft(context, bx, by, biome, r * 31 + c * 17, world_time);
       }
     }
   }
@@ -228,14 +294,15 @@ function draw_interior_details(context, tile_h) {
   context.textAlign = "left";
 }
 
-export function draw_tile_map(context, map, world_sprites, world_time, player) {
+export function draw_tile_map(context, map, world_sprites, world_time, player, camera = null) {
   const tile_h = Math.round(TILE_SIZE * PROJECTION_Y);
   context.imageSmoothingEnabled = false;
 
+  let surface = null;
   if (map.id === "home") {
-    const surface = get_ground_surface(map);
+    surface = get_ground_surface(map);
     context.drawImage(surface.canvas, 0, 0);
-    draw_water_overlay(context, map, surface, world_time);
+    draw_water_overlay(context, map, surface, world_time, camera);
   }
 
   for (let r = 0; r < map.rows; r += 1) {
@@ -245,8 +312,8 @@ export function draw_tile_map(context, map, world_sprites, world_time, player) {
     }
   }
 
-  if (map.id === "home") {
-    draw_home_ambient(context, map, tile_h, player);
+  if (map.id === "home" && surface) {
+    draw_home_ambient(context, map, surface, tile_h, world_time, player);
   } else if (map.id === "mill_interior") {
     draw_interior_details(context, tile_h);
   }
