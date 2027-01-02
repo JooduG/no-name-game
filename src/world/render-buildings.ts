@@ -2,6 +2,7 @@ import { is_water_tile } from "./biome-field.ts";
 import { get_house_surface } from "./house-maker.ts";
 import { is_behind_house_roof, TRIM_PALETTES, type HouseDefinition, type HouseRowSlice } from "./houses.ts";
 import type { FurnitureDefinition, GameMap } from "./maps.ts";
+import { get_plank_tile_canvas } from "./plank-surface.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
 
 export interface TileCell {
@@ -17,25 +18,24 @@ export function draw_wooden_bridge_tile(context: CanvasRenderingContext2D, map: 
   const is_west_end = !is_water_tile(map, c - 1, r);
   const is_east_end = !is_water_tile(map, c + 1, r);
 
+  const beam = TRIM_PALETTES.dark_oak.beam;
   context.fillStyle = "rgba(10, 22, 34, 0.42)";
   context.fillRect(tile_x, tile_y + tile_h - 1, TILE_SIZE, 6);
 
-  context.fillStyle = "#5c3b20";
+  context.fillStyle = beam[0];
   context.fillRect(tile_x, tile_y - 2, TILE_SIZE, tile_h + 4);
-  for (let px = 0; px < TILE_SIZE; px += 8) {
-    context.fillStyle = px % 16 === 0 ? "#8e5d34" : "#7a4e2a";
-    context.fillRect(tile_x + px, tile_y + 2, 7, tile_h - 4);
-    context.fillStyle = "#422915";
-    context.fillRect(tile_x + px + 7, tile_y + 2, 1, tile_h - 4);
-  }
-  context.fillStyle = "#694121";
+  const plank_canvas = get_plank_tile_canvas("dark_oak", "vertical", "bridge", tile_h);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(plank_canvas, 0, 0, TILE_SIZE, tile_h, tile_x, tile_y + 2, TILE_SIZE, tile_h - 4);
+
+  context.fillStyle = beam[1];
   context.fillRect(tile_x, tile_y - 5, TILE_SIZE, 5);
   context.fillRect(tile_x, tile_y + tile_h, TILE_SIZE, 5);
-  context.fillStyle = "#a67342";
+  context.fillStyle = beam[3];
   context.fillRect(tile_x, tile_y - 5, TILE_SIZE, 2);
   context.fillRect(tile_x, tile_y + tile_h, TILE_SIZE, 2);
 
-  context.fillStyle = "#4a2e17";
+  context.fillStyle = beam[0];
   if (is_west_end) {
     context.fillRect(tile_x, tile_y - 10, 7, 11);
     context.fillRect(tile_x, tile_y + tile_h - 2, 7, 11);
