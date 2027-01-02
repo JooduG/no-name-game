@@ -54,6 +54,10 @@ function draw_player_roof_silhouette(
   const buf_left = foot_x - RIG_ORIGIN_X;
   const buf_top = foot_y - RIG_ORIGIN_Y;
 
+  // Include a grounded foot marker so the player sees where their feet meet the back wall
+  bctx.fillStyle = "#161a24";
+  bctx.fillRect(RIG_ORIGIN_X - 10, RIG_ORIGIN_Y - 2, 20, 4);
+
   tint_canvas_silhouette(buffer, "#161a24");
 
   if (occluding_houses.length === 1) {
@@ -78,6 +82,10 @@ function draw_player_roof_silhouette(
   }
 
   context.imageSmoothingEnabled = false;
+  for (const house of occluding_houses) {
+    context.fillStyle = "rgba(22, 26, 36, 0.28)";
+    context.fillRect(house.col * TILE_SIZE, house.row * tile_h, house.width_tiles * TILE_SIZE, 2);
+  }
   context.globalAlpha = 0.6;
   context.drawImage(buffer, buf_left, buf_top);
   context.globalAlpha = 1;
