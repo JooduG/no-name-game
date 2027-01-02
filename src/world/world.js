@@ -1,5 +1,5 @@
-import floor_url from "./floor.png";
-import wall_url from "./wall.png";
+import floor_url from "./tiles/floor.png";
+import wall_url from "./tiles/wall.png";
 import grass_light_url from "./tiles/grass_light.png";
 import grass_dark_url from "./tiles/grass_dark.png";
 import path_url from "./tiles/path.png";

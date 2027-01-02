@@ -16,6 +16,7 @@
   import { load_game_sprites, render_game } from "./render.js";
   import {
     destroy_audio,
+    is_muted,
     play_arrow_release,
     play_bow_draw,
     play_dummy_hit,
@@ -33,11 +34,48 @@
 
   let canvas_element = $state(null);
   let slime_enabled = $state(true);
+  let weapon_name = $state(WEAPON_LIST[0].name);
+  let tunic_name = $state(MANNEQUIN.rig?.tunic?.variants[0]?.name ?? "Bare");
+  let sound_muted = $state(is_muted());
   let active_state = null;
+
+  function sync_hud() {
+    if (!active_state) return;
+    slime_enabled = active_state.slime_enabled;
+    const current_weapon = WEAPON_LIST.find((weapon) => weapon.id === active_state.rig.weapon) ?? WEAPON_LIST[0];
+    weapon_name = current_weapon.name;
+    tunic_name = active_state.player.def.rig?.tunic?.variants[active_state.rig.tunic_index ?? 0]?.name ?? "Bare";
+    sound_muted = is_muted();
+  }
 
   function handle_toggle_slime() {
     if (!active_state) return;
-    slime_enabled = toggle_slime(active_state);
+    toggle_slime(active_state);
+    sync_hud();
+  }
+
+  function handle_cycle_weapon() {
+    if (!active_state) return;
+    const current_index = WEAPON_LIST.findIndex((weapon) => weapon.id === active_state.rig.weapon);
+    const next_weapon = WEAPON_LIST[(current_index + 1) % WEAPON_LIST.length];
+    set_rig_weapon(active_state, next_weapon.id);
+    sync_hud();
+  }
+
+  function handle_cycle_tunic() {
+    if (!active_state) return;
+    cycle_rig_tunic(active_state);
+    sync_hud();
+  }
+
+  function handle_toggle_mute() {
+    unlock_audio();
+    toggle_mute();
+    sync_hud();
+  }
+
+  function handle_context_menu(event) {
+    event.preventDefault();
   }
 
   $effect(() => {
@@ -70,6 +108,7 @@
       unlock_audio();
       if (event.code === "KeyM") {
         toggle_mute();
+        sync_hud();
         return;
       }
       if (event.code === "Tab") {
@@ -77,6 +116,7 @@
         const current_index = WEAPON_LIST.findIndex((weapon) => weapon.id === state.rig.weapon);
         const next_weapon = WEAPON_LIST[(current_index + 1) % WEAPON_LIST.length];
         set_rig_weapon(state, next_weapon.id);
+        sync_hud();
         return;
       }
       if (event.code.startsWith("Digit")) {
@@ -84,11 +124,13 @@
         const weapon = WEAPON_LIST[index];
         if (weapon) {
           set_rig_weapon(state, weapon.id);
+          sync_hud();
           return;
         }
       }
       if (event.code === "KeyT") {
         cycle_rig_tunic(state);
+        sync_hud();
         return;
       }
       if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD") {
@@ -192,10 +234,13 @@
   });
 </script>
 
-<canvas bind:this={canvas_element} class="game-canvas" aria-label="Game canvas"></canvas>
-<button type="button" class="slime-toggle" onclick={handle_toggle_slime} onpointerdown={(event) => event.stopPropagation()}>
-  Slime: {slime_enabled ? "On" : "Off"}
-</button>
+<canvas bind:this={canvas_element} class="game-canvas" aria-label="Game canvas" oncontextmenu={handle_context_menu}></canvas>
+<div class="hud-controls" role="group" aria-label="Game controls" onpointerdown={(event) => event.stopPropagation()} oncontextmenu={handle_context_menu}>
+  <button type="button" class="hud-button" onclick={handle_cycle_weapon}>Weapon: {weapon_name} [Tab / 1/2/3]</button>
+  <button type="button" class="hud-button" onclick={handle_cycle_tunic}>Tunic: {tunic_name} [T]</button>
+  <button type="button" class="hud-button" onclick={handle_toggle_mute}>{sound_muted ? "Muted" : "Sound"} [M]</button>
+  <button type="button" class="hud-button" onclick={handle_toggle_slime}>Slime: {slime_enabled ? "On" : "Off"}</button>
+</div>
 
 <style>
   :global(body) {
@@ -214,14 +259,20 @@
     cursor: crosshair;
   }
 
-  .slime-toggle {
+  .hud-controls {
     position: fixed;
-    top: 12px;
-    right: 16px;
-    padding: 5px 10px;
-    background: #1f2533;
-    color: #cfd6e4;
-    border: 1px solid #3c465c;
+    top: 8px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .hud-button {
+    padding: 4px 10px;
+    background: rgba(25, 31, 44, 0.88);
+    color: #e4eaf4;
+    border: 1px solid rgba(140, 160, 195, 0.38);
     border-radius: 4px;
     font:
       13px ui-monospace,
@@ -231,7 +282,7 @@
     cursor: pointer;
   }
 
-  .slime-toggle:hover {
-    background: #2b3346;
+  .hud-button:hover {
+    background: rgba(43, 51, 70, 0.95);
   }
 </style>
