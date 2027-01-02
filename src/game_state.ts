@@ -1,23 +1,129 @@
+import type { CombatTarget, Projectile, ShotAbility, SlashAbility, SpinAbility, VolleyAbility } from "./combat.ts";
+import type { CharacterDef } from "./entities/character/character.ts";
+import type { DummyDef } from "./entities/dummy/dummy.ts";
 import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.ts";
-import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon } from "./entities/weapons/index.ts";
+import type { SlimeDef, SlimePhase } from "./entities/slime/slime.ts";
+import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon, type WeaponId } from "./entities/weapons/index.ts";
 import { get_map } from "./world/maps.ts";
-import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.ts";
+import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, type Vec2 } from "./world/world.ts";
+
+export type GameEvent =
+  | { type: "sword_swing"; volume: number }
+  | { type: "dummy_hit"; strength: number }
+  | { type: "arrow_hit" }
+  | { type: "player_hurt" }
+  | { type: "footstep"; is_left: boolean }
+  | { type: "dummy_respawn" }
+  | { type: "bow_draw"; volume: number }
+  | { type: "arrow_release"; volume: number }
+  | { type: "slime_land" }
+  | { type: "slime_death" };
+
+export interface PlayerState extends CombatTarget {
+  def: CharacterDef;
+  max_hp: number;
+  facing: number;
+  is_facing_up: boolean;
+  idle_time: number;
+  aim_angle: number;
+  walk_time: number;
+  walk_blend: number;
+  is_moving: boolean;
+  hurt_timer: number;
+  invuln_timer: number;
+}
+
+export interface SwingState {
+  phase: "idle" | "swinging" | "cooldown";
+  elapsed: number;
+  has_hit: boolean;
+  aim_angle: number;
+  hit_targets?: Set<CombatTarget>;
+}
+
+export interface ChargeState {
+  phase: "idle" | "holding" | "charging" | "active" | "recovery" | "cooldown";
+  hold_elapsed: number;
+  elapsed: number;
+  radius: number;
+  shot_count: number;
+  cooldown: number;
+  release_elapsed: number;
+  release_radius: number;
+  release_aim_angle: number;
+  release_shot_count: number;
+  release_base_facing: number;
+  has_hit: boolean;
+  hit_targets?: Set<CombatTarget>;
+}
+
+export interface DummyState extends CombatTarget {
+  def: DummyDef;
+  max_hp: number;
+  respawn_timer: number;
+}
+
+export interface SlimeState extends CombatTarget {
+  def: SlimeDef;
+  max_hp: number;
+  level: number;
+  facing: number;
+  is_facing_up: boolean;
+  hurt_timer: number;
+  phase: SlimePhase;
+  phase_elapsed: number;
+  hop_vx: number;
+  hop_vy: number;
+  hop_height: number;
+  lunge_vx: number;
+  lunge_vy: number;
+  lunge_aim_angle: number;
+  lunge_has_hit: boolean;
+  death_timer: number;
+  respawn_timer: number;
+}
+
+export interface RigState {
+  weapon: WeaponId;
+  tunic_index: number;
+}
+
+export interface GameState {
+  map_id: string | null;
+  world_time: number;
+  portal_cooldown: number;
+  player: PlayerState;
+  swing: SwingState;
+  charge: ChargeState;
+  projectiles: Projectile[];
+  dummy: DummyState;
+  slime: SlimeState;
+  rig: RigState;
+  slime_enabled: boolean;
+  events: GameEvent[];
+  last_walk_step: number;
+}
 
 const DUMMY_X = 460;
 const DUMMY_Y = 256;
 const SLIME_START_X = 180;
 const SLIME_START_Y = 256;
 
-export function get_active_basic_ability(rig) {
+export function get_active_basic_ability(rig: RigState | undefined): SlashAbility | ShotAbility | null {
   return get_weapon(rig?.weapon).basic_attack;
 }
 
-export function get_active_charge_ability(rig) {
+export function get_active_charge_ability(rig: RigState | undefined): SpinAbility | VolleyAbility | null {
   return get_weapon(rig?.weapon).charge_attack;
 }
 
-export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime = SLIME, map_id = null) {
-  const rig = { weapon: DEFAULT_WEAPON_ID, tunic_index: 0 };
+export function create_game_state(
+  player_def: CharacterDef = MANNEQUIN,
+  dummy: DummyDef = DUMMY,
+  slime: SlimeDef = SLIME,
+  map_id: string | null = null,
+): GameState {
+  const rig: RigState = { weapon: DEFAULT_WEAPON_ID, tunic_index: 0 };
   const charge_ability = get_active_charge_ability(rig);
   const active_map = map_id ? get_map(map_id) : null;
   const start_x = active_map ? active_map.spawn.x : ROOM_WORLD_WIDTH / 2;
@@ -53,7 +159,7 @@ export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime =
       phase: "idle",
       hold_elapsed: 0,
       elapsed: 0,
-      radius: charge_ability?.min_radius ?? 0,
+      radius: charge_ability?.kind === "spin" ? charge_ability.min_radius : 0,
       shot_count: 0,
       cooldown: 0,
       release_elapsed: 0,
@@ -105,7 +211,7 @@ export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime =
   };
 }
 
-export function switch_map(state, target_map_id, target_x, target_y) {
+export function switch_map(state: GameState, target_map_id: string, target_x?: number, target_y?: number): void {
   const next_map = get_map(target_map_id);
   state.map_id = next_map.id;
   state.player.x = target_x ?? next_map.spawn.x;
@@ -115,11 +221,11 @@ export function switch_map(state, target_map_id, target_x, target_y) {
   state.events.push({ type: "footstep", is_left: true });
 }
 
-export function drain_events(state) {
+export function drain_events(state: GameState): GameEvent[] {
   return state.events.splice(0, state.events.length);
 }
 
-export function update_aim(state, world_x, world_y) {
+export function update_aim(state: GameState, world_x: number, world_y: number): void {
   const dx = world_x - state.player.x;
   const dy = world_y - state.player.y;
   if (dx === 0 && dy === 0) return;
@@ -138,7 +244,7 @@ export function update_aim(state, world_x, world_y) {
   }
 }
 
-function reset_attack_state(state, charge_ability, reset_hit_targets = false) {
+function reset_attack_state(state: GameState, charge_ability: SpinAbility | VolleyAbility | null, reset_hit_targets = false): void {
   state.swing.phase = "idle";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
@@ -148,7 +254,7 @@ function reset_attack_state(state, charge_ability, reset_hit_targets = false) {
   state.charge.phase = "idle";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
-  state.charge.radius = charge_ability?.min_radius ?? 0;
+  state.charge.radius = charge_ability?.kind === "spin" ? charge_ability.min_radius : 0;
   state.charge.shot_count = 0;
   state.charge.cooldown = 0;
   state.charge.release_elapsed = 0;
@@ -157,7 +263,7 @@ function reset_attack_state(state, charge_ability, reset_hit_targets = false) {
   state.charge.has_hit = false;
 }
 
-export function reset_combat_round(state) {
+export function reset_combat_round(state: GameState): void {
   const player = state.player;
   const slime = state.slime;
   const charge_ability = get_active_charge_ability(state.rig);
@@ -193,26 +299,26 @@ export function reset_combat_round(state) {
   slime.respawn_timer = 0;
 }
 
-export function set_rig_weapon(state, weapon_id) {
+export function set_rig_weapon(state: GameState, weapon_id: WeaponId): boolean {
   if (!WEAPONS[weapon_id]) return false;
   state.rig.weapon = weapon_id;
   reset_attack_state(state, get_active_charge_ability(state.rig), true);
   return true;
 }
 
-export function toggle_slime(state) {
+export function toggle_slime(state: GameState): boolean {
   state.slime_enabled = !state.slime_enabled;
   return state.slime_enabled;
 }
 
-export function cycle_rig_tunic(state) {
+export function cycle_rig_tunic(state: GameState): boolean {
   const variants = state.player.def.rig?.tunic?.variants;
   if (!variants?.length) return false;
   state.rig.tunic_index = (state.rig.tunic_index + 1) % variants.length;
   return true;
 }
 
-export function compute_movement_vector(pressed_keys) {
+export function compute_movement_vector(pressed_keys: Set<string>): Vec2 {
   let x = 0;
   let y = 0;
 

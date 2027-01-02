@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { DUMMY, MANNEQUIN } from "./entities/index.ts";
 import { WEAPONS } from "./entities/weapons/index.ts";
-import { start_swing, update_game_state } from "./game.js";
-import { create_game_state, drain_events, set_rig_weapon, update_aim } from "./game_state.js";
-import { is_muted, set_muted, toggle_mute } from "./sound.js";
+import { start_swing, update_game_state } from "./game.ts";
+import { create_game_state, drain_events, set_rig_weapon, update_aim, type GameState } from "./game_state.ts";
+import { is_muted, set_muted, toggle_mute } from "./sound.ts";
 
-function advance_time(state, pressed_keys, seconds) {
+function advance_time(state: GameState, pressed_keys: Set<string>, seconds: number) {
   let remaining = seconds;
   while (remaining > 0) {
     const step = Math.min(remaining, 0.01);

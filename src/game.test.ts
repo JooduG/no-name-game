@@ -2,13 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { get_ability_duration } from "./combat.ts";
 import { MANNEQUIN } from "./entities/index.ts";
 import { WEAPONS } from "./entities/weapons/index.ts";
-import { start_swing, update_game_state } from "./game.js";
-import { compute_movement_vector, create_game_state, update_aim } from "./game_state.js";
+import { start_swing, update_game_state } from "./game.ts";
+import { compute_movement_vector, create_game_state, update_aim, type GameState } from "./game_state.ts";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.ts";
 
 const SWING_DURATION = get_ability_duration(WEAPONS.greatsword.basic_attack);
 
-function advance_time(state, pressed_keys, seconds) {
+function advance_time(state: GameState, pressed_keys: Set<string>, seconds: number) {
   let remaining = seconds;
   while (remaining > 0) {
     const step = Math.min(remaining, 0.01);

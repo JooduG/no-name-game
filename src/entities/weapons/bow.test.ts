@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { get_volley_angles, get_volley_shot_count } from "../../combat.ts";
-import { release_attack_hold, start_attack_hold, start_swing, update_game_state } from "../../game.js";
-import { create_game_state, set_rig_weapon, update_aim } from "../../game_state.js";
+import { release_attack_hold, start_attack_hold, start_swing, update_game_state } from "../../game.ts";
+import { create_game_state, set_rig_weapon, update_aim } from "../../game_state.ts";
 import { ROOM_WORLD_WIDTH } from "../../world/world.ts";
 import { DUMMY, MANNEQUIN } from "../index.ts";
 import { WEAPONS } from "./index.ts";

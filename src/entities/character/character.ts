@@ -51,6 +51,7 @@ export interface CharacterDef {
   hurt_duration: number;
   sprites: Record<string, string>;
   rig: RigDef;
+  abilities?: import("../../combat.ts").Ability[];
 }
 
 export interface MutablePose {

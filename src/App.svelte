@@ -1,8 +1,8 @@
 <script>
   import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.ts";
   import { WEAPON_LIST } from "./entities/weapons/index.ts";
-  import { cancel_attack_hold, release_attack_hold, start_attack_hold, update_game_state } from "./game.js";
-  import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim } from "./game_state.js";
+  import { cancel_attack_hold, release_attack_hold, start_attack_hold, update_game_state } from "./game.ts";
+  import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim } from "./game_state.ts";
   import { render_game } from "./render.js";
   import { load_game_sprites } from "./render_sprites.js";
   import {
@@ -19,7 +19,7 @@
     play_sword_swing,
     toggle_mute,
     unlock_audio,
-  } from "./sound.js";
+  } from "./sound.ts";
   import { get_map } from "./world/maps.ts";
   import { client_to_world, compute_camera } from "./world/world.ts";
 

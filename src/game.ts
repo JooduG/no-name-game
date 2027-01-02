@@ -1,13 +1,38 @@
-import { apply_hit, check_slash_hit, check_spin_hit, get_ability_duration, get_spin_radius, get_volley_shot_count, spawn_projectiles } from "./combat.ts";
+import {
+  apply_hit,
+  check_slash_hit,
+  check_spin_hit,
+  get_ability_duration,
+  get_spin_radius,
+  get_volley_shot_count,
+  spawn_projectiles,
+  type ShotAbility,
+  type SlashAbility,
+  type SpinAbility,
+  type VolleyAbility,
+} from "./combat.ts";
 import { advance_slime, on_slime_damaged } from "./entities/slime/slime_ai.ts";
-import { compute_movement_vector, get_active_basic_ability, get_active_charge_ability, reset_combat_round, switch_map } from "./game_state.js";
+import {
+  compute_movement_vector,
+  get_active_basic_ability,
+  get_active_charge_ability,
+  reset_combat_round,
+  switch_map,
+  type ChargeState,
+  type DummyState,
+  type GameEvent,
+  type GameState,
+  type PlayerState,
+  type RigState,
+  type SwingState,
+} from "./game_state.ts";
 import { get_map, move_with_collision } from "./world/maps.ts";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.ts";
 
 const MAX_DELTA_SECONDS = 0.05;
 const DUMMY_HIT_RADIUS = 20;
 
-export function start_swing(state) {
+export function start_swing(state: GameState): boolean {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
   const basic_ability = get_active_basic_ability(state.rig);
   if (!basic_ability) return false;
@@ -24,7 +49,7 @@ export function start_swing(state) {
   return true;
 }
 
-export function start_attack_hold(state) {
+export function start_attack_hold(state: GameState): boolean {
   if (state.swing.phase !== "idle" || state.charge.phase !== "idle") return false;
   const charge_ability = get_active_charge_ability(state.rig);
   if (!charge_ability) {
@@ -33,12 +58,12 @@ export function start_attack_hold(state) {
   state.charge.phase = "holding";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
-  state.charge.radius = charge_ability.min_radius ?? 0;
+  state.charge.radius = charge_ability.kind === "spin" ? charge_ability.min_radius : 0;
   state.charge.shot_count = 0;
   return true;
 }
 
-function begin_charge_active(charge, player, rig, events) {
+function begin_charge_active(charge: ChargeState, player: PlayerState, rig: RigState, events: GameEvent[]): void {
   const charge_ability = get_active_charge_ability(rig);
   charge.release_radius = charge.radius;
   charge.release_aim_angle = player.aim_angle;
@@ -56,7 +81,7 @@ function begin_charge_active(charge, player, rig, events) {
   }
 }
 
-export function release_attack_hold(state) {
+export function release_attack_hold(state: GameState): "swing" | "charge" | null {
   const charge = state.charge;
   if (charge.phase === "holding") {
     charge.phase = "idle";
@@ -71,7 +96,7 @@ export function release_attack_hold(state) {
   return null;
 }
 
-export function cancel_attack_hold(state) {
+export function cancel_attack_hold(state: GameState): void {
   const charge = state.charge;
   if (charge.phase === "holding" || charge.phase === "charging") {
     charge.phase = "idle";
@@ -80,7 +105,7 @@ export function cancel_attack_hold(state) {
   }
 }
 
-function advance_dummy_timers(dummy, delta, events) {
+function advance_dummy_timers(dummy: DummyState, delta: number, events: GameEvent[]): void {
   if (dummy.flash_timer > 0) {
     dummy.flash_timer = Math.max(0, dummy.flash_timer - delta);
   }
@@ -94,7 +119,7 @@ function advance_dummy_timers(dummy, delta, events) {
   }
 }
 
-function advance_swing(swing, rig, delta) {
+function advance_swing(swing: SwingState, rig: RigState, delta: number): void {
   const ability = get_active_basic_ability(rig);
   if (!ability) {
     swing.phase = "idle";
@@ -117,7 +142,7 @@ function advance_swing(swing, rig, delta) {
   }
 }
 
-function advance_charge(charge, player, rig, delta, events) {
+function advance_charge(charge: ChargeState, player: PlayerState, rig: RigState, delta: number, events: GameEvent[]): void {
   const ability = get_active_charge_ability(rig);
   if (!ability) return;
   if (charge.phase === "holding") {
@@ -163,7 +188,7 @@ function advance_charge(charge, player, rig, delta, events) {
   }
 }
 
-function advance_projectiles(state, delta) {
+function advance_projectiles(state: GameState, delta: number): void {
   const { projectiles, dummy, slime } = state;
   const active_map = state.map_id ? get_map(state.map_id) : null;
   const bound_w = active_map ? active_map.width : ROOM_WORLD_WIDTH;
@@ -208,7 +233,11 @@ function advance_projectiles(state, delta) {
   }
 }
 
-function compute_move_speed_scale(state, basic_ability, charge_ability) {
+function compute_move_speed_scale(
+  state: GameState,
+  basic_ability: SlashAbility | ShotAbility | null,
+  charge_ability: SpinAbility | VolleyAbility | null,
+): number {
   if (state.charge.phase === "charging" && charge_ability) {
     return charge_ability.windup?.move_speed_scale ?? 1;
   }
@@ -228,7 +257,11 @@ function compute_move_speed_scale(state, basic_ability, charge_ability) {
   return 1;
 }
 
-function resolve_combat_hits(state, basic_ability, charge_ability) {
+function resolve_combat_hits(
+  state: GameState,
+  basic_ability: SlashAbility | ShotAbility | null,
+  charge_ability: SpinAbility | VolleyAbility | null,
+): void {
   const prev_dummy_hits = state.dummy.hit_count;
   const prev_slime_hits = state.slime.hit_count;
   const prev_slime_hp = state.slime.hp;
@@ -264,7 +297,7 @@ function resolve_combat_hits(state, basic_ability, charge_ability) {
   }
 }
 
-export function update_game_state(state, pressed_keys, delta_seconds) {
+export function update_game_state(state: GameState, pressed_keys: Set<string>, delta_seconds: number): void {
   const clamped_delta = Math.min(Math.max(delta_seconds, 0), MAX_DELTA_SECONDS);
   const player = state.player;
   const basic_ability = get_active_basic_ability(state.rig);

@@ -2,12 +2,16 @@ const MASTER_VOLUME = 0.6;
 const MUTE_STORAGE_KEY = "no-name-game:muted";
 const RESUME_TIMEOUT_MS = 1500;
 
-let audio_context = null;
-let master_gain = null;
-let noise_buffer = null;
+interface WebkitWindow extends Window {
+  webkitAudioContext?: typeof AudioContext;
+}
+
+let audio_context: AudioContext | null = null;
+let master_gain: GainNode | null = null;
+let noise_buffer: AudioBuffer | null = null;
 let muted = read_stored_mute();
 
-function read_stored_mute() {
+function read_stored_mute(): boolean {
   if (typeof localStorage === "undefined") return false;
   try {
     return localStorage.getItem(MUTE_STORAGE_KEY) === "true";
@@ -16,7 +20,7 @@ function read_stored_mute() {
   }
 }
 
-function write_stored_mute(value) {
+function write_stored_mute(value: boolean): void {
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(MUTE_STORAGE_KEY, value ? "true" : "false");
@@ -25,7 +29,7 @@ function write_stored_mute(value) {
   }
 }
 
-function create_noise_buffer(context) {
+function create_noise_buffer(context: AudioContext): AudioBuffer {
   const length = Math.floor(context.sampleRate * 0.5);
   const buffer = context.createBuffer(1, length, context.sampleRate);
   const data = buffer.getChannelData(0);
@@ -35,10 +39,10 @@ function create_noise_buffer(context) {
   return buffer;
 }
 
-function get_audio_context() {
+function get_audio_context(): AudioContext | null {
   if (audio_context) return audio_context;
   if (typeof window === "undefined") return null;
-  const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
+  const AudioContextClass = window.AudioContext ?? (window as WebkitWindow).webkitAudioContext;
   if (!AudioContextClass) return null;
 
   audio_context = new AudioContextClass();
@@ -49,18 +53,18 @@ function get_audio_context() {
   return audio_context;
 }
 
-export function unlock_audio() {
+export function unlock_audio(): void {
   const context = get_audio_context();
   if (!context || context.state !== "suspended") return;
   const timeout = new Promise((resolve) => setTimeout(resolve, RESUME_TIMEOUT_MS));
   Promise.race([context.resume(), timeout]).catch(() => {});
 }
 
-export function is_muted() {
+export function is_muted(): boolean {
   return muted;
 }
 
-export function set_muted(value) {
+export function set_muted(value: boolean): boolean {
   muted = Boolean(value);
   write_stored_mute(muted);
   if (audio_context && master_gain) {
@@ -69,11 +73,11 @@ export function set_muted(value) {
   return muted;
 }
 
-export function toggle_mute() {
+export function toggle_mute(): boolean {
   return set_muted(!muted);
 }
 
-export function destroy_audio() {
+export function destroy_audio(): void {
   if (!audio_context) return;
   const to_close = audio_context;
   audio_context = null;
@@ -82,7 +86,7 @@ export function destroy_audio() {
   to_close.close().catch(() => {});
 }
 
-function cleanup_on_ended(source, nodes) {
+function cleanup_on_ended(source: AudioScheduledSourceNode, nodes: AudioNode[]): void {
   source.onended = () => {
     source.onended = null;
     for (const node of nodes) {
@@ -95,7 +99,7 @@ function cleanup_on_ended(source, nodes) {
   };
 }
 
-function ready_context(volume) {
+function ready_context(volume: number): AudioContext | null {
   if (muted || volume <= 0) return null;
   const context = get_audio_context();
   if (!context || !master_gain || context.state === "closed") return null;
@@ -104,7 +108,7 @@ function ready_context(volume) {
 
 export function play_sword_swing(volume = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
   const duration = 0.18;
   const start_freq = 850 + Math.random() * 300;
@@ -148,7 +152,7 @@ export function play_sword_swing(volume = 1) {
 
 export function play_dummy_hit(volume = 1, strength = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
   const clamped_strength = Math.max(0.5, Math.min(2, strength));
   const scaled_volume = volume * (0.85 + 0.15 * clamped_strength);
@@ -186,7 +190,7 @@ export function play_dummy_hit(volume = 1, strength = 1) {
 
 export function play_player_hurt(volume = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
 
   const tone = context.createOscillator();
@@ -225,7 +229,7 @@ export function play_player_hurt(volume = 1) {
 
 export function play_footstep(volume = 1, is_left = true) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
   const duration = 0.045;
 
@@ -249,7 +253,7 @@ export function play_footstep(volume = 1, is_left = true) {
 
 export function play_dummy_respawn(volume = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
 
   const first = context.createOscillator();
@@ -281,7 +285,7 @@ export function play_dummy_respawn(volume = 1) {
 
 export function play_bow_draw(volume = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
   const duration = 0.15;
 
@@ -308,7 +312,7 @@ export function play_bow_draw(volume = 1) {
 
 export function play_arrow_release(volume = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
 
   const snap = context.createOscillator();
@@ -348,7 +352,7 @@ export function play_arrow_release(volume = 1) {
 
 export function play_slime_land(volume = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
   const duration = 0.07;
 
@@ -390,7 +394,7 @@ export function play_slime_land(volume = 1) {
 
 export function play_slime_death(volume = 1) {
   const context = ready_context(volume);
-  if (!context) return;
+  if (!context || !master_gain) return;
   const now = context.currentTime;
   const duration = 0.18;
 
