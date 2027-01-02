@@ -37,11 +37,23 @@ function fill_rect(data: Uint8ClampedArray, dims: { width: number; height: numbe
   }
 }
 
-function paint_plaster_wall(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
+function house_seed(house: HouseDefinition): number {
+  let h = (Math.imul(house.col, 73856093) ^ Math.imul(house.row, 19349663)) >>> 0;
+  for (let i = 0; i < house.id.length; i += 1) {
+    h = Math.imul(h ^ house.id.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return h;
+}
+
+function paint_plaster_wall(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, seed: number): void {
   const wall_def = WALL_PALETTES[house.wall_palette];
   const wall_rgb = wall_def.palette.map(parse_hex);
   const weave_rgb = parse_hex(wall_def.weave_color);
   const plinth_rgb = TRIM_PALETTES[house.trim_palette].plinth.map(parse_hex);
+  const seed_ox = (seed & 0x3ff) * 1.7;
+  const seed_oy = ((seed >>> 10) & 0x3ff) * 1.3;
+  const fbm_salt = 97 + (seed & 0xfff);
+  const weave_salt = (131 + seed) | 0;
 
   const x0 = dims.eave_pad_x;
   const x1 = x0 + dims.width_px;
@@ -51,7 +63,7 @@ function paint_plaster_wall(data: Uint8ClampedArray, house: HouseDefinition, dim
 
   for (let y = y0; y < plinth_y; y += 1) {
     for (let x = x0; x < x1; x += 1) {
-      const mottle = fbm2(x * 0.06, y * 0.06, 97);
+      const mottle = fbm2((x + seed_ox) * 0.06, (y + seed_oy) * 0.06, fbm_salt);
       let rgb = wall_rgb[1];
       if (mottle > 0.28) rgb = wall_rgb[3];
       else if (mottle > 0.05) rgb = wall_rgb[2];
@@ -61,7 +73,7 @@ function paint_plaster_wall(data: Uint8ClampedArray, house: HouseDefinition, dim
       const row = Math.floor(y / 3);
       const stagger = (row & 1) * 4;
       const lx = (x + stagger) % 8;
-      if (y % 3 === 0 && lx < 3 && hash_pixel(x, row, 131) < 0.35) {
+      if (y % 3 === 0 && lx < 3 && hash_pixel(x, row, weave_salt) < 0.35) {
         rgb = weave_rgb;
       }
 
@@ -195,10 +207,13 @@ function paint_arched_doorway(data: Uint8ClampedArray, house: HouseDefinition, d
   fill_rect(data, buf, { x: door_cx - 17, y: dims.total_h - 1, w: 34, h: 1 }, plinth_rgb[0]);
 }
 
-function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
+function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, seed: number): void {
   const thatch_rgb = ROOF_PALETTES[house.roof_palette].palette.map(parse_hex);
   const ridge_rgb = TRIM_PALETTES[house.trim_palette].beam.map(parse_hex);
   const course_h = 8;
+  const bundle_salt = (211 + seed) | 0;
+  const notch_salt = (223 + seed) | 0;
+  const seam_salt = (229 + seed) | 0;
 
   for (let y = 0; y < dims.roof_h; y += 1) {
     // Slight stepped cottage slope narrowing toward the top ridge (no side walls)
@@ -221,8 +236,8 @@ function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, di
     const is_bottom_eave = y >= dims.roof_h - 2;
 
     for (let x = x0; x < x1; x += 1) {
-      const bundle = hash_pixel(Math.floor(x / 2), course_idx, 211);
-      const notch = (x % 4 === 0 || x % 5 === 0) && hash_pixel(x, course_idx, 223) < 0.45;
+      const bundle = hash_pixel(Math.floor(x / 2), course_idx, bundle_salt);
+      const notch = (x % 4 === 0 || x % 5 === 0) && hash_pixel(x, course_idx, notch_salt) < 0.45;
       const is_outer_edge = x === x0 || x === x1 - 1;
 
       // Notched bottom overhang silhouette
@@ -242,7 +257,7 @@ function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, di
       }
 
       // Subtle dark vertical straw seam between bundles
-      if (x % 3 === 0 && hash_pixel(x, y, 229) < 0.25 && ly > 2) {
+      if (x % 3 === 0 && hash_pixel(x, y, seam_salt) < 0.25 && ly > 2) {
         rgb = thatch_rgb[0];
       }
 
@@ -253,11 +268,12 @@ function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, di
 
 export function rasterize_house_pixels(house: HouseDefinition, tile_h: number): { data: Uint8ClampedArray; width: number; height: number } {
   const dims = get_house_dimensions(house, tile_h);
+  const seed = house_seed(house);
   const data = new Uint8ClampedArray(dims.canvas_w * dims.canvas_h * 4);
-  paint_plaster_wall(data, house, dims);
+  paint_plaster_wall(data, house, dims, seed);
   paint_timber_framing(data, house, dims);
   paint_arched_doorway(data, house, dims);
-  paint_thatched_roof(data, house, dims);
+  paint_thatched_roof(data, house, dims, seed);
   return { data, width: dims.canvas_w, height: dims.canvas_h };
 }
 

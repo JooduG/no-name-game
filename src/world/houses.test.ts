@@ -112,6 +112,15 @@ describe("data-driven houses and procedural house maker", () => {
     expect(is_behind_house_roof(TEST_COTTAGE, { x: 4 * TILE_SIZE, y: 4.5 * TILE_SIZE }, TILE_H)).toBe(false);
   });
 
+  it("rasterizes unique patterns for identically sized houses at different positions/ids", () => {
+    const twin: HouseDefinition = { ...TEST_COTTAGE, id: "twin_cottage", col: 16 };
+    const first = rasterize_house_pixels(TEST_COTTAGE, TILE_H);
+    const second = rasterize_house_pixels(twin, TILE_H);
+    expect(first.width).toBe(second.width);
+    expect(first.height).toBe(second.height);
+    expect(first.data).not.toEqual(second.data);
+  });
+
   it("supports a second house purely as data", () => {
     const second_pixels = rasterize_house_pixels(SECOND_HOUSE, TILE_H);
     expect(second_pixels.width).toBe(2 * TILE_SIZE + 12);
