@@ -123,7 +123,7 @@ describe("data-driven houses and procedural house maker", () => {
 
   it("supports a second house purely as data", () => {
     const second_pixels = rasterize_house_pixels(SECOND_HOUSE, TILE_H);
-    expect(second_pixels.width).toBe(2 * TILE_SIZE + 12);
+    expect(second_pixels.width).toBe(2 * TILE_SIZE + 20);
     expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 2, 3)).toBe(true);
     expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 3, 3)).toBe(true);
     expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 2, 4)).toBe(false);
@@ -161,5 +161,23 @@ describe("data-driven houses and procedural house maker", () => {
     const gable = rasterize_house_pixels(watermill, TILE_H);
     const slope_back = rasterize_house_pixels({ ...watermill, roof_shape: "slope_back" }, TILE_H);
     expect(gable.data).not.toEqual(slope_back.data);
+
+    // Calm low-contrast thatch: darkest shadow tone (#7d551e) is a minority accent
+    const dims = get_house_dimensions(watermill, TILE_H);
+    for (const buf of [gable, slope_back]) {
+      let roof_opaque = 0;
+      let dark_shadow = 0;
+      for (let y = 0; y < dims.roof_h; y += 1) {
+        for (let x = 0; x < dims.canvas_w; x += 1) {
+          const off = (y * dims.canvas_w + x) * 4;
+          if (buf.data[off + 3] === 0) continue;
+          roof_opaque += 1;
+          if (buf.data[off] === 0x7d && buf.data[off + 1] === 0x55 && buf.data[off + 2] === 0x1e) {
+            dark_shadow += 1;
+          }
+        }
+      }
+      expect(dark_shadow / roof_opaque).toBeLessThan(0.25);
+    }
   });
 });

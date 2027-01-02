@@ -88,7 +88,7 @@ export interface HouseRowSlice {
   sort_y: number;
 }
 
-const EAVE_PAD_X = 6;
+const EAVE_PAD_X = 10;
 const DOOR_TRIGGER_OFFSET_Y = 8;
 
 export function is_house_tile_solid(houses: readonly HouseDefinition[], col: number, row: number): boolean {
