@@ -1,6 +1,6 @@
 import { hash_pixel } from "./biome-field.ts";
 import { BIOME_LIST, type BiomeDefinition } from "./biomes.ts";
-import { get_house_door_pos, is_house_tile_solid } from "./houses.ts";
+import { get_house_door_pos, is_house_tile_solid, TRIM_PALETTES } from "./houses.ts";
 import { TILE, type GameMap, type TreeDefinition } from "./maps.ts";
 import type { GroundSurface } from "./tile-maker.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
@@ -177,8 +177,17 @@ export function draw_home_ambient(
       const door_x = Math.round(door_pos.x);
       const door_y = Math.round(door_pos.y * PROJECTION_Y);
       const dist = Math.hypot(player.x - door_pos.x, player.y - door_pos.y);
-      context.fillStyle = "rgba(255, 224, 140, 0.25)";
+      const beam = TRIM_PALETTES[house.trim_palette].beam;
+      // Wooden doorstep slab matching the house's timber trim palette
+      context.fillStyle = beam[0];
       context.fillRect(door_x - 18, door_y - 4, 36, 8);
+      context.fillStyle = beam[1];
+      context.fillRect(door_x - 17, door_y - 3, 34, 6);
+      context.fillStyle = beam[2];
+      context.fillRect(door_x - 17, door_y - 3, 34, 1);
+      context.fillStyle = beam[0];
+      context.fillRect(door_x - 6, door_y - 3, 1, 6);
+      context.fillRect(door_x + 6, door_y - 3, 1, 6);
       if (dist < 72) {
         context.fillStyle = "#ffe599";
         context.font = "bold 11px ui-monospace, monospace";
