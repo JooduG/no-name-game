@@ -1,5 +1,14 @@
 import { fbm2, hash_pixel } from "./biome-field.ts";
-import { get_house_dimensions, ROOF_PALETTES, TRIM_PALETTES, WALL_PALETTES, type HouseDefinition, type HouseDimensions } from "./houses.ts";
+import {
+  get_house_dimensions,
+  resolve_house_wood_palette,
+  ROOF_PALETTES,
+  TRIM_PALETTES,
+  WALL_PALETTES,
+  type HouseDefinition,
+  type HouseDimensions,
+} from "./houses.ts";
+import { get_wood_palette, type WoodPaletteKey } from "./wood-palette.ts";
 import { TILE_SIZE } from "./world.ts";
 
 type Rgb = readonly [number, number, number];
@@ -111,8 +120,7 @@ function paint_beam(data: Uint8ClampedArray, dims: HouseDimensions, rect: { x: n
   }
 }
 
-function paint_timber_framing(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
-  const beam_rgb = TRIM_PALETTES[house.trim_palette].beam.map(parse_hex);
+function paint_timber_framing(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, beam_rgb: Rgb[]): void {
   const x0 = dims.eave_pad_x;
   const x1 = x0 + dims.width_px;
   const y0 = dims.roof_h;
@@ -146,10 +154,9 @@ function paint_timber_framing(data: Uint8ClampedArray, house: HouseDefinition, d
   }
 }
 
-function paint_arched_doorway(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
+function paint_arched_doorway(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, beam_rgb: Rgb[]): void {
   if (!house.door) return;
   const trim = TRIM_PALETTES[house.trim_palette];
-  const beam_rgb = trim.beam.map(parse_hex);
   const plinth_rgb = trim.plinth.map(parse_hex);
   const iron_rgb = parse_hex("#2d3138");
 
@@ -208,22 +215,46 @@ function paint_arched_doorway(data: Uint8ClampedArray, house: HouseDefinition, d
   fill_rect(data, buf, { x: door_cx - 17, y: dims.total_h - 1, w: 34, h: 1 }, plinth_rgb[0]);
 }
 
-function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, seed: number): void {
+/**
+ * Samples vertical hanging straw clumps of irregular width and length with
+ * darker shadow gaps between clumps and at tips (no flat horizontal courses).
+ */
+function sample_thatch_straw(x: number, y: number, thatch_rgb: Rgb[], seed: number): Rgb {
+  const clump_salt = (211 + seed) | 0;
+  const phase_salt = (223 + seed) | 0;
+  const strand_salt = (229 + seed) | 0;
+
+  // Variable-width vertical clumps via coarse column hash + sub-clump split
+  const coarse = Math.floor(x / 5);
+  const split = hash_pixel(coarse, 0, clump_salt) > 0.5 ? 2 : 3;
+  const clump_id = coarse * 2 + (x % 5 >= split ? 1 : 0);
+  const clump_edge = x % 5 === 0 || x % 5 === split;
+
+  // Irregular staggered clump length (10..17px) and vertical phase offset
+  const clump_len = 10 + Math.floor(hash_pixel(clump_id, 1, phase_salt) * 8);
+  const clump_phase = Math.floor(hash_pixel(clump_id, 2, phase_salt) * clump_len);
+  const ly = (y + clump_phase) % clump_len;
+  const strand = hash_pixel(x, Math.floor((y + clump_phase) / 4), strand_salt);
+  const tip_shadow = ly >= clump_len - 2 || (ly === clump_len - 3 && hash_pixel(x, clump_id, clump_salt) < 0.4);
+
+  if (tip_shadow) return thatch_rgb[0];
+  if (clump_edge && hash_pixel(x, y, strand_salt) < 0.65) return thatch_rgb[0];
+  if (ly <= 1 && strand > 0.45) return thatch_rgb[3];
+  if (strand > 0.72) return thatch_rgb[3];
+  if (strand > 0.34) return thatch_rgb[2];
+  return thatch_rgb[1];
+}
+
+function paint_slope_back_roof(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, seed: number, ridge_rgb: Rgb[]): void {
   const thatch_rgb = ROOF_PALETTES[house.roof_palette].palette.map(parse_hex);
-  const ridge_rgb = TRIM_PALETTES[house.trim_palette].beam.map(parse_hex);
-  const course_h = 8;
-  const bundle_salt = (211 + seed) | 0;
-  const notch_salt = (223 + seed) | 0;
-  const seam_salt = (229 + seed) | 0;
+  const eave_salt = (241 + seed) | 0;
 
   for (let y = 0; y < dims.roof_h; y += 1) {
-    // Slight stepped cottage slope narrowing toward the top ridge (no side walls)
     const dist_from_eave = dims.roof_h - 1 - y;
     const slope_inset = Math.floor(dist_from_eave / 8);
     const x0 = slope_inset;
     const x1 = dims.canvas_w - slope_inset;
 
-    // Ridge beam cap along the top 5px
     if (y < 5) {
       const rgb = y === 0 ? ridge_rgb[3] : y === 4 ? ridge_rgb[0] : ridge_rgb[2];
       for (let x = x0; x < x1; x += 1) {
@@ -232,53 +263,133 @@ function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, di
       continue;
     }
 
-    const course_idx = Math.floor(y / course_h);
-    const ly = y % course_h;
-    const is_bottom_eave = y >= dims.roof_h - 2;
-
     for (let x = x0; x < x1; x += 1) {
-      const bundle = hash_pixel(Math.floor(x / 2), course_idx, bundle_salt);
-      const notch = (x % 4 === 0 || x % 5 === 0) && hash_pixel(x, course_idx, notch_salt) < 0.45;
+      // Ragged 1..4px uneven bottom eave edge
+      const eave_drop = Math.floor(hash_pixel(Math.floor(x / 2), 0, eave_salt) * 4);
+      if (y > dims.roof_h - 1 - eave_drop) continue;
+
       const is_outer_edge = x === x0 || x === x1 - 1;
-
-      // Notched bottom overhang silhouette
-      if (y === dims.roof_h - 1 && notch) continue;
-
-      let rgb: Rgb;
-      if (is_outer_edge || ly === course_h - 1 || (ly === course_h - 2 && notch) || is_bottom_eave) {
-        rgb = thatch_rgb[0];
-      } else if (ly <= 1 && bundle > 0.55) {
-        rgb = thatch_rgb[3];
-      } else if (bundle > 0.68) {
-        rgb = thatch_rgb[3];
-      } else if (bundle > 0.3) {
-        rgb = thatch_rgb[2];
-      } else {
-        rgb = thatch_rgb[1];
-      }
-
-      // Subtle dark vertical straw seam between bundles
-      if (x % 3 === 0 && hash_pixel(x, y, seam_salt) < 0.25 && ly > 2) {
-        rgb = thatch_rgb[0];
-      }
-
+      const is_eave_tip = y === dims.roof_h - 1 - eave_drop;
+      const rgb = is_outer_edge || is_eave_tip ? thatch_rgb[0] : sample_thatch_straw(x, y, thatch_rgb, seed);
       write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
     }
   }
 }
 
-export function rasterize_house_pixels(house: HouseDefinition, tile_h: number): { data: Uint8ClampedArray; width: number; height: number } {
+function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, seed: number, beam_rgb: Rgb[]): void {
+  const thatch_rgb = ROOF_PALETTES[house.roof_palette].palette.map(parse_hex);
+  const wall_def = WALL_PALETTES[house.wall_palette];
+  const wall_rgb = wall_def.palette.map(parse_hex);
+  const weave_rgb = parse_hex(wall_def.weave_color);
+  const seed_ox = (seed & 0x3ff) * 1.7;
+  const seed_oy = ((seed >>> 10) & 0x3ff) * 1.3;
+  const fbm_salt = 97 + (seed & 0xfff);
+  const weave_salt = (131 + seed) | 0;
+  const eave_salt = (257 + seed) | 0;
+
+  const cx = Math.floor(dims.canvas_w / 2);
+  const x0 = dims.eave_pad_x;
+  const x1 = x0 + dims.width_px;
+  const half_wall = dims.width_px / 2;
+  const gable_peak_y = Math.round(dims.roof_h * 0.3);
+  const gable_h = Math.max(1, dims.roof_h - gable_peak_y);
+  const collar_y = gable_peak_y + Math.round(gable_h * 0.56);
+
+  // 1. Sloping thatch wings descending left and right from the center ridge
+  for (let y = 0; y < dims.roof_h; y += 1) {
+    const dist_from_eave = dims.roof_h - 1 - y;
+    const wing_inset = Math.max(0, Math.floor((dist_from_eave - 8) / 4));
+    const lx0 = Math.max(0, Math.min(cx - 8, wing_inset));
+    const rx1 = Math.min(dims.canvas_w - 1, Math.max(cx + 8, dims.canvas_w - 1 - wing_inset));
+
+    for (let x = lx0; x <= rx1; x += 1) {
+      const eave_drop = Math.floor(hash_pixel(Math.floor(x / 2), 0, eave_salt) * 4);
+      if (y > dims.roof_h - 1 - eave_drop) continue;
+
+      const is_outer = x === lx0 || x === rx1 || y === dims.roof_h - 1 - eave_drop;
+      const is_ridge = y <= gable_peak_y + 2 && Math.abs(x - cx) <= 2;
+      let rgb: Rgb;
+      if (is_ridge) {
+        rgb = x === cx ? beam_rgb[3] : Math.abs(x - cx) === 2 ? beam_rgb[0] : beam_rgb[2];
+      } else if (is_outer) {
+        rgb = thatch_rgb[0];
+      } else {
+        rgb = sample_thatch_straw(x, y, thatch_rgb, seed);
+      }
+      write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+    }
+  }
+
+  // 2. Triangular cream-plaster gable wall + king-post & bargeboard timber trim
+  for (let y = gable_peak_y; y < dims.roof_h; y += 1) {
+    const t = (y - gable_peak_y) / gable_h;
+    const span = Math.round(t * half_wall);
+    const gx0 = Math.max(x0, cx - span);
+    const gx1 = Math.min(x1 - 1, cx + span);
+
+    for (let x = gx0; x <= gx1; x += 1) {
+      const dist_edge = Math.min(x - gx0, gx1 - x);
+      const is_bargeboard = dist_edge < 5;
+      const is_king_post = Math.abs(x - cx) <= 2;
+      const is_collar = y >= collar_y && y < collar_y + 4;
+
+      if (is_bargeboard) {
+        const rgb = dist_edge === 0 ? beam_rgb[0] : dist_edge === 4 ? beam_rgb[0] : dist_edge === 1 ? beam_rgb[2] : beam_rgb[1];
+        write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+        continue;
+      }
+      if (is_king_post) {
+        const rgb = x === cx - 2 ? beam_rgb[2] : x === cx + 2 ? beam_rgb[0] : beam_rgb[1];
+        write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+        continue;
+      }
+      if (is_collar) {
+        const rgb = y === collar_y ? beam_rgb[2] : y === collar_y + 3 ? beam_rgb[0] : beam_rgb[1];
+        write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+        continue;
+      }
+
+      const mottle = fbm2((x + seed_ox) * 0.06, (y + seed_oy) * 0.06, fbm_salt);
+      let rgb = wall_rgb[1];
+      if (mottle > 0.28) rgb = wall_rgb[3];
+      else if (mottle > 0.05) rgb = wall_rgb[2];
+      else if (mottle < -0.25) rgb = wall_rgb[0];
+
+      const row = Math.floor(y / 3);
+      const stagger = (row & 1) * 4;
+      if (y % 3 === 0 && (x + stagger) % 8 < 3 && hash_pixel(x, row, weave_salt) < 0.35) {
+        rgb = weave_rgb;
+      }
+      if (dist_edge < 7) {
+        rgb = wall_rgb[0];
+      }
+      write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+    }
+  }
+}
+
+export function rasterize_house_pixels(
+  house: HouseDefinition,
+  tile_h: number,
+  map_wood_palette?: WoodPaletteKey,
+): { data: Uint8ClampedArray; width: number; height: number } {
   const dims = get_house_dimensions(house, tile_h);
   const seed = house_seed(house);
+  const wood_key = resolve_house_wood_palette(house, map_wood_palette);
+  const beam_rgb = get_wood_palette(wood_key).map(parse_hex);
   const data = new Uint8ClampedArray(dims.canvas_w * dims.canvas_h * 4);
   paint_plaster_wall(data, house, dims, seed);
-  paint_timber_framing(data, house, dims);
-  paint_arched_doorway(data, house, dims);
-  paint_thatched_roof(data, house, dims, seed);
+  paint_timber_framing(data, house, dims, beam_rgb);
+  paint_arched_doorway(data, house, dims, beam_rgb);
+  if (house.roof_shape === "gable_front") {
+    paint_gable_front_roof(data, house, dims, seed, beam_rgb);
+  } else {
+    paint_slope_back_roof(data, house, dims, seed, beam_rgb);
+  }
   return { data, width: dims.canvas_w, height: dims.canvas_h };
 }
 
-function cache_key(house: HouseDefinition, tile_h: number): string {
+function cache_key(house: HouseDefinition, tile_h: number, map_wood_palette?: WoodPaletteKey): string {
   return [
     house.id,
     house.col,
@@ -287,16 +398,18 @@ function cache_key(house: HouseDefinition, tile_h: number): string {
     house.depth_tiles,
     house.wall_height_tiles,
     house.roof_height_tiles,
+    house.roof_shape ?? "slope_back",
     house.wall_palette,
     house.roof_palette,
     house.trim_palette,
+    resolve_house_wood_palette(house, map_wood_palette),
     house.door ? `${house.door.col_offset}:${house.door.radius}` : "none",
     tile_h,
   ].join("|");
 }
 
-export function get_house_surface(house: HouseDefinition, tile_h: number): HouseSurface {
-  const key = cache_key(house, tile_h);
+export function get_house_surface(house: HouseDefinition, tile_h: number, map_wood_palette?: WoodPaletteKey): HouseSurface {
+  const key = cache_key(house, tile_h, map_wood_palette);
   const cached = house_cache.get(key);
   if (cached) return cached;
 
@@ -307,7 +420,7 @@ export function get_house_surface(house: HouseDefinition, tile_h: number): House
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Failed to acquire 2D canvas context for house surface");
 
-  const { data, width, height } = rasterize_house_pixels(house, tile_h);
+  const { data, width, height } = rasterize_house_pixels(house, tile_h, map_wood_palette);
   const image_data = new ImageData(new Uint8ClampedArray(data), width, height);
   context.putImageData(image_data, 0, 0);
 

@@ -287,11 +287,12 @@ const HOME_WATERMILL: HouseDefinition = {
   depth_tiles: 2,
   wall_height_tiles: 1.5,
   roof_height_tiles: 2.0,
+  roof_shape: "gable_front",
   wall_palette: "cream_plaster",
   roof_palette: "golden_thatch",
   trim_palette: "dark_oak",
   door: { col_offset: 1, radius: 30 },
-  attachments: [],
+  attachments: [{ kind: "water_wheel_mount", side: "west" }],
 };
 
 const HOME_DOOR_POS = get_house_door_pos(HOME_WATERMILL) ?? { x: 13.5 * TILE_SIZE, y: 7 * TILE_SIZE + 8 };

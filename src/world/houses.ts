@@ -49,6 +49,8 @@ export interface HouseAttachment {
   row_offset?: number;
 }
 
+export type RoofShape = "gable_front" | "slope_back";
+
 export interface HouseDefinition {
   id: string;
   col: number;
@@ -57,6 +59,7 @@ export interface HouseDefinition {
   depth_tiles: number;
   wall_height_tiles: number;
   roof_height_tiles: number;
+  roof_shape?: RoofShape;
   wall_palette: WallPaletteKey;
   roof_palette: RoofPaletteKey;
   trim_palette: TrimPaletteKey;

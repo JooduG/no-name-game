@@ -152,4 +152,14 @@ describe("data-driven houses and procedural house maker", () => {
     expect(HOME_MAP.portals[0].x).toBe(door_pos?.x);
     expect(HOME_MAP.portals[0].y).toBe(door_pos?.y);
   });
+
+  it("supports gable_front and slope_back roof shapes with water_wheel_mount reserved on west", () => {
+    const watermill = HOME_MAP.houses[0];
+    expect(watermill.roof_shape).toBe("gable_front");
+    expect(watermill.attachments).toContainEqual({ kind: "water_wheel_mount", side: "west" });
+
+    const gable = rasterize_house_pixels(watermill, TILE_H);
+    const slope_back = rasterize_house_pixels({ ...watermill, roof_shape: "slope_back" }, TILE_H);
+    expect(gable.data).not.toEqual(slope_back.data);
+  });
 });
