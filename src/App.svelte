@@ -1,18 +1,8 @@
 <script>
   import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
   import { WEAPON_LIST } from "./entities/weapons/index.js";
-  import {
-    cancel_attack_hold,
-    create_game_state,
-    cycle_rig_tunic,
-    drain_events,
-    release_attack_hold,
-    set_rig_weapon,
-    start_attack_hold,
-    toggle_slime,
-    update_aim,
-    update_game_state,
-  } from "./game.js";
+  import { cancel_attack_hold, release_attack_hold, start_attack_hold, update_game_state } from "./game.js";
+  import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim } from "./game_state.js";
   import { load_game_sprites, render_game } from "./render.js";
   import {
     destroy_audio,

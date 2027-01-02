@@ -22,19 +22,8 @@ const CHARGE_ACTIVE_DURATION = CHARGE_ATTACK.active.duration;
 const CHARGE_RECOVERY_DURATION = CHARGE_ATTACK.recovery.duration;
 const CHARGE_ACTIVE_MOVE_SPEED_SCALE = CHARGE_ATTACK.active.move_speed_scale;
 const CHARGE_RECOVERY_MOVE_SPEED_SCALE = CHARGE_ATTACK.recovery.move_speed_scale;
-import {
-  compute_movement_vector,
-  create_game_state,
-  cycle_rig_tunic,
-  drain_events,
-  release_attack_hold,
-  set_rig_weapon,
-  start_attack_hold,
-  start_swing,
-  toggle_slime,
-  update_aim,
-  update_game_state,
-} from "./game.js";
+import { release_attack_hold, start_attack_hold, start_swing, update_game_state } from "./game.js";
+import { compute_movement_vector, create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim } from "./game_state.js";
 import { is_muted, set_muted, toggle_mute } from "./sound.js";
 import { build_biome_buffer, is_water_tile, value_noise_2d } from "./world/biome_field.js";
 import { BIOMES, BIOME_LIST } from "./world/biomes.js";
