@@ -1,8 +1,8 @@
 import { is_water_tile } from "./biome-field.ts";
 import { get_house_surface } from "./house-maker.ts";
-import type { HouseDefinition, HouseRowSlice } from "./houses.ts";
+import { is_behind_house_roof, TRIM_PALETTES, type HouseDefinition, type HouseRowSlice } from "./houses.ts";
 import type { FurnitureDefinition, GameMap } from "./maps.ts";
-import { PROJECTION_Y, TILE_SIZE, type WorldSprites } from "./world.ts";
+import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
 
 export interface TileCell {
   c: number;
@@ -96,7 +96,44 @@ export function draw_interior_details(context: CanvasRenderingContext2D, tile_h:
   context.textAlign = "left";
 }
 
-export function draw_house_slice(context: CanvasRenderingContext2D, house: HouseDefinition, slice: HouseRowSlice, tile_h: number): void {
+function draw_house_foundation_footprint(context: CanvasRenderingContext2D, house: HouseDefinition, tile_h: number): void {
+  const plinth = TRIM_PALETTES[house.trim_palette].plinth;
+  const x = house.col * TILE_SIZE;
+  const y = house.row * tile_h;
+  const w = house.width_tiles * TILE_SIZE;
+  const h = house.depth_tiles * tile_h;
+
+  // Stone body matching the house plinth palette
+  context.fillStyle = plinth[1];
+  context.fillRect(x, y, w, h);
+
+  // Subtle coursed stone mortar lines
+  context.fillStyle = plinth[0];
+  for (let ry = 8; ry < h; ry += 8) {
+    context.fillRect(x, y + ry, w, 1);
+    const stagger = (Math.floor(ry / 8) & 1) * 12;
+    for (let rx = stagger; rx < w; rx += 24) {
+      context.fillRect(x + rx, y + ry - 8, 1, 8);
+    }
+  }
+
+  // Crisp north back-wall border + top bevel so the collision edge is unmistakable
+  context.fillStyle = plinth[0];
+  context.fillRect(x, y, w, 2);
+  context.fillStyle = plinth[2];
+  context.fillRect(x + 2, y + 2, w - 4, 2);
+  context.fillStyle = plinth[0];
+  context.fillRect(x, y, 2, h);
+  context.fillRect(x + w - 2, y, 2, h);
+}
+
+export function draw_house_slice(
+  context: CanvasRenderingContext2D,
+  house: HouseDefinition,
+  slice: HouseRowSlice,
+  tile_h: number,
+  player: Point | null | undefined,
+): void {
   const surface = get_house_surface(house, tile_h);
   const { dims } = surface;
 
@@ -107,8 +144,17 @@ export function draw_house_slice(context: CanvasRenderingContext2D, house: House
     context.fillRect(dims.draw_x + dims.eave_pad_x + 2, dims.base_sy - 1, dims.width_px - 4, 6);
     context.fillStyle = "rgba(10, 12, 16, 0.16)";
     context.fillRect(dims.draw_x + dims.eave_pad_x + 4, dims.base_sy + 5, dims.width_px - 8, 2);
+    context.drawImage(surface.canvas, 0, slice.src_y, dims.canvas_w, slice.src_h, dims.draw_x, dims.draw_y + slice.src_y, dims.canvas_w, slice.src_h);
+    return;
   }
+
+  const behind = is_behind_house_roof(house, player, tile_h);
+  if (behind) {
+    draw_house_foundation_footprint(context, house, tile_h);
+  }
+  context.globalAlpha = behind ? 0.5 : 1;
   context.drawImage(surface.canvas, 0, slice.src_y, dims.canvas_w, slice.src_h, dims.draw_x, dims.draw_y + slice.src_y, dims.canvas_w, slice.src_h);
+  context.globalAlpha = 1;
 }
 
 export function draw_furniture_item(context: CanvasRenderingContext2D, item: FurnitureDefinition, world_sprites: WorldSprites): void {

@@ -82,10 +82,6 @@ function draw_player_roof_silhouette(
   }
 
   context.imageSmoothingEnabled = false;
-  for (const house of occluding_houses) {
-    context.fillStyle = "rgba(22, 26, 36, 0.28)";
-    context.fillRect(house.col * TILE_SIZE, house.row * tile_h, house.width_tiles * TILE_SIZE, 2);
-  }
   context.globalAlpha = 0.6;
   context.drawImage(buffer, buf_left, buf_top);
   context.globalAlpha = 1;
@@ -379,7 +375,7 @@ export function render_game(context: CanvasRenderingContext2D, state: GameState,
       for (const slice of get_house_row_slices(house, tile_h)) {
         entities.push({
           y: slice.sort_y,
-          draw: () => draw_house_slice(context, house, slice, tile_h),
+          draw: () => draw_house_slice(context, house, slice, tile_h, state.player),
         });
       }
     }
