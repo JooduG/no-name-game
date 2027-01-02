@@ -127,11 +127,7 @@ function extract_anchors(map: GameMap, surface: WaterOverlaySurface, open_mask: 
   return anchors;
 }
 
-function extract_shore_bands(
-  map: GameMap,
-  surface: WaterOverlaySurface,
-  open_mask: Uint8Array,
-): { north_bands: ShoreBand[]; impact_shore: ShoreBand[] } {
+function extract_shore_bands(map: GameMap, surface: WaterOverlaySurface, open_mask: Uint8Array): { north_bands: ShoreBand[]; impact_shore: ShoreBand[] } {
   const { width, height, tile_h, water_mask, biome_buf } = surface;
   const grid: LiquidGrid = { water_mask, biome_buf, width, height };
   const north_bands: ShoreBand[] = [];

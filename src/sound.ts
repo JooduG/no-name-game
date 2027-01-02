@@ -65,7 +65,7 @@ export function is_muted(): boolean {
 }
 
 export function set_muted(value: boolean): boolean {
-  muted = Boolean(value);
+  muted = value;
   write_stored_mute(muted);
   if (audio_context && master_gain) {
     master_gain.gain.setValueAtTime(muted ? 0 : MASTER_VOLUME, audio_context.currentTime);

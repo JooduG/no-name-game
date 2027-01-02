@@ -74,10 +74,7 @@ function can_host_foliage(biome: BiomeDef | undefined): boolean {
   return !biome.isLiquid && biome.border_style !== "crisp";
 }
 
-function draw_grass_tuft(
-  context: CanvasRenderingContext2D,
-  tuft: { bx: number; by: number; biome: BiomeDef; seed: number; world_time: number },
-): void {
+function draw_grass_tuft(context: CanvasRenderingContext2D, tuft: { bx: number; by: number; biome: BiomeDef; seed: number; world_time: number }): void {
   const { bx, by, biome, seed, world_time } = tuft;
   const variant_idx = Math.floor(hash_pixel(seed, 1, 311) * GRASS_TUFT_VARIANTS.length);
   const sprite = GRASS_TUFT_VARIANTS[variant_idx];

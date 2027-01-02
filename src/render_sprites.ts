@@ -71,12 +71,29 @@ function make_tinted_canvas(image: HTMLImageElement, color: string): HTMLCanvasE
 }
 
 async function load_entity_sprites(entity: SlimeDef): Promise<SlimeSprites> {
-  const entries = await Promise.all(Object.entries(entity.sprites).map(async ([key, url]) => [key, await load_image(url)] as const));
-  const loaded = Object.fromEntries(entries) as unknown as SlimeSprites;
-  if (loaded.hurt) {
-    loaded.hurt_flash = make_white_silhouette(loaded.hurt);
-  }
-  return loaded;
+  const [idle, squash, hop, land, hurt, telegraph, lunge, back, death] = await Promise.all([
+    load_image(entity.sprites.idle),
+    load_image(entity.sprites.squash),
+    load_image(entity.sprites.hop),
+    load_image(entity.sprites.land),
+    load_image(entity.sprites.hurt),
+    load_image(entity.sprites.telegraph),
+    load_image(entity.sprites.lunge),
+    load_image(entity.sprites.back),
+    load_image(entity.sprites.death),
+  ]);
+  return {
+    idle,
+    squash,
+    hop,
+    land,
+    hurt,
+    hurt_flash: make_white_silhouette(hurt),
+    telegraph,
+    lunge,
+    back,
+    death,
+  };
 }
 
 async function load_rig_sprites(player_def: CharacterDef): Promise<RigSprites> {
@@ -99,9 +116,7 @@ async function load_rig_sprites(player_def: CharacterDef): Promise<RigSprites> {
   return loaded;
 }
 
-async function load_weapon_sprites(
-  weapons: WeaponDef[],
-): Promise<{ sprites: Record<string, HTMLImageElement>; flashes: Record<string, HTMLCanvasElement> }> {
+async function load_weapon_sprites(weapons: WeaponDef[]): Promise<{ sprites: Record<string, HTMLImageElement>; flashes: Record<string, HTMLCanvasElement> }> {
   const sprites: Record<string, HTMLImageElement> = {};
   const flashes: Record<string, HTMLCanvasElement> = {};
   await Promise.all(

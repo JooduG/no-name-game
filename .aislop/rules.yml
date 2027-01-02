@@ -5,54 +5,54 @@
 rules:
   - name: combat-no-entities
     type: forbid_import_from_path
-    from: "src/combat.js"
+    from: "src/combat.ts"
     forbid: "src/entities/**"
     severity: error
 
   - name: combat-no-render
     type: forbid_import_from_path
-    from: "src/combat.js"
-    forbid: "src/render*.js"
+    from: "src/combat.ts"
+    forbid: "src/render*.ts"
     severity: error
 
   - name: combat-no-world-render
     type: forbid_import_from_path
-    from: "src/combat.js"
-    forbid: "src/world/render_*.js"
+    from: "src/combat.ts"
+    forbid: "src/world/render_*.ts"
     severity: error
 
   - name: combat-no-sound
     type: forbid_import_from_path
-    from: "src/combat.js"
-    forbid: "src/sound.js"
+    from: "src/combat.ts"
+    forbid: "src/sound.ts"
     severity: error
 
   - name: entities-no-render
     type: forbid_import_from_path
     from: "src/entities/**"
-    forbid: "src/render*.js"
+    forbid: "src/render*.ts"
     severity: error
 
   - name: entities-no-world-render
     type: forbid_import_from_path
     from: "src/entities/**"
-    forbid: "src/world/render_*.js"
+    forbid: "src/world/render_*.ts"
     severity: error
 
   - name: entities-no-sound
     type: forbid_import_from_path
     from: "src/entities/**"
-    forbid: "src/sound.js"
+    forbid: "src/sound.ts"
     severity: error
 
   - name: render-no-game
     type: forbid_import_from_path
-    from: "src/render*.js"
-    forbid: "src/game*.js"
+    from: "src/render*.ts"
+    forbid: "src/game*.ts"
     severity: error
 
   - name: world-render-no-game
     type: forbid_import_from_path
-    from: "src/world/render_*.js"
-    forbid: "src/game*.js"
+    from: "src/world/render_*.ts"
+    forbid: "src/game*.ts"
     severity: error

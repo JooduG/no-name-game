@@ -257,11 +257,7 @@ function compute_move_speed_scale(
   return 1;
 }
 
-function resolve_combat_hits(
-  state: GameState,
-  basic_ability: SlashAbility | ShotAbility | null,
-  charge_ability: SpinAbility | VolleyAbility | null,
-): void {
+function resolve_combat_hits(state: GameState, basic_ability: SlashAbility | ShotAbility | null, charge_ability: SpinAbility | VolleyAbility | null): void {
   const prev_dummy_hits = state.dummy.hit_count;
   const prev_slime_hits = state.slime.hit_count;
   const prev_slime_hp = state.slime.hp;
