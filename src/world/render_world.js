@@ -155,6 +155,44 @@ function draw_tile_cell(context, map, cell, world_sprites, world_time) {
   }
 }
 
+function draw_pixel_bush(context, bx, by, seed) {
+  const shift = (seed % 3) - 1;
+  const x = Math.round(bx);
+  const y = Math.round(by);
+
+  // Pixel-stepped ground shadow
+  context.fillStyle = "#1d4f28";
+  context.fillRect(x - 8, y + 3, 16, 2);
+  context.fillRect(x - 6, y + 5, 12, 1);
+
+  // Deep shade silhouette (3 pixel-stepped rows forming organic shrub lobes)
+  context.fillStyle = "#2d6b38";
+  context.fillRect(x - 9, y - 1, 18, 4);
+  context.fillRect(x - 7, y - 4, 14, 3);
+  context.fillRect(x - 5 + shift, y - 6, 10, 2);
+
+  // Darker mid-tone leaf body
+  context.fillStyle = "#3e8234";
+  context.fillRect(x - 8, y - 2, 15, 3);
+  context.fillRect(x - 6, y - 4, 11, 2);
+  context.fillRect(x - 4 + shift, y - 6, 8, 2);
+
+  // Base green lit crown clusters
+  context.fillStyle = "#4f9b3d";
+  context.fillRect(x - 6, y - 3, 5, 2);
+  context.fillRect(x - 1 + shift, y - 5, 5, 2);
+  context.fillRect(x + 2, y - 2, 4, 2);
+
+  // Lighter green top-left highlights + occasional accent pixel
+  context.fillStyle = "#66b54c";
+  context.fillRect(x - 5, y - 3, 2, 1);
+  context.fillRect(x + shift, y - 5, 2, 1);
+  if (seed % 2 === 0) {
+    context.fillStyle = "#8ec957";
+    context.fillRect(x - 1 + shift, y - 5, 1, 1);
+  }
+}
+
 function draw_home_ambient(context, map, tile_h, player) {
   for (let r = 2; r < map.rows - 1; r += 1) {
     for (let c = 1; c < map.cols - 2; c += 1) {
@@ -164,23 +202,16 @@ function draw_home_ambient(context, map, tile_h, player) {
       if (hash === 0 || hash === 5) {
         const fx = c * TILE_SIZE + 14 + ((hash * 7) % 30);
         const fy = r * tile_h + 10 + ((hash * 11) % 24);
-        context.fillStyle = hash === 0 ? "#f2e088" : "#e892a8";
-        context.fillRect(fx, fy, 4, 4);
-        context.fillStyle = "#ffffff";
-        context.fillRect(fx + 1, fy + 1, 2, 2);
+        context.fillStyle = "#2d6a3b";
+        context.fillRect(fx, fy + 3, 3, 1);
+        context.fillStyle = hash === 0 ? "#d4b86a" : "#c97b8e";
+        context.fillRect(fx, fy, 3, 3);
+        context.fillStyle = "#e0d9b8";
+        context.fillRect(fx + 1, fy + 1, 1, 1);
       } else if (hash === 9 || hash === 12) {
         const bx = c * TILE_SIZE + 22;
         const by = r * tile_h + 18;
-        context.fillStyle = "#1d4f28";
-        context.beginPath();
-        context.ellipse(bx, by + 3, 10, 5, 0, 0, Math.PI * 2);
-        context.fill();
-        context.fillStyle = "#2d7a36";
-        context.beginPath();
-        context.ellipse(bx, by, 9, 6, 0, 0, Math.PI * 2);
-        context.fill();
-        context.fillStyle = "#48a346";
-        context.fillRect(bx - 4, by - 3, 4, 3);
+        draw_pixel_bush(context, bx, by, r * 31 + c * 17);
       }
     }
   }

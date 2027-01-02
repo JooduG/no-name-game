@@ -36,7 +36,8 @@ import {
   update_game_state,
 } from "./game.js";
 import { is_muted, set_muted, toggle_mute } from "./sound.js";
-import { SURFACES, pick_surface_color } from "./world/tile_maker.js";
+import { HOME_MAP } from "./world/maps.js";
+import { BIOMES, build_biome_buffer, value_noise_2d } from "./world/tile_maker.js";
 import {
   CAMERA_ZOOM,
   FLOOR_TILE,
@@ -1060,47 +1061,32 @@ describe("mannequin paper doll rig", () => {
 });
 
 describe("procedural ground tile maker", () => {
-  it("defines meadow, forest, and dirt_path with 5 stops summing to 100", () => {
-    for (const key of ["meadow", "forest", "dirt_path"]) {
-      const surface = SURFACES[key];
-      expect(surface.stops).toHaveLength(5);
-      const total = surface.stops.reduce((sum, [, weight]) => sum + weight, 0);
-      expect(total).toBe(100);
+  it("defines dirt, meadow, and forest biomes with 4-color palettes and valid motif_density", () => {
+    for (const key of ["dirt", "meadow", "forest"]) {
+      const biome = BIOMES[key];
+      expect(biome.palette).toHaveLength(4);
+      expect(biome.motif_density).toBeGreaterThan(0);
+      expect(biome.motif_density).toBeLessThanOrEqual(1);
     }
   });
 
-  it("produces deterministic colors for identical world coordinates", () => {
+  it("computes deterministic smooth value noise within [-1, 1]", () => {
     for (let y = 0; y < 20; y += 1) {
       for (let x = 0; x < 20; x += 1) {
-        expect(pick_surface_color(SURFACES.meadow, x, y)).toEqual(pick_surface_color(SURFACES.meadow, x, y));
-        expect(pick_surface_color(SURFACES.forest, x, y)).toEqual(pick_surface_color(SURFACES.forest, x, y));
-        expect(pick_surface_color(SURFACES.dirt_path, x, y)).toEqual(pick_surface_color(SURFACES.dirt_path, x, y));
+        const a = value_noise_2d(x * 0.17, y * 0.19, 7);
+        const b = value_noise_2d(x * 0.17, y * 0.19, 7);
+        expect(a).toBe(b);
+        expect(a).toBeGreaterThanOrEqual(-1);
+        expect(a).toBeLessThanOrEqual(1);
       }
     }
   });
 
-  it("follows weighted dominant distributions across a 100x100 sample grid", () => {
-    const sample_dominant_ratio = (surface) => {
-      const dominant = pick_surface_color(surface, 0, 0);
-      const [dr, dg, db] = [
-        Number.parseInt(surface.stops[0][0].slice(1, 3), 16),
-        Number.parseInt(surface.stops[0][0].slice(3, 5), 16),
-        Number.parseInt(surface.stops[0][0].slice(5, 7), 16),
-      ];
-      expect(dominant).toHaveLength(3);
-      let hits = 0;
-      const total = 100 * 100;
-      for (let y = 0; y < 100; y += 1) {
-        for (let x = 0; x < 100; x += 1) {
-          const [r, g, b] = pick_surface_color(surface, x, y);
-          if (r === dr && g === dg && b === db) hits += 1;
-        }
-      }
-      return hits / total;
-    };
-
-    expect(sample_dominant_ratio(SURFACES.meadow)).toBeGreaterThan(0.45);
-    expect(sample_dominant_ratio(SURFACES.forest)).toBeGreaterThan(0.4);
-    expect(sample_dominant_ratio(SURFACES.dirt_path)).toBeGreaterThan(0.45);
+  it("produces an identical biome buffer across runs on HOME_MAP", () => {
+    const tile_h = Math.round(64 * PROJECTION_Y);
+    const first = build_biome_buffer(HOME_MAP, tile_h);
+    const second = build_biome_buffer(HOME_MAP, tile_h);
+    expect(first.biome_buf.length).toBe(HOME_MAP.cols * 64 * HOME_MAP.rows * tile_h);
+    expect(first.biome_buf).toEqual(second.biome_buf);
   });
 });
