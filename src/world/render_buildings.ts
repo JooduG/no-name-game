@@ -1,5 +1,5 @@
 import { is_water_tile } from "./biome_field.ts";
-import type { FurnitureDef, GameMap, HouseDef } from "./maps.ts";
+import type { FurnitureDefinition, GameMap, HouseDefinition } from "./maps.ts";
 import { PROJECTION_Y, TILE_SIZE, type WorldSprites } from "./world.ts";
 
 export interface TileCell {
@@ -94,7 +94,7 @@ export function draw_interior_details(context: CanvasRenderingContext2D, tile_h:
   context.textAlign = "left";
 }
 
-export function draw_house_and_wheel(context: CanvasRenderingContext2D, house: HouseDef, world_sprites: WorldSprites, world_time: number): void {
+export function draw_house_and_wheel(context: CanvasRenderingContext2D, house: HouseDefinition, world_sprites: WorldSprites, world_time: number): void {
   const foot_x = Math.round(house.x);
   const foot_y = Math.round(house.y * PROJECTION_Y);
   const w = house.width;
@@ -131,7 +131,7 @@ export function draw_house_and_wheel(context: CanvasRenderingContext2D, house: H
   }
 }
 
-export function draw_furniture_item(context: CanvasRenderingContext2D, item: FurnitureDef, world_sprites: WorldSprites): void {
+export function draw_furniture_item(context: CanvasRenderingContext2D, item: FurnitureDefinition, world_sprites: WorldSprites): void {
   const foot_x = Math.round(item.x);
   const foot_y = Math.round(item.y * PROJECTION_Y);
   const sprite = world_sprites[item.kind];

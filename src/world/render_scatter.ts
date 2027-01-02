@@ -1,8 +1,8 @@
 import { hash_pixel } from "./biome_field.ts";
 import { BIOME_LIST, type BiomeDefinition } from "./biomes.ts";
-import { TILE, type GameMap, type TreeDef } from "./maps.ts";
+import { TILE, type GameMap, type TreeDefinition } from "./maps.ts";
 import type { GroundSurface } from "./tile_maker.ts";
-import { PROJECTION_Y, TILE_SIZE, type Vec2, type WorldSprites } from "./world.ts";
+import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
 
 // Set to 0 if you prefer completely static grass tufts.
 const GRASS_SWAY_FPS = 2;
@@ -120,7 +120,7 @@ export function draw_home_ambient(
   context: CanvasRenderingContext2D,
   map: GameMap,
   surface: GroundSurface,
-  state: { tile_h: number; world_time: number; player: Vec2 | null | undefined },
+  state: { tile_h: number; world_time: number; player: Point | null | undefined },
 ): void {
   const { tile_h, world_time, player } = state;
 
@@ -186,7 +186,7 @@ export function draw_home_ambient(
   }
 }
 
-export function draw_tree(context: CanvasRenderingContext2D, tree: TreeDef, world_sprites: WorldSprites): void {
+export function draw_tree(context: CanvasRenderingContext2D, tree: TreeDefinition, world_sprites: WorldSprites): void {
   const foot_x = Math.round(tree.x);
   const foot_y = Math.round(tree.y * PROJECTION_Y);
   const sprite = tree.kind === "pine" ? world_sprites.tree_pine : world_sprites.tree_oak;

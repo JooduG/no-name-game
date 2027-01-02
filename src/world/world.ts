@@ -18,12 +18,12 @@ export const ROOM_WORLD_HEIGHT = ROOM_ROWS * TILE_SIZE;
 export const ROOM_SCREEN_HEIGHT = ROOM_WORLD_HEIGHT * PROJECTION_Y;
 export const WALL_HEIGHT = 64;
 
-export interface Vec2 {
+export interface Point {
   x: number;
   y: number;
 }
 
-export interface Bounds {
+interface Bounds {
   width: number;
   height: number;
 }
@@ -46,10 +46,10 @@ export const WORLD_TILES = {
   watermill_house: watermill_house_url,
 };
 
-export type WorldTileKey = keyof typeof WORLD_TILES;
+type WorldTileKey = keyof typeof WORLD_TILES;
 export type WorldSprites = Record<WorldTileKey, HTMLImageElement>;
 
-export function clamp_to_room(entity: Vec2, radius: Vec2, bounds: Bounds | null = null): void {
+export function clamp_to_room(entity: Point, radius: Point, bounds: Bounds | null = null): void {
   const width = bounds?.width ?? ROOM_WORLD_WIDTH;
   const height = bounds?.height ?? ROOM_WORLD_HEIGHT;
   entity.x = Math.min(Math.max(entity.x, radius.x), width - radius.x);
@@ -57,7 +57,7 @@ export function clamp_to_room(entity: Vec2, radius: Vec2, bounds: Bounds | null 
 }
 
 export function compute_camera(
-  player: Vec2,
+  player: Point,
   viewport_width: number,
   viewport_height: number,
   zoom = CAMERA_ZOOM,
@@ -77,7 +77,7 @@ export function compute_camera(
   return { x, y, zoom, viewport_width, viewport_height };
 }
 
-export function client_to_world(client_x: number, client_y: number, rect: Pick<DOMRect, "left" | "top" | "width" | "height">, camera: Camera): Vec2 {
+export function client_to_world(client_x: number, client_y: number, rect: Pick<DOMRect, "left" | "top" | "width" | "height">, camera: Camera): Point {
   const scale_x = rect.width > 0 ? camera.viewport_width / rect.width : 1;
   const scale_y = rect.height > 0 ? camera.viewport_height / rect.height : 1;
   const canvas_x = (client_x - rect.left) * scale_x;

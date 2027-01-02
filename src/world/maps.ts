@@ -1,4 +1,4 @@
-import { TILE_SIZE, type Vec2 } from "./world.ts";
+import { TILE_SIZE, type Point } from "./world.ts";
 
 // Tile codes
 export const TILE = {
@@ -13,22 +13,22 @@ export const TILE = {
   SHALLOW_WATER: 8,
 } as const;
 
-export type TileCode = (typeof TILE)[keyof typeof TILE];
+type TileCode = (typeof TILE)[keyof typeof TILE];
 
-export interface WaterFlow {
+interface WaterFlow {
   readonly flowX: number;
   readonly flowY: number;
   readonly sway: number;
 }
 
-export interface Rect {
+interface Rectangle {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export interface Portal {
+interface Portal {
   x: number;
   y: number;
   radius: number;
@@ -37,30 +37,30 @@ export interface Portal {
   target_y: number;
 }
 
-export interface HouseDef {
+export interface HouseDefinition {
   x: number;
   y: number;
   width: number;
   height: number;
-  collider: Rect;
+  collider: Rectangle;
   wheel_x: number;
   wheel_y: number;
   door: { x: number; y: number; radius: number };
-  exit_spawn: Vec2;
+  exit_spawn: Point;
 }
 
-export interface TreeDef {
+export interface TreeDefinition {
   kind: "pine" | "oak";
   x: number;
   y: number;
-  radius: Vec2;
+  radius: Point;
 }
 
-export interface FurnitureDef {
+export interface FurnitureDefinition {
   kind: "bed" | "table" | "millstone";
   x: number;
   y: number;
-  radius: Vec2;
+  radius: Point;
 }
 
 export interface GameMap {
@@ -72,12 +72,12 @@ export interface GameMap {
   height: number;
   grid: TileCode[][];
   get_water_flow?: (col: number, row: number) => WaterFlow;
-  trees: TreeDef[];
-  house: HouseDef | null;
-  furniture: FurnitureDef[];
-  spawn: Vec2;
-  dummy_pos: Vec2 | null;
-  slime_pos: Vec2 | null;
+  trees: TreeDefinition[];
+  house: HouseDefinition | null;
+  furniture: FurnitureDefinition[];
+  spawn: Point;
+  dummy_pos: Point | null;
+  slime_pos: Point | null;
   portals: Portal[];
 }
 
@@ -196,7 +196,7 @@ function build_home_grid(): TileCode[][] {
 }
 
 // Forest trees placed around the valley (avoiding river, path, bridge, house, clearings)
-function build_home_trees(): TreeDef[] {
+function build_home_trees(): TreeDefinition[] {
   const trees: Array<{ kind: "pine" | "oak"; col: number; row: number }> = [
     // North forest wall
     { kind: "pine", col: 0.5, row: 0.8 },
@@ -421,11 +421,11 @@ function is_diagonal_corner_passable(map: GameMap, x: number, y: number, col: nu
   return false;
 }
 
-function collides_with_rect(x: number, y: number, rx: number, ry: number, rect: Rect): boolean {
+function collides_with_rect(x: number, y: number, rx: number, ry: number, rect: Rectangle): boolean {
   return x + rx > rect.x && x - rx < rect.x + rect.width && y + ry > rect.y && y - ry < rect.y + rect.height;
 }
 
-function is_position_blocked(map: GameMap, x: number, y: number, radius: Vec2): boolean {
+function is_position_blocked(map: GameMap, x: number, y: number, radius: Point): boolean {
   const rx = radius.x;
   const ry = radius.y;
 
@@ -473,7 +473,7 @@ function is_position_blocked(map: GameMap, x: number, y: number, radius: Vec2): 
   return false;
 }
 
-export function move_with_collision(map: GameMap, entity: Vec2, dx: number, dy: number, radius: Vec2): void {
+export function move_with_collision(map: GameMap, entity: Point, dx: number, dy: number, radius: Point): void {
   const next_x = Math.min(Math.max(entity.x + dx, radius.x), map.width - radius.x);
   const next_y = Math.min(Math.max(entity.y + dy, radius.y), map.height - radius.y);
 

@@ -4,7 +4,7 @@ import { draw_home_ambient } from "./render_scatter.ts";
 import { draw_stepping_stone_layer } from "./stepping_stones.ts";
 import { get_ground_surface, type GroundSurface } from "./tile_maker.ts";
 import { draw_water_overlay } from "./water_overlay.ts";
-import { PROJECTION_Y, TILE_SIZE, type Camera, type Vec2, type WorldSprites } from "./world.ts";
+import { PROJECTION_Y, TILE_SIZE, type Camera, type Point, type WorldSprites } from "./world.ts";
 
 function draw_tile_cell(context: CanvasRenderingContext2D, map: GameMap, cell: TileCell, world_sprites: WorldSprites): void {
   const { c, r, tx, ty, tile_h } = cell;
@@ -25,7 +25,7 @@ export function draw_tile_map(
   map: GameMap,
   world_sprites: WorldSprites,
   world_time: number,
-  player: Vec2 | null | undefined,
+  player: Point | null | undefined,
   camera: Camera | null = null,
 ): void {
   const tile_h = Math.round(TILE_SIZE * PROJECTION_Y);
