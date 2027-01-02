@@ -1,10 +1,4 @@
-import floor_url from "./tiles/floor.png";
-import wall_url from "./tiles/wall.png";
-import water_url from "./tiles/water.png";
-import bridge_url from "./tiles/bridge.png";
-import stepping_stone_url from "./tiles/stepping_stone.png";
 import wood_floor_url from "./tiles/wood_floor.png";
-import stone_wall_url from "./tiles/stone_wall.png";
 import tree_oak_url from "./tiles/tree_oak.png";
 import tree_pine_url from "./tiles/tree_pine.png";
 import bed_url from "./tiles/bed.png";
@@ -24,15 +18,8 @@ export const ROOM_WORLD_HEIGHT = ROOM_ROWS * TILE_SIZE;
 export const ROOM_SCREEN_HEIGHT = ROOM_WORLD_HEIGHT * PROJECTION_Y;
 export const WALL_HEIGHT = 64;
 
-export const FLOOR_TILE = floor_url;
-export const WALL_TILE = wall_url;
-
 export const WORLD_TILES = {
-  water: water_url,
-  bridge: bridge_url,
-  stepping_stone: stepping_stone_url,
   wood_floor: wood_floor_url,
-  stone_wall: stone_wall_url,
   tree_oak: tree_oak_url,
   tree_pine: tree_pine_url,
   bed: bed_url,

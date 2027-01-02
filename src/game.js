@@ -159,14 +159,13 @@ export function update_aim(state, world_x, world_y) {
   }
 }
 
-export function set_rig_weapon(state, weapon_id) {
-  if (!WEAPONS[weapon_id]) return false;
-  state.rig.weapon = weapon_id;
-  const charge_ability = get_active_charge_ability(state.rig);
+function reset_attack_state(state, charge_ability, reset_hit_targets = false) {
   state.swing.phase = "idle";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;
-  state.swing.hit_targets = new Set();
+  if (reset_hit_targets) {
+    state.swing.hit_targets = new Set();
+  }
   state.charge.phase = "idle";
   state.charge.hold_elapsed = 0;
   state.charge.elapsed = 0;
@@ -177,6 +176,12 @@ export function set_rig_weapon(state, weapon_id) {
   state.charge.release_radius = 0;
   state.charge.release_shot_count = 0;
   state.charge.has_hit = false;
+}
+
+export function set_rig_weapon(state, weapon_id) {
+  if (!WEAPONS[weapon_id]) return false;
+  state.rig.weapon = weapon_id;
+  reset_attack_state(state, get_active_charge_ability(state.rig), true);
   return true;
 }
 
@@ -378,19 +383,7 @@ function reset_combat_round(state) {
   player.walk_time = 0;
   player.walk_blend = 0;
   player.idle_time = 0;
-  state.swing.phase = "idle";
-  state.swing.elapsed = 0;
-  state.swing.has_hit = false;
-  state.charge.phase = "idle";
-  state.charge.hold_elapsed = 0;
-  state.charge.elapsed = 0;
-  state.charge.radius = charge_ability?.min_radius ?? 0;
-  state.charge.shot_count = 0;
-  state.charge.cooldown = 0;
-  state.charge.release_elapsed = 0;
-  state.charge.release_radius = 0;
-  state.charge.release_shot_count = 0;
-  state.charge.has_hit = false;
+  reset_attack_state(state, charge_ability);
   state.projectiles.length = 0;
 
   slime.x = SLIME_START_X;
@@ -438,39 +431,58 @@ function on_slime_damaged(state, prev_hp) {
   }
 }
 
+function advance_dead_slime(state, slime, player, delta) {
+  if (slime.death_timer > 0) {
+    slime.death_timer = Math.max(0, slime.death_timer - delta);
+  }
+  if (slime.respawn_timer <= 0) return;
+  slime.respawn_timer -= delta;
+  if (slime.respawn_timer > 0) return;
+
+  const corner = get_farthest_corner(player);
+  slime.level += 1;
+  slime.max_hp = get_slime_max_hp(slime.level, slime.def);
+  slime.hp = slime.max_hp;
+  slime.x = corner.x;
+  slime.y = corner.y;
+  slime.hit_count = 0;
+  slime.phase = "pause";
+  slime.phase_elapsed = 0;
+  slime.hop_height = 0;
+  slime.lunge_has_hit = false;
+  slime.death_timer = 0;
+  slime.respawn_timer = 0;
+  state.events.push({ type: "dummy_respawn" });
+}
+
+function apply_slime_lunge_hit(state, slime, player, lunge) {
+  slime.lunge_has_hit = true;
+  apply_hit(player, lunge.damage);
+  player.invuln_timer = PLAYER_INVULN_DURATION;
+  const kb_dx = player.x - slime.x;
+  const kb_dy = player.y - slime.y;
+  const kb_dist = Math.hypot(kb_dx, kb_dy);
+  const kb_ux = kb_dist > 0 ? kb_dx / kb_dist : Math.cos(slime.lunge_aim_angle);
+  const kb_uy = kb_dist > 0 ? kb_dy / kb_dist : Math.sin(slime.lunge_aim_angle);
+  player.x += kb_ux * lunge.knockback_distance;
+  player.y += kb_uy * lunge.knockback_distance;
+  clamp_to_room(player, player.def.radius);
+  state.events.push({ type: "player_hurt" });
+  if (player.hp === 0) {
+    reset_combat_round(state);
+    return true;
+  }
+  return false;
+}
+
 function advance_slime(state, delta) {
   const { slime, player } = state;
   if (!slime || !state.slime_enabled) return;
-  if (slime.flash_timer > 0) {
-    slime.flash_timer = Math.max(0, slime.flash_timer - delta);
-  }
-  if (slime.hurt_timer > 0) {
-    slime.hurt_timer = Math.max(0, slime.hurt_timer - delta);
-  }
+  if (slime.flash_timer > 0) slime.flash_timer = Math.max(0, slime.flash_timer - delta);
+  if (slime.hurt_timer > 0) slime.hurt_timer = Math.max(0, slime.hurt_timer - delta);
 
   if (slime.phase === "dead") {
-    if (slime.death_timer > 0) {
-      slime.death_timer = Math.max(0, slime.death_timer - delta);
-    }
-    if (slime.respawn_timer > 0) {
-      slime.respawn_timer -= delta;
-      if (slime.respawn_timer <= 0) {
-        const corner = get_farthest_corner(player);
-        slime.level += 1;
-        slime.max_hp = get_slime_max_hp(slime.level, slime.def);
-        slime.hp = slime.max_hp;
-        slime.x = corner.x;
-        slime.y = corner.y;
-        slime.hit_count = 0;
-        slime.phase = "pause";
-        slime.phase_elapsed = 0;
-        slime.hop_height = 0;
-        slime.lunge_has_hit = false;
-        slime.death_timer = 0;
-        slime.respawn_timer = 0;
-        state.events.push({ type: "dummy_respawn" });
-      }
-    }
+    advance_dead_slime(state, slime, player, delta);
     return;
   }
 
@@ -535,22 +547,7 @@ function advance_slime(state, delta) {
     slime.x += slime.lunge_vx * delta;
     slime.y += slime.lunge_vy * delta;
     if (!slime.lunge_has_hit && player.invuln_timer <= 0 && Math.hypot(player.x - slime.x, player.y - slime.y) <= lunge.hit_radius) {
-      slime.lunge_has_hit = true;
-      apply_hit(player, lunge.damage);
-      player.invuln_timer = PLAYER_INVULN_DURATION;
-      const kb_dx = player.x - slime.x;
-      const kb_dy = player.y - slime.y;
-      const kb_dist = Math.hypot(kb_dx, kb_dy);
-      const kb_ux = kb_dist > 0 ? kb_dx / kb_dist : Math.cos(slime.lunge_aim_angle);
-      const kb_uy = kb_dist > 0 ? kb_dy / kb_dist : Math.sin(slime.lunge_aim_angle);
-      player.x += kb_ux * lunge.knockback_distance;
-      player.y += kb_uy * lunge.knockback_distance;
-      clamp_to_room(player, player.def.radius);
-      state.events.push({ type: "player_hurt" });
-      if (player.hp === 0) {
-        reset_combat_round(state);
-        return;
-      }
+      if (apply_slime_lunge_hit(state, slime, player, lunge)) return;
     }
     if (slime.phase_elapsed >= lunge.active.duration) {
       slime.phase_elapsed = 0;
@@ -564,11 +561,7 @@ function advance_slime(state, delta) {
   }
 
   const active_map = state.map_id ? get_map(state.map_id) : null;
-  if (active_map) {
-    clamp_to_room(slime, slime.def.radius, active_map);
-  } else {
-    clamp_to_room(slime, slime.def.radius);
-  }
+  clamp_to_room(slime, slime.def.radius, active_map ?? undefined);
 }
 
 function advance_projectiles(state, delta) {
@@ -616,6 +609,62 @@ function advance_projectiles(state, delta) {
   }
 }
 
+function compute_move_speed_scale(state, basic_ability, charge_ability) {
+  if (state.charge.phase === "charging" && charge_ability) {
+    return charge_ability.windup?.move_speed_scale ?? 1;
+  }
+  if (state.charge.phase === "active" && charge_ability) {
+    return charge_ability.active?.move_speed_scale ?? 1;
+  }
+  if (state.charge.phase === "recovery" && charge_ability) {
+    return charge_ability.recovery?.move_speed_scale ?? 1;
+  }
+  if (state.swing.phase === "swinging" && basic_ability) {
+    const windup = basic_ability.windup?.duration ?? 0;
+    const active = basic_ability.active?.duration ?? 0;
+    if (state.swing.elapsed < windup) return basic_ability.windup?.move_speed_scale ?? 1;
+    if (state.swing.elapsed < windup + active) return basic_ability.active?.move_speed_scale ?? 1;
+    return basic_ability.recovery?.move_speed_scale ?? 1;
+  }
+  return 1;
+}
+
+function resolve_combat_hits(state, basic_ability, charge_ability) {
+  const prev_dummy_hits = state.dummy.hit_count;
+  const prev_slime_hits = state.slime.hit_count;
+  const prev_slime_hp = state.slime.hp;
+  if (basic_ability?.kind === "shot") {
+    if (state.swing.phase === "swinging" && state.swing.elapsed >= basic_ability.windup.duration && !state.swing.has_hit) {
+      state.swing.has_hit = true;
+      spawn_projectiles(state, state.swing.aim_angle, 1, basic_ability);
+      state.events.push({ type: "arrow_release", volume: 1 });
+    }
+  } else if (basic_ability?.kind === "slash") {
+    check_slash_hit(state, basic_ability);
+    if (state.dummy.hit_count > prev_dummy_hits || state.slime.hit_count > prev_slime_hits) {
+      state.events.push({ type: "dummy_hit", strength: 1 });
+    }
+    on_slime_damaged(state, prev_slime_hp);
+  }
+
+  const prev_spin_hits = state.dummy.hit_count;
+  const prev_spin_slime_hits = state.slime.hit_count;
+  const prev_spin_slime_hp = state.slime.hp;
+  if (charge_ability?.kind === "volley") {
+    if (state.charge.phase === "active" && !state.charge.has_hit) {
+      state.charge.has_hit = true;
+      spawn_projectiles(state, state.charge.release_aim_angle, state.charge.release_shot_count, charge_ability);
+      state.events.push({ type: "arrow_release", volume: 1.1 });
+    }
+  } else if (charge_ability?.kind === "spin") {
+    check_spin_hit(state, charge_ability);
+    if (state.dummy.hit_count > prev_spin_hits || state.slime.hit_count > prev_spin_slime_hits) {
+      state.events.push({ type: "dummy_hit", strength: 1.25 });
+    }
+    on_slime_damaged(state, prev_spin_slime_hp);
+  }
+}
+
 export function update_game_state(state, pressed_keys, delta_seconds) {
   const clamped_delta = Math.min(Math.max(delta_seconds, 0), MAX_DELTA_SECONDS);
   const player = state.player;
@@ -631,37 +680,12 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
   const is_swinging = state.swing.phase === "swinging";
   const is_charging = state.charge.phase === "charging";
   const is_releasing = state.charge.phase === "active" || state.charge.phase === "recovery";
-
-  let speed_scale = 1;
-  if (is_charging && charge_ability) {
-    speed_scale = charge_ability.windup?.move_speed_scale ?? 1;
-  } else if (state.charge.phase === "active" && charge_ability) {
-    speed_scale = charge_ability.active?.move_speed_scale ?? 1;
-  } else if (state.charge.phase === "recovery" && charge_ability) {
-    speed_scale = charge_ability.recovery?.move_speed_scale ?? 1;
-  } else if (is_swinging && basic_ability) {
-    const windup = basic_ability.windup?.duration ?? 0;
-    const active = basic_ability.active?.duration ?? 0;
-    if (state.swing.elapsed < windup) {
-      speed_scale = basic_ability.windup?.move_speed_scale ?? 1;
-    } else if (state.swing.elapsed < windup + active) {
-      speed_scale = basic_ability.active?.move_speed_scale ?? 1;
-    } else {
-      speed_scale = basic_ability.recovery?.move_speed_scale ?? 1;
-    }
-  }
-  const speed = player.def.speed * speed_scale;
+  const speed = player.def.speed * compute_move_speed_scale(state, basic_ability, charge_ability);
 
   player.is_moving = is_moving;
-  if (player.flash_timer > 0) {
-    player.flash_timer = Math.max(0, player.flash_timer - clamped_delta);
-  }
-  if (player.hurt_timer > 0) {
-    player.hurt_timer = Math.max(0, player.hurt_timer - clamped_delta);
-  }
-  if (player.invuln_timer > 0) {
-    player.invuln_timer = Math.max(0, player.invuln_timer - clamped_delta);
-  }
+  if (player.flash_timer > 0) player.flash_timer = Math.max(0, player.flash_timer - clamped_delta);
+  if (player.hurt_timer > 0) player.hurt_timer = Math.max(0, player.hurt_timer - clamped_delta);
+  if (player.invuln_timer > 0) player.invuln_timer = Math.max(0, player.invuln_timer - clamped_delta);
 
   const blend_target = is_moving ? 1 : 0;
   player.walk_blend += (blend_target - player.walk_blend) * Math.min(1, clamped_delta * 14);
@@ -709,9 +733,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     state.last_walk_step = -1;
   }
 
-  if (!active_map) {
-    clamp_to_room(player, player.def.radius);
-  }
+  if (!active_map) clamp_to_room(player, player.def.radius);
 
   // No combat targets inside the house interior
   if (state.map_id === "mill_interior") {
@@ -719,40 +741,7 @@ export function update_game_state(state, pressed_keys, delta_seconds) {
     return;
   }
 
-  const prev_dummy_hits = state.dummy.hit_count;
-  const prev_slime_hits = state.slime.hit_count;
-  const prev_slime_hp = state.slime.hp;
-  if (basic_ability?.kind === "shot") {
-    if (state.swing.phase === "swinging" && state.swing.elapsed >= basic_ability.windup.duration && !state.swing.has_hit) {
-      state.swing.has_hit = true;
-      spawn_projectiles(state, state.swing.aim_angle, 1, basic_ability);
-      state.events.push({ type: "arrow_release", volume: 1 });
-    }
-  } else if (basic_ability?.kind === "slash") {
-    check_slash_hit(state, basic_ability);
-    if (state.dummy.hit_count > prev_dummy_hits || state.slime.hit_count > prev_slime_hits) {
-      state.events.push({ type: "dummy_hit", strength: 1 });
-    }
-    on_slime_damaged(state, prev_slime_hp);
-  }
-
-  const prev_spin_hits = state.dummy.hit_count;
-  const prev_spin_slime_hits = state.slime.hit_count;
-  const prev_spin_slime_hp = state.slime.hp;
-  if (charge_ability?.kind === "volley") {
-    if (state.charge.phase === "active" && !state.charge.has_hit) {
-      state.charge.has_hit = true;
-      spawn_projectiles(state, state.charge.release_aim_angle, state.charge.release_shot_count, charge_ability);
-      state.events.push({ type: "arrow_release", volume: 1.1 });
-    }
-  } else if (charge_ability?.kind === "spin") {
-    check_spin_hit(state, charge_ability);
-    if (state.dummy.hit_count > prev_spin_hits || state.slime.hit_count > prev_spin_slime_hits) {
-      state.events.push({ type: "dummy_hit", strength: 1.25 });
-    }
-    on_slime_damaged(state, prev_spin_slime_hp);
-  }
-
+  resolve_combat_hits(state, basic_ability, charge_ability);
   advance_projectiles(state, clamped_delta);
   advance_slime(state, clamped_delta);
 }

@@ -3,7 +3,7 @@
 ## Stack & Commands
 
 - **Toolchain:** Svelte 5 + **Vite+** (`vite-plus` / `vp` CLI) + plain JavaScript. No TypeScript, no SvelteKit, no Tailwind, no game engine, no extra runtime dependencies.
-- **Commands:** `npm run dev` (`vp dev`, port `5173`), `npm run check:fix` (`vp check --fix`), `npm run verify` (`vp check && vp test run && aislop ci`), `npm run build` (`vp build`), `npm run workflow` (`npm run check:fix && npm run verify && npm run build`).
+- **Commands:** Use `pnpm` (never `npm`) for installing packages and running scripts: `pnpm dev` (`vp dev`, port `5173`), `pnpm check:fix` (`vp check --fix`), `pnpm verify` (`vp check && vp test run && aislop ci`), `pnpm build` (`vp build`), `pnpm workflow` (`pnpm check:fix && pnpm verify && pnpm build`).
 - **NgenSprite daemon:** After any task that starts the NgenSprite server (`ngensprite serve`), stop it before reporting done. Never leave it running in the background.
 - **Shell note:** If `vp` is not on the global `PATH`, invoke via `npx vp` (or `npm run ...`).
 

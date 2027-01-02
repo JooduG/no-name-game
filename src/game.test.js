@@ -41,13 +41,11 @@ import { BIOMES, BIOME_LIST, build_biome_buffer, is_water_tile, value_noise_2d }
 import { extract_water_overlay_data } from "./world/water_overlay.js";
 import {
   CAMERA_ZOOM,
-  FLOOR_TILE,
   PROJECTION_Y,
   ROOM_SCREEN_HEIGHT,
   ROOM_WORLD_HEIGHT,
   ROOM_WORLD_WIDTH,
   WALL_HEIGHT,
-  WALL_TILE,
   client_to_world,
   compute_camera,
 } from "./world/world.js";
@@ -114,31 +112,7 @@ describe("update_game_state", () => {
   });
 });
 
-function assert_valid_png(url, expected_width, expected_height) {
-  expect(typeof url).toBe("string");
-  let bytes;
-  if (url.startsWith("data:image/png;base64,")) {
-    bytes = Buffer.from(url.slice("data:image/png;base64,".length), "base64");
-  } else {
-    const relative = url.replace(/^\/+/, "");
-    const full_path = path.resolve(process.cwd(), relative);
-    expect(fs.existsSync(full_path)).toBe(true);
-    bytes = fs.readFileSync(full_path);
-  }
-  expect(bytes[0]).toBe(0x89);
-  expect(bytes[1]).toBe(0x50);
-  expect(bytes[2]).toBe(0x4e);
-  expect(bytes[3]).toBe(0x47);
-  expect(bytes.readUInt32BE(16)).toBe(expected_width);
-  expect(bytes.readUInt32BE(20)).toBe(expected_height);
-}
-
 describe("sprites and definitions", () => {
-  it("defines valid character sprites for hero, dummy, floor, and wall", () => {
-    assert_valid_png(FLOOR_TILE, 64, 64);
-    assert_valid_png(WALL_TILE, 64, 64);
-  });
-
   it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(2);
     expect(MANNEQUIN.scale).toBe(1);

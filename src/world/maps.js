@@ -33,11 +33,7 @@ export function get_water_flow(map, col, row) {
 }
 
 // Build a 22x16 Home Valley grid matching home-map-sketch.png
-function build_home_grid() {
-  const cols = 22;
-  const rows = 16;
-  const grid = Array.from({ length: rows }, () => Array(cols).fill(TILE.GRASS));
-
+function paint_home_forest(grid, cols, rows) {
   // Dark forest framing the valley (omitting the bottom edge row so no seam sliver peeks in)
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
@@ -52,7 +48,9 @@ function build_home_grid() {
       }
     }
   }
+}
 
+function paint_home_river(grid) {
   // River running north -> south, slightly curving from east at top, fanning out south
   for (let r = 0; r <= 1; r += 1) {
     grid[r][11] = TILE.WATER;
@@ -74,11 +72,12 @@ function build_home_grid() {
       grid[r][c] = TILE.SHALLOW_WATER;
     }
   }
-
   // Bottom-center meadow patch poking into the south edge of the shallow basin
   grid[15][10] = TILE.GRASS;
   grid[15][11] = TILE.GRASS;
+}
 
+function paint_home_paths_and_stones(grid) {
   // Dirt path from west edge off the map -> curving to bridge -> east to house door
   for (let c = 0; c <= 9; c += 1) {
     const r = c <= 4 ? 9 : c <= 6 ? 9 : 8;
@@ -97,32 +96,34 @@ function build_home_grid() {
   grid[8][13] = TILE.PATH;
   grid[7][13] = TILE.PATH;
   // Clearing around door and east yard for dummy
-  grid[7][12] = TILE.GRASS;
-  grid[7][14] = TILE.GRASS;
-  grid[7][15] = TILE.GRASS;
-  grid[7][16] = TILE.GRASS;
-  grid[8][14] = TILE.GRASS;
-  grid[8][15] = TILE.GRASS;
-  grid[8][16] = TILE.GRASS;
+  for (let c = 12; c <= 16; c += 1) {
+    if (c !== 13) grid[7][c] = TILE.GRASS;
+  }
+  for (let c = 14; c <= 16; c += 1) {
+    grid[8][c] = TILE.GRASS;
+  }
 
   // Stepping stones forming a walkable crossing across the wide shallow water (row 13)
-  grid[13][7] = TILE.STEPPING_STONE;
-  grid[13][8] = TILE.STEPPING_STONE;
-  grid[13][9] = TILE.STEPPING_STONE;
+  for (let c = 7; c <= 14; c += 1) {
+    grid[13][c] = TILE.STEPPING_STONE;
+  }
   grid[12][10] = TILE.STEPPING_STONE;
-  grid[13][10] = TILE.STEPPING_STONE;
-  grid[13][11] = TILE.STEPPING_STONE;
   grid[14][11] = TILE.STEPPING_STONE;
-  grid[13][12] = TILE.STEPPING_STONE;
-  grid[13][13] = TILE.STEPPING_STONE;
-  grid[13][14] = TILE.STEPPING_STONE;
 
   // Extra scattered stepping stones for visual fidelity to sketch
   grid[14][8] = TILE.STEPPING_STONE;
   grid[15][9] = TILE.STEPPING_STONE;
   grid[14][13] = TILE.STEPPING_STONE;
   grid[12][12] = TILE.STEPPING_STONE;
+}
 
+function build_home_grid() {
+  const cols = 22;
+  const rows = 16;
+  const grid = Array.from({ length: rows }, () => Array(cols).fill(TILE.GRASS));
+  paint_home_forest(grid, cols, rows);
+  paint_home_river(grid);
+  paint_home_paths_and_stones(grid);
   return grid;
 }
 

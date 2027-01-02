@@ -123,6 +123,48 @@ function attach_to_torso(hip_x, hip_y, torso_angle, part_attach, torso_attach) {
   return { x: hip_x + lx * c - ly * s, y: hip_y + lx * s + ly * c };
 }
 
+function build_rig_parts(rig, pose, feel, leg_swing, idle_breath, hurt_recoil) {
+  const torso_angle = pose.torso_tilt + hurt_recoil;
+  const stance = feel.stance_offset;
+
+  const hip_x = rig.parts.torso.attach.x + pose.torso_offset_x;
+  const hip_y = rig.parts.torso.attach.y + pose.pelvis_drop;
+  const chest_hip_y = hip_y - idle_breath;
+
+  const head_pos = attach_to_torso(hip_x, chest_hip_y, torso_angle, rig.parts.head.attach, rig.parts.torso.attach);
+  const arm_front_pos = attach_to_torso(hip_x, chest_hip_y, torso_angle, rig.parts.arm_front.attach, rig.parts.torso.attach);
+  const arm_back_pos = attach_to_torso(hip_x, chest_hip_y, torso_angle, rig.parts.arm_back.attach, rig.parts.torso.attach);
+
+  return {
+    leg_back: {
+      x: rig.parts.leg_back.attach.x + stance + pose.torso_offset_x * 0.5,
+      y: hip_y,
+      angle: -leg_swing,
+    },
+    arm_back: {
+      x: arm_back_pos.x + pose.arm_back_offset.x,
+      y: arm_back_pos.y + pose.arm_back_offset.y,
+      angle: pose.arm_back_angle + hurt_recoil,
+    },
+    torso: { x: hip_x, y: chest_hip_y, angle: torso_angle },
+    leg_front: {
+      x: rig.parts.leg_front.attach.x - stance + pose.torso_offset_x * 0.5,
+      y: hip_y,
+      angle: leg_swing,
+    },
+    head: {
+      x: head_pos.x,
+      y: head_pos.y,
+      angle: pose.torso_tilt * 0.35 + hurt_recoil * 1.1,
+    },
+    arm_front: {
+      x: arm_front_pos.x + pose.arm_front_offset.x,
+      y: arm_front_pos.y + pose.arm_front_offset.y,
+      angle: pose.arm_front_angle + hurt_recoil,
+    },
+  };
+}
+
 export function compute_rig_pose(player, swing, charge, weapon) {
   const rig = player.def.rig ?? BASE_RIG;
   const anim = rig.animation;
@@ -166,48 +208,11 @@ export function compute_rig_pose(player, swing, charge, weapon) {
   });
 
   const hurt_recoil = player.hurt_timer > 0 ? anim.hurt_recoil_angle : 0;
-  const torso_angle = pose.torso_tilt + hurt_recoil;
-  const stance = feel.stance_offset;
-
-  const hip_x = rig.parts.torso.attach.x + pose.torso_offset_x;
-  const hip_y = rig.parts.torso.attach.y + pose.pelvis_drop;
-  const chest_hip_y = hip_y - idle_breath;
-
-  const head_pos = attach_to_torso(hip_x, chest_hip_y, torso_angle, rig.parts.head.attach, rig.parts.torso.attach);
-  const arm_front_pos = attach_to_torso(hip_x, chest_hip_y, torso_angle, rig.parts.arm_front.attach, rig.parts.torso.attach);
-  const arm_back_pos = attach_to_torso(hip_x, chest_hip_y, torso_angle, rig.parts.arm_back.attach, rig.parts.torso.attach);
 
   return {
     bob: -pose.pelvis_drop,
     body_scale_x: pose.body_scale_x,
-    parts: {
-      leg_back: {
-        x: rig.parts.leg_back.attach.x + stance + pose.torso_offset_x * 0.5,
-        y: hip_y,
-        angle: -leg_swing,
-      },
-      arm_back: {
-        x: arm_back_pos.x + pose.arm_back_offset.x,
-        y: arm_back_pos.y + pose.arm_back_offset.y,
-        angle: pose.arm_back_angle + hurt_recoil,
-      },
-      torso: { x: hip_x, y: chest_hip_y, angle: torso_angle },
-      leg_front: {
-        x: rig.parts.leg_front.attach.x - stance + pose.torso_offset_x * 0.5,
-        y: hip_y,
-        angle: leg_swing,
-      },
-      head: {
-        x: head_pos.x,
-        y: head_pos.y,
-        angle: pose.torso_tilt * 0.35 + hurt_recoil * 1.1,
-      },
-      arm_front: {
-        x: arm_front_pos.x + pose.arm_front_offset.x,
-        y: arm_front_pos.y + pose.arm_front_offset.y,
-        angle: pose.arm_front_angle + hurt_recoil,
-      },
-    },
+    parts: build_rig_parts(rig, pose, feel, leg_swing, idle_breath, hurt_recoil),
     weapon: weapon.sprite_url
       ? {
           id: weapon.id,

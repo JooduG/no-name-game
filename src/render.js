@@ -3,7 +3,7 @@ import { BASE_RIG, compute_rig_pose } from "./entities/character/character.js";
 import { WEAPON_LIST, get_weapon } from "./entities/weapons/index.js";
 import { get_map } from "./world/maps.js";
 import { draw_furniture_item, draw_house_and_wheel, draw_tile_map, draw_tree } from "./world/render_world.js";
-import { FLOOR_TILE, PROJECTION_Y, ROOM_COLUMNS, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, TILE_SIZE, WALL_HEIGHT, WALL_TILE, WORLD_TILES } from "./world/world.js";
+import { PROJECTION_Y, WORLD_TILES } from "./world/world.js";
 
 function load_image(url) {
   return new Promise((resolve, reject) => {
@@ -135,13 +135,11 @@ async function load_weapon_sprites(weapons) {
 export async function load_game_sprites(player_def, dummy, slime) {
   const world_tile_entries = await Promise.all(Object.entries(WORLD_TILES).map(async ([key, url]) => [key, await load_image(url)]));
   const world_tiles = Object.fromEntries(world_tile_entries);
-  const [rig_sprites, weapon_assets, dummy_idle, slime_sprites, floor, wall] = await Promise.all([
+  const [rig_sprites, weapon_assets, dummy_idle, slime_sprites] = await Promise.all([
     load_rig_sprites(player_def),
     load_weapon_sprites(WEAPON_LIST),
     load_image(dummy.sprites.idle),
     slime ? load_entity_sprites(slime) : Promise.resolve(null),
-    load_image(FLOOR_TILE),
-    load_image(WALL_TILE),
   ]);
   return {
     rig: rig_sprites,
@@ -150,8 +148,6 @@ export async function load_game_sprites(player_def, dummy, slime) {
     dummy: dummy_idle,
     dummy_flash: make_white_silhouette(dummy_idle),
     slime: slime_sprites,
-    floor,
-    wall,
     world: world_tiles,
   };
 }
@@ -294,34 +290,6 @@ function draw_shadow(context, foot_x, foot_y) {
   context.beginPath();
   context.ellipse(foot_x, foot_y, SHADOW_RADIUS_X, SHADOW_RADIUS_Y, 0, 0, Math.PI * 2);
   context.fill();
-}
-
-function draw_room(context, sprites) {
-  const floor_height = Math.round(ROOM_SCREEN_HEIGHT);
-  const floor_tile_height = Math.round(TILE_SIZE * PROJECTION_Y);
-  const floor_rows = Math.ceil(floor_height / floor_tile_height);
-
-  context.imageSmoothingEnabled = false;
-
-  for (let column = 0; column < ROOM_COLUMNS; column += 1) {
-    context.drawImage(sprites.wall, column * TILE_SIZE, -WALL_HEIGHT, TILE_SIZE, WALL_HEIGHT);
-  }
-
-  context.save();
-  context.beginPath();
-  context.rect(0, 0, ROOM_WORLD_WIDTH, floor_height);
-  context.clip();
-  for (let row = 0; row < floor_rows; row += 1) {
-    const tile_y = row * floor_tile_height;
-    for (let column = 0; column < ROOM_COLUMNS; column += 1) {
-      context.drawImage(sprites.floor, column * TILE_SIZE, tile_y, TILE_SIZE, floor_tile_height);
-    }
-  }
-  context.restore();
-
-  context.strokeStyle = "#1e222c";
-  context.lineWidth = 4;
-  context.strokeRect(0, -WALL_HEIGHT, ROOM_WORLD_WIDTH, WALL_HEIGHT + floor_height);
 }
 
 function draw_dummy(context, dummy, sprites) {
@@ -588,7 +556,7 @@ export function render_game(context, state, sprites, camera) {
   context.scale(camera.zoom, camera.zoom);
   context.translate(-Math.round(camera.x), -Math.round(camera.y));
 
-  const active_map = state.map_id ? get_map(state.map_id) : null;
+  const active_map = get_map(state.map_id);
   if (active_map && sprites.world) {
     draw_tile_map(context, active_map, sprites.world, state.world_time ?? 0, state.player, camera);
 
@@ -630,27 +598,6 @@ export function render_game(context, state, sprites, camera) {
       });
     }
 
-    entities.sort((a, b) => a.y - b.y);
-    for (const entity of entities) {
-      entity.draw();
-    }
-  } else {
-    draw_room(context, sprites);
-
-    // 3/4 perspective Y-sort: lower Y renders behind higher Y
-    const entities = [
-      { y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) },
-      {
-        y: state.player.y,
-        draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig),
-      },
-    ];
-    if (state.slime && state.slime_enabled !== false) {
-      entities.push({
-        y: state.slime.y,
-        draw: () => draw_slime(context, state.slime, sprites),
-      });
-    }
     entities.sort((a, b) => a.y - b.y);
     for (const entity of entities) {
       entity.draw();

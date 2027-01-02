@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "preinstall": "npx only-allow pnpm",
     "dev": "vp dev",
     "build": "vp build",
-    "workflow": "npm run check:fix && npm run verify && npm run build",
+    "workflow": "pnpm check:fix && pnpm verify && pnpm build",
     "preview": "vp preview --port 8080",
     "check": "vp check",
     "check:fix": "vp check --fix",
@@ -26,5 +27,6 @@
   },
   "engines": {
     "node": ">=22.0.0"
-  }
+  },
+  "packageManager": "pnpm@11.9.0"
 }

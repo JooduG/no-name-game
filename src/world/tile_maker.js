@@ -393,6 +393,68 @@ function cleanup_isolated_pixels(biome_buf, width, height) {
   }
 }
 
+function resolve_pixel_biome(map, x, y, tile_h, is_water_px, weights) {
+  const qx = snap_px(x);
+  const qy = snap_px(y);
+  const tile_c = Math.floor(x / TILE_SIZE);
+  const tile_r = Math.floor(y / tile_h);
+
+  const wx = snap_px(x + Math.round(value_noise_2d(qx * WARP_FREQ, qy * WARP_FREQ, 11) * WARP_AMP));
+  const wy = snap_px(y + Math.round(value_noise_2d(qx * WARP_FREQ + 137.5, qy * WARP_FREQ + 291.3, 13) * WARP_AMP));
+
+  const gx = wx / TILE_SIZE - 0.5;
+  const gy = wy / tile_h - 0.5;
+  const x0 = Math.floor(gx);
+  const y0 = Math.floor(gy);
+  const fx = gx - x0;
+  const fy = gy - y0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+
+  weights.fill(0);
+  let total_w = 0;
+  const corners = [
+    [x0, y0, (1 - sx) * (1 - sy)],
+    [x0 + 1, y0, sx * (1 - sy)],
+    [x0, y0 + 1, (1 - sx) * sy],
+    [x0 + 1, y0 + 1, sx * sy],
+  ];
+  const sample = is_water_px ? sample_tile_water : sample_tile_biome;
+  for (const [cx, cy, w] of corners) {
+    const id = sample(map, cx, cy);
+    if (id !== -1) {
+      weights[id] += w;
+      total_w += w;
+    }
+  }
+
+  if (total_w === 0) {
+    const fallback_id = is_water_px
+      ? sample_tile_water(map, tile_c, tile_r) !== -1
+        ? sample_tile_water(map, tile_c, tile_r)
+        : BIOMES.water_shallow.id
+      : find_nearest_land_biome(map, tile_c, tile_r);
+    return { best_id: fallback_id, sec_id: fallback_id, margin: 1 };
+  }
+
+  let best_id = 0;
+  let best_w = -1;
+  let sec_id = 0;
+  let sec_w = -1;
+  for (let b = 0; b < BIOME_COUNT; b += 1) {
+    if (weights[b] > best_w) {
+      sec_id = best_id;
+      sec_w = best_w;
+      best_w = weights[b];
+      best_id = b;
+    } else if (weights[b] > sec_w) {
+      sec_w = weights[b];
+      sec_id = b;
+    }
+  }
+  return { best_id, sec_id, margin: (best_w - Math.max(0, sec_w)) / total_w };
+}
+
 export function build_biome_buffer(map, tile_h) {
   const width = map.cols * TILE_SIZE;
   const height = map.rows * tile_h;
@@ -403,84 +465,13 @@ export function build_biome_buffer(map, tile_h) {
   const weights = new Float32Array(BIOME_COUNT);
 
   for (let y = 0; y < height; y += 1) {
-    const qy = snap_px(y);
-    const tile_r = Math.floor(y / tile_h);
     const row_off = y * width;
     for (let x = 0; x < width; x += 1) {
       const idx = row_off + x;
-      const qx = snap_px(x);
-      const tile_c = Math.floor(x / TILE_SIZE);
-      const is_water_px = water_mask[idx] === 1;
-
-      const wx = snap_px(x + Math.round(value_noise_2d(qx * WARP_FREQ, qy * WARP_FREQ, 11) * WARP_AMP));
-      const wy = snap_px(y + Math.round(value_noise_2d(qx * WARP_FREQ + 137.5, qy * WARP_FREQ + 291.3, 13) * WARP_AMP));
-
-      const gx = wx / TILE_SIZE - 0.5;
-      const gy = wy / tile_h - 0.5;
-      const x0 = Math.floor(gx);
-      const y0 = Math.floor(gy);
-      const fx = gx - x0;
-      const fy = gy - y0;
-      const sx = fx * fx * (3 - 2 * fx);
-      const sy = fy * fy * (3 - 2 * fy);
-
-      weights.fill(0);
-      let total_w = 0;
-      const corners = [
-        [x0, y0, (1 - sx) * (1 - sy)],
-        [x0 + 1, y0, sx * (1 - sy)],
-        [x0, y0 + 1, (1 - sx) * sy],
-        [x0 + 1, y0 + 1, sx * sy],
-      ];
-      if (is_water_px) {
-        for (const [cx, cy, w] of corners) {
-          const water_id = sample_tile_water(map, cx, cy);
-          if (water_id !== -1) {
-            weights[water_id] += w;
-            total_w += w;
-          }
-        }
-      } else {
-        for (const [cx, cy, w] of corners) {
-          const land_id = sample_tile_biome(map, cx, cy);
-          if (land_id !== -1) {
-            weights[land_id] += w;
-            total_w += w;
-          }
-        }
-      }
-
-      if (total_w === 0) {
-        const fallback_id = is_water_px
-          ? sample_tile_water(map, tile_c, tile_r) !== -1
-            ? sample_tile_water(map, tile_c, tile_r)
-            : BIOMES.water_shallow.id
-          : find_nearest_land_biome(map, tile_c, tile_r);
-        biome_buf[idx] = fallback_id;
-        second_buf[idx] = fallback_id;
-        margin_buf[idx] = 1;
-        continue;
-      }
-
-      let best_id = 0;
-      let best_w = -1;
-      let sec_id = 0;
-      let sec_w = -1;
-      for (let b = 0; b < BIOME_COUNT; b += 1) {
-        if (weights[b] > best_w) {
-          sec_id = best_id;
-          sec_w = best_w;
-          best_w = weights[b];
-          best_id = b;
-        } else if (weights[b] > sec_w) {
-          sec_w = weights[b];
-          sec_id = b;
-        }
-      }
-
-      biome_buf[idx] = best_id;
-      second_buf[idx] = sec_id;
-      margin_buf[idx] = (best_w - Math.max(0, sec_w)) / total_w;
+      const result = resolve_pixel_biome(map, x, y, tile_h, water_mask[idx] === 1, weights);
+      biome_buf[idx] = result.best_id;
+      second_buf[idx] = result.sec_id;
+      margin_buf[idx] = result.margin;
     }
   }
 

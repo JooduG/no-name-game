@@ -143,8 +143,8 @@ function put_rgba(data, idx, r, g, b, a) {
   data[off + 3] = a;
 }
 
-function put_tinted_rgb(data, idx, r, g, b, tone, warm) {
-  put_rgba(data, idx, clamp_byte(r + tone + warm), clamp_byte(g + tone), clamp_byte(b + tone - warm), 255);
+function put_tinted_rgb(data, idx, rgb, tone, warm) {
+  put_rgba(data, idx, clamp_byte(rgb[0] + tone + warm), clamp_byte(rgb[1] + tone), clamp_byte(rgb[2] + tone - warm), 255);
 }
 
 function is_shallow_water_px(surface, x, y) {
@@ -279,33 +279,33 @@ function shade_layer_stone_top(data, gidx, local, spec) {
   const is_e = lx === lw - 1 || top_mask[lidx + 1] === 0;
 
   if (is_s) {
-    if (x0 + lx > cx + rx * 0.25) put_tinted_rgb(data, gidx, 136, 143, 152, tone, warm);
-    else put_tinted_rgb(data, gidx, 166, 173, 181, tone, warm);
+    if (x0 + lx > cx + rx * 0.25) put_tinted_rgb(data, gidx, [136, 143, 152], tone, warm);
+    else put_tinted_rgb(data, gidx, [166, 173, 181], tone, warm);
     return;
   }
   if (is_n || is_w) {
-    put_tinted_rgb(data, gidx, 150, 157, 166, tone, warm);
+    put_tinted_rgb(data, gidx, [150, 157, 166], tone, warm);
     return;
   }
   if (is_e) {
-    put_tinted_rgb(data, gidx, 108, 116, 126, tone, warm);
+    put_tinted_rgb(data, gidx, [108, 116, 126], tone, warm);
     return;
   }
   if (crack_mask[lidx] === 1) {
-    put_tinted_rgb(data, gidx, 96, 103, 113, tone, warm);
+    put_tinted_rgb(data, gidx, [96, 103, 113], tone, warm);
     return;
   }
   if (ly > 0 && crack_mask[lidx - lw] === 1) {
-    put_tinted_rgb(data, gidx, 148, 155, 164, tone, warm);
+    put_tinted_rgb(data, gidx, [148, 155, 164], tone, warm);
     return;
   }
 
   const gx = Math.floor((lx + (ly & 1) * 2) / 3);
   const gy = Math.floor(ly / 2);
   const g_hash = hash_pixel(seed + gx * 7, gy * 11, 769);
-  if (g_hash < 0.24) put_tinted_rgb(data, gidx, 119, 126, 135, tone, warm);
-  else if (g_hash > 0.84) put_tinted_rgb(data, gidx, 142, 149, 158, tone, warm);
-  else put_tinted_rgb(data, gidx, 130, 137, 146, tone, warm);
+  if (g_hash < 0.24) put_tinted_rgb(data, gidx, [119, 126, 135], tone, warm);
+  else if (g_hash > 0.84) put_tinted_rgb(data, gidx, [142, 149, 158], tone, warm);
+  else put_tinted_rgb(data, gidx, [130, 137, 146], tone, warm);
 }
 
 function shade_layer_stone_wall(data, gidx, dist_up, wh, spec, gx) {
@@ -314,44 +314,20 @@ function shade_layer_stone_wall(data, gidx, dist_up, wh, spec, gx) {
   const is_right = gx > cx + rx * 0.2;
   const has_moss = allow_moss && wh >= 4 && dist_up >= wh - 2 && dist_up <= wh - 1 && gx > cx && hash_pixel(seed + (gx >> 1) * 3, 62, 787) < 0.36;
 
-  if (dist_up === wh) put_tinted_rgb(data, gidx, 38, 48, 56, Math.round(tone * 0.5), 0);
+  if (dist_up === wh) put_tinted_rgb(data, gidx, [38, 48, 56], Math.round(tone * 0.5), 0);
   else if (has_moss) put_rgba(data, gidx, 60, 96, 56, 255);
   else if (dist_up === wh - 1) {
-    if (is_right || is_crevice) put_tinted_rgb(data, gidx, 48, 57, 66, tone, warm);
-    else put_tinted_rgb(data, gidx, 60, 70, 80, tone, warm);
+    if (is_right || is_crevice) put_tinted_rgb(data, gidx, [48, 57, 66], tone, warm);
+    else put_tinted_rgb(data, gidx, [60, 70, 80], tone, warm);
   } else if (is_right || is_crevice) {
-    put_tinted_rgb(data, gidx, 68, 76, 86, tone, warm);
+    put_tinted_rgb(data, gidx, [68, 76, 86], tone, warm);
   } else {
-    put_tinted_rgb(data, gidx, 86, 95, 105, tone, warm);
+    put_tinted_rgb(data, gidx, [86, 95, 105], tone, warm);
   }
 }
 
-function try_place_stone(ctx, spec) {
-  const { map, surface, ox, oy, bw, bh, open_mask, occupied_mask, solid_mask, img_data, north_rim, placed_stones } = ctx;
-  const verts = make_stone_verts(spec.cx, spec.cy, spec.rx, spec.ry, spec.seed);
-
-  let min_vx = Infinity;
-  let max_vx = -Infinity;
-  let min_vy = Infinity;
-  let max_vy = -Infinity;
-  for (const [vx, vy] of verts) {
-    if (vx < min_vx) min_vx = vx;
-    if (vx > max_vx) max_vx = vx;
-    if (vy < min_vy) min_vy = vy;
-    if (vy > max_vy) max_vy = vy;
-  }
-
-  const x0 = Math.floor(min_vx) - 1;
-  const x1 = Math.ceil(max_vx) + 1;
-  const y0 = Math.floor(min_vy) - 1;
-  const y1_top = Math.ceil(max_vy);
-  const max_wh = spec.wall_base + 1;
-  const y1_full = y1_top + max_wh + 2;
-
-  if (x0 < 1 || x1 >= bw - 1 || y0 < 1 || y1_full >= bh - 1) return false;
-
-  const lw = x1 - x0 + 1;
-  const lh = y1_full - y0 + 1;
+function rasterize_stone_top(verts, bounds, spec) {
+  const { x0, y0, y1_top, lw, lh } = bounds;
   const top_mask = new Uint8Array(lw * lh);
   const wall_h = new Uint8Array(lw);
   const wall_phase = hash_pixel(spec.seed, 51, 797) * Math.PI * 2;
@@ -372,26 +348,32 @@ function try_place_stone(ctx, spec) {
       }
     }
   }
-  if (top_count < 18) return false;
+  return { top_mask, wall_h, top_count };
+}
 
-  // Validate full footprint (top + 3/4 rock wall) against shoreline walls, water_deep & existing stones
+function is_stone_footprint_clear(ctx, bounds, top_mask, wall_h) {
+  const { bw, open_mask, occupied_mask } = ctx;
+  const { x0, y0, lw, lh } = bounds;
   for (let ly = 0; ly < lh; ly += 1) {
-    const gy = y0 + ly;
-    const g_row = gy * bw;
+    const g_row = (y0 + ly) * bw;
     const l_row = ly * lw;
     for (let lx = 0; lx < lw; lx += 1) {
-      const gx = x0 + lx;
       const wh = wall_h[lx];
       const is_top = top_mask[l_row + lx] === 1;
       const dist_up = is_top ? 0 : find_dist_up(top_mask, lw, lx, ly, wh);
       if (!is_top && dist_up === 0) continue;
 
-      const gidx = g_row + gx;
+      const gidx = g_row + x0 + lx;
       if (open_mask[gidx] !== 1 || occupied_mask[gidx] !== 0) return false;
     }
   }
+  return true;
+}
 
-  // Commit stone pixels + clearance halo
+function commit_stone_pixels(ctx, bounds, raster, spec) {
+  const { map, surface, ox, oy, bw, bh, open_mask, occupied_mask, solid_mask, img_data, north_rim } = ctx;
+  const { x0, y0, lw, lh } = bounds;
+  const { top_mask, wall_h } = raster;
   const crack_mask = build_local_crack(top_mask, { lw, lh, x0, y0 }, spec);
   const full_spec = {
     ...spec,
@@ -422,9 +404,7 @@ function try_place_stone(ctx, spec) {
           const wx = ox + gx;
           const wy = oy + gy;
           const flow = get_water_flow(map, Math.floor(wx / TILE_SIZE), Math.floor(wy / tile_h));
-          if (flow.flowY > 0 && wy > 0) {
-            north_rim.push([wx, wy - 1, foam_phase]);
-          }
+          if (flow.flowY > 0 && wy > 0) north_rim.push([wx, wy - 1, foam_phase]);
         }
         continue;
       }
@@ -444,7 +424,36 @@ function try_place_stone(ctx, spec) {
       }
     }
   }
+}
 
+function try_place_stone(ctx, spec) {
+  const { bw, bh, placed_stones } = ctx;
+  const verts = make_stone_verts(spec.cx, spec.cy, spec.rx, spec.ry, spec.seed);
+
+  let min_vx = Infinity;
+  let max_vx = -Infinity;
+  let min_vy = Infinity;
+  let max_vy = -Infinity;
+  for (const [vx, vy] of verts) {
+    if (vx < min_vx) min_vx = vx;
+    if (vx > max_vx) max_vx = vx;
+    if (vy < min_vy) min_vy = vy;
+    if (vy > max_vy) max_vy = vy;
+  }
+
+  const x0 = Math.floor(min_vx) - 1;
+  const x1 = Math.ceil(max_vx) + 1;
+  const y0 = Math.floor(min_vy) - 1;
+  const y1_top = Math.ceil(max_vy);
+  const y1_full = y1_top + spec.wall_base + 3;
+  if (x0 < 1 || x1 >= bw - 1 || y0 < 1 || y1_full >= bh - 1) return false;
+
+  const bounds = { x0, y0, y1_top, lw: x1 - x0 + 1, lh: y1_full - y0 + 1 };
+  const raster = rasterize_stone_top(verts, bounds, spec);
+  if (raster.top_count < 18) return false;
+  if (!is_stone_footprint_clear(ctx, bounds, raster.top_mask, raster.wall_h)) return false;
+
+  commit_stone_pixels(ctx, bounds, raster, spec);
   placed_stones.push({ cx: spec.cx, cy: spec.cy, rx: spec.rx, ry: spec.ry, seed: spec.seed });
   return true;
 }
@@ -551,42 +560,57 @@ function populate_seam_bridgers(ctx, cells, cell_set, tile_h) {
   }
 }
 
+const COMPANION_STONE_PASSES = [
+  {
+    attempts: 14,
+    max_added: 3,
+    seed_mul: 7,
+    seed_step: 97,
+    seed_add: 50000,
+    salts: [947, 953, 967, 971, 977],
+    rx_min: 6.2,
+    rx_span: 4.2,
+    ry_min: 3.8,
+    ry_span: 2.2,
+    dx_span: 2.2,
+    dy_span: 1.6,
+    tall_rx: 8.5,
+  },
+  {
+    attempts: 8,
+    max_added: 2,
+    seed_mul: 11,
+    seed_step: 113,
+    seed_add: 70000,
+    salts: [983, 991, 997, 1009, 1013],
+    rx_min: 4.6,
+    rx_span: 2.6,
+    ry_min: 2.9,
+    ry_span: 1.5,
+    dx_span: 1.5,
+    dy_span: 1.2,
+    tall_rx: Infinity,
+  },
+];
+
 function populate_companion_stones(ctx) {
-  const parents = ctx.placed_stones.slice();
-
-  // Pass A: Small-to-medium slabs tucked tightly beside anchors and bridgers
-  for (const parent of parents) {
-    let added = 0;
-    for (let i = 0; i < 14 && added < 3; i += 1) {
-      const seed = parent.seed * 7 + i * 97 + 50000;
-      const ang = hash_pixel(seed, 1, 947) * Math.PI * 2;
-      const rx = 6.2 + hash_pixel(seed, 2, 953) * 4.2;
-      const ry = 3.8 + hash_pixel(seed, 3, 967) * 2.2;
-      const dist_x = parent.rx + rx + 0.5 + hash_pixel(seed, 4, 971) * 2.2;
-      const dist_y = parent.ry + ry + 0.5 + hash_pixel(seed, 5, 977) * 1.6;
-      const cx = parent.cx + Math.cos(ang) * dist_x;
-      const cy = parent.cy + Math.sin(ang) * dist_y;
-      if (try_place_stone(ctx, { cx, cy, rx, ry, wall_base: rx >= 8.5 ? 3 : 2, seed })) {
-        added += 1;
-      }
-    }
-  }
-
-  // Pass B: Tight low-profile filler wedges wedged into remaining pockets
-  const all_stones = ctx.placed_stones.slice();
-  for (const parent of all_stones) {
-    let added = 0;
-    for (let i = 0; i < 8 && added < 2; i += 1) {
-      const seed = parent.seed * 11 + i * 113 + 70000;
-      const ang = hash_pixel(seed, 1, 983) * Math.PI * 2;
-      const rx = 4.6 + hash_pixel(seed, 2, 991) * 2.6;
-      const ry = 2.9 + hash_pixel(seed, 3, 997) * 1.5;
-      const dist_x = parent.rx + rx + 0.5 + hash_pixel(seed, 4, 1009) * 1.5;
-      const dist_y = parent.ry + ry + 0.5 + hash_pixel(seed, 5, 1013) * 1.2;
-      const cx = parent.cx + Math.cos(ang) * dist_x;
-      const cy = parent.cy + Math.sin(ang) * dist_y;
-      if (try_place_stone(ctx, { cx, cy, rx, ry, wall_base: 2, seed })) {
-        added += 1;
+  for (const pass of COMPANION_STONE_PASSES) {
+    const parents = ctx.placed_stones.slice();
+    for (const parent of parents) {
+      let added = 0;
+      for (let i = 0; i < pass.attempts && added < pass.max_added; i += 1) {
+        const seed = parent.seed * pass.seed_mul + i * pass.seed_step + pass.seed_add;
+        const ang = hash_pixel(seed, 1, pass.salts[0]) * Math.PI * 2;
+        const rx = pass.rx_min + hash_pixel(seed, 2, pass.salts[1]) * pass.rx_span;
+        const ry = pass.ry_min + hash_pixel(seed, 3, pass.salts[2]) * pass.ry_span;
+        const dist_x = parent.rx + rx + 0.5 + hash_pixel(seed, 4, pass.salts[3]) * pass.dx_span;
+        const dist_y = parent.ry + ry + 0.5 + hash_pixel(seed, 5, pass.salts[4]) * pass.dy_span;
+        const cx = parent.cx + Math.cos(ang) * dist_x;
+        const cy = parent.cy + Math.sin(ang) * dist_y;
+        const wall_base = rx >= pass.tall_rx ? 3 : 2;
+        if (try_place_stone(ctx, { cx, cy, rx, ry, wall_base, seed })) {
+          added += 1;
+        }
       }
     }
   }
