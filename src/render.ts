@@ -360,7 +360,7 @@ export function render_game(context: CanvasRenderingContext2D, state: GameState,
       },
     ];
 
-    if (active_map.id !== "mill_interior") {
+    if (!active_map.interior) {
       entities.push({ y: state.dummy.y, draw: () => draw_dummy(context, state.dummy, sprites) });
       if (state.slime && state.slime_enabled !== false) {
         entities.push({

@@ -364,7 +364,7 @@ export function update_game_state(state: GameState, pressed_keys: Set<string>, d
   if (!active_map) clamp_to_room(player, player.def.radius);
 
   // No combat targets inside the house interior
-  if (state.map_id === "mill_interior") {
+  if (active_map?.interior) {
     advance_projectiles(state, clamped_delta);
     return;
   }

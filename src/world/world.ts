@@ -1,4 +1,3 @@
-import wood_floor_url from "./tiles/wood_floor.png";
 import tree_oak_url from "./tiles/tree_oak.png";
 import tree_pine_url from "./tiles/tree_pine.png";
 import bed_url from "./tiles/bed.png";
@@ -36,7 +35,6 @@ export interface Camera {
 }
 
 export const WORLD_TILES = {
-  wood_floor: wood_floor_url,
   tree_oak: tree_oak_url,
   tree_pine: tree_pine_url,
   bed: bed_url,
@@ -59,13 +57,13 @@ export function compute_camera(
   viewport_width: number,
   viewport_height: number,
   zoom = CAMERA_ZOOM,
-  map: { id: string; width: number; height: number } | null = null,
+  map: { id: string; width: number; height: number; interior?: unknown } | null = null,
 ): Camera {
   const half_width = viewport_width / (2 * zoom);
   const half_height = viewport_height / (2 * zoom);
   const min_x = 0;
   const max_x = map ? map.width : ROOM_WORLD_WIDTH;
-  const min_y = map ? (map.id === "mill_interior" ? -WALL_HEIGHT : 0) : -WALL_HEIGHT;
+  const min_y = map ? (Boolean(map.interior) || map.id === "mill_interior" ? -WALL_HEIGHT : 0) : -WALL_HEIGHT;
   const max_y = map ? map.height * PROJECTION_Y : ROOM_SCREEN_HEIGHT;
 
   const x = half_width * 2 >= max_x - min_x ? (min_x + max_x) / 2 : Math.min(Math.max(player.x, min_x + half_width), max_x - half_width);
