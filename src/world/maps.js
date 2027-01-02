@@ -21,10 +21,10 @@ function build_home_grid() {
   const rows = 16;
   const grid = Array.from({ length: rows }, () => Array(cols).fill(TILE.GRASS));
 
-  // Organic forest floor border (no harsh checkerboard modulo)
+  // Dark forest framing the valley (omitting the bottom edge row so no seam sliver peeks in)
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
-      if (r <= 1 || r >= rows - 1 || c <= 1 || c >= cols - 2) {
+      if (r <= 1 || c <= 1 || c >= cols - 2) {
         grid[r][c] = TILE.FOREST;
       } else if (r === 2 && (c <= 4 || c >= 14)) {
         grid[r][c] = TILE.FOREST;
@@ -220,7 +220,7 @@ export const HOME_MAP = {
   },
   furniture: [],
   spawn: { x: 13.15 * TILE_SIZE, y: 7.6 * TILE_SIZE },
-  dummy_pos: { x: 16.0 * TILE_SIZE, y: 7.4 * TILE_SIZE },
+  dummy_pos: { x: 16.0 * TILE_SIZE, y: 9.8 * TILE_SIZE },
   slime_pos: { x: 5.5 * TILE_SIZE, y: 6.2 * TILE_SIZE },
   portals: [
     {
