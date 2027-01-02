@@ -9,42 +9,57 @@ export { draw_water_overlay };
 export const GRASS_SWAY_FPS = 2;
 
 // Color-by-numbers sweeping grass tuft silhouettes:
-// '.' = empty, '1' = biome shadow (palette[0]), '2' = biome mid (palette[2]),
-// '3' = biome highlight (palette[3]), 's' = grounded contact shadow.
+// '.' = empty, 'd' = deep root/core (darkened palette[0]), '1' = underside (palette[0]),
+// '2' = lit blade body (palette[3]), '3' = sunlit tip (brightened palette[3]), 's' = ground shadow.
 const GRASS_TUFT_VARIANTS = [
-  // Variant 0: Tall 3-blade sweeping tuft (left arc, tall center spear, curving right blade)
+  // Variant 0: Tall 3-blade sweeping tuft with shaded undersides
   [
     "......3......",
-    ".3...33......",
-    ".2...23....3.",
-    "..2..22...32.",
-    "..2..22..22..",
-    "..22.12.21...",
-    "...2.12.1....",
-    "...12121.....",
-    "....111......",
-    ".....11......",
-    "....s11s.....",
+    ".3...32......",
+    ".2...21....3.",
+    "..2..21...32.",
+    "..21.21..21..",
+    "..21.11.21...",
+    "...21d111....",
+    "...1dd1d.....",
+    "....ddd......",
+    ".....dd......",
+    "....sdds.....",
     "....ssss.....",
   ],
   // Variant 1: Compact 3-blade sprout
-  [".....3.....", ".3..33...3.", ".2..22..32.", "..2.22.22..", "..2.12.21..", "...11211...", "....111....", "...s111s...", "....sss...."],
+  [".....3.....", ".3..32...3.", ".2..21..32.", "..2121.21..", "..11d111...", "...1dd1....", "....ddd....", "...sddds...", "....sss...."],
   // Variant 2: Airy 4-blade clump
   [
     "....3...3....",
-    "....3..33....",
-    ".3..2..22..3.",
-    ".2..22.22.32.",
-    "..2.12.12.2..",
-    "..2.12.121...",
-    "...112111....",
-    "....1111.....",
-    "...s1111s....",
+    "....2..32....",
+    ".3..21.21..3.",
+    ".21.21.21.32.",
+    "..2111.1121..",
+    "..11d11d11...",
+    "...1dddd1....",
+    "....dddd.....",
+    "...sdddds....",
     "....ssss.....",
   ],
 ];
 
-const TUFT_SHADOW_FILL = "rgba(0, 0, 0, 0.26)";
+const TUFT_SHADOW_FILL = "rgba(0, 0, 0, 0.30)";
+const shade_cache = new Map();
+
+function shade_hex(hex, factor, lift = 0) {
+  const key = `${hex}_${factor}_${lift}`;
+  const cached = shade_cache.get(key);
+  if (cached) return cached;
+
+  const value = Number.parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.max(0, Math.round(((value >> 16) & 255) * factor + lift)));
+  const g = Math.min(255, Math.max(0, Math.round(((value >> 8) & 255) * factor + lift)));
+  const b = Math.min(255, Math.max(0, Math.round((value & 255) * factor + lift)));
+  const result = `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+  shade_cache.set(key, result);
+  return result;
+}
 
 function sample_surface_biome(surface, wx, wy) {
   const sx = Math.min(Math.max(Math.round(wx), 0), surface.width - 1);
@@ -73,9 +88,10 @@ function draw_grass_tuft(context, bx, by, biome, seed, world_time) {
   }
   const sway_cutoff_row = Math.floor(rows * 0.45);
 
+  const deep_color = shade_hex(biome.palette[0], 0.68);
   const shadow_color = biome.palette[0];
-  const mid_color = biome.palette[2];
-  const highlight_color = biome.palette[3];
+  const body_color = biome.palette[3];
+  const tip_color = shade_hex(biome.palette[3], 1.14, 8);
 
   for (let sy = 0; sy < rows; sy += 1) {
     const row = sprite[sy];
@@ -88,12 +104,14 @@ function draw_grass_tuft(context, bx, by, biome, seed, world_time) {
 
       if (ch === "s") {
         context.fillStyle = TUFT_SHADOW_FILL;
+      } else if (ch === "d") {
+        context.fillStyle = deep_color;
       } else if (ch === "1") {
         context.fillStyle = shadow_color;
       } else if (ch === "2") {
-        context.fillStyle = mid_color;
+        context.fillStyle = body_color;
       } else {
-        context.fillStyle = highlight_color;
+        context.fillStyle = tip_color;
       }
 
       context.fillRect(base_x + sx + row_dx, py, 1, 1);
