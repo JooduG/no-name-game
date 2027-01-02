@@ -215,40 +215,89 @@ function paint_arched_doorway(data: Uint8ClampedArray, house: HouseDefinition, d
   fill_rect(data, buf, { x: door_cx - 17, y: dims.total_h - 1, w: 34, h: 1 }, plinth_rgb[0]);
 }
 
-/**
- * Samples organic domain-warped straw bundles flowing diagonally down-and-outward
- * from the center ridge toward the eaves (no repeating grid).
- */
-function sample_thatch_straw(x: number, y: number, cx: number, side: -1 | 0 | 1, thatch_rgb: Rgb[], seed: number): Rgb {
-  const salt = 211 + (seed & 0xfff);
-  const dx = side === -1 ? cx - x : side === 1 ? x - cx : 0;
+interface StrandOptions {
+  start_x: number;
+  start_y: number;
+  dx: number;
+  dy: number;
+  len: number;
+  rgb: Rgb;
+  tip_rgb: Rgb;
+  allow_eave_extend: boolean;
+}
 
-  let along: number;
-  let across: number;
-  if (side === 0) {
-    along = y;
-    across = x;
-  } else {
-    along = dx * 0.72 + y * 0.68;
-    across = y * 0.72 - dx * 0.68;
+function draw_straw_strand(data: Uint8ClampedArray, dims: HouseDimensions, mask: Uint8Array, strand: StrandOptions): void {
+  let outside_steps = 0;
+  for (let i = 0; i < strand.len; i += 1) {
+    const px = Math.round(strand.start_x + strand.dx * i);
+    const py = Math.round(strand.start_y + strand.dy * i);
+    if (px < 0 || px >= dims.canvas_w || py < 0 || py >= dims.canvas_h) break;
+    const inside = py < dims.roof_h && mask[py * dims.canvas_w + px] === 1;
+    if (!inside) {
+      if (!strand.allow_eave_extend || outside_steps >= 4) break;
+      outside_steps += 1;
+    }
+    const is_tip = i === strand.len - 1 && outside_steps > 0;
+    write_px(data, dims.canvas_w, dims.canvas_h, px, py, is_tip ? strand.tip_rgb : strand.rgb);
   }
+}
 
-  const warp = fbm2(across * 0.045, along * 0.035, salt) * 14;
-  const wave = Math.sin((along + warp) * 0.45) * 0.35;
-  const strands = fbm2(along * 0.05, across * 0.22, salt + 17) * 0.55;
-  const ridge_shade = side !== 0 && dx < 9 ? -0.22 * (1 - dx / 9) : 0;
-  const value = wave + strands + ridge_shade;
+function paint_straw_strands(
+  data: Uint8ClampedArray,
+  dims: HouseDimensions,
+  mask: Uint8Array,
+  options: { cx: number; mode: "gable_front" | "slope_back"; thatch_rgb: Rgb[]; seed: number },
+): void {
+  const { cx, mode, thatch_rgb, seed } = options;
+  const passes: Array<{ tone: number; min_len: number; span_len: number; rate: number; salt: number }> = [
+    { tone: 1, min_len: 9, span_len: 9, rate: 0.78, salt: 307 },
+    { tone: 2, min_len: 8, span_len: 8, rate: 0.62, salt: 317 },
+    { tone: 3, min_len: 6, span_len: 8, rate: 0.56, salt: 331 },
+  ];
 
-  if (value < -0.58) return thatch_rgb[0];
-  if (value < -0.1) return thatch_rgb[1];
-  if (value < 0.28) return thatch_rgb[2];
-  return thatch_rgb[3];
+  for (const pass of passes) {
+    const salt = (pass.salt + seed) | 0;
+    for (let gy = 0; gy < dims.roof_h; gy += 3) {
+      const eave_factor = gy / Math.max(1, dims.roof_h);
+      for (let gx = 0; gx < dims.canvas_w; gx += 3) {
+        const jx = Math.floor(hash_pixel(gx, gy, salt) * 3) - 1;
+        const jy = Math.floor(hash_pixel(gx, gy, salt + 13) * 3) - 1;
+        const sx = gx + jx;
+        const sy = gy + jy;
+        if (sx < 0 || sx >= dims.canvas_w || sy < 0 || sy >= dims.roof_h) continue;
+        if (mask[sy * dims.canvas_w + sx] !== 1) continue;
+        if (mode === "gable_front" && Math.abs(sx - cx) <= 2) continue;
+
+        const spawn = hash_pixel(gx, gy, salt + 29);
+        const rate = Math.min(0.95, pass.rate + eave_factor * 0.16);
+        if (spawn > rate) continue;
+
+        const len = pass.min_len + Math.floor(hash_pixel(gx, gy, salt + 41) * pass.span_len);
+        const jitter = (hash_pixel(gx, gy, salt + 53) - 0.5) * 0.14;
+        const dx = mode === "slope_back" ? jitter : (sx < cx ? -1 : 1) * (0.78 + jitter * 0.5);
+        const dy = mode === "slope_back" ? 1 : 0.62 - jitter * 0.5;
+        const near_eave = sy >= dims.roof_h - 10 || sx < 10 || sx > dims.canvas_w - 11;
+
+        draw_straw_strand(data, dims, mask, {
+          start_x: sx,
+          start_y: sy,
+          dx,
+          dy,
+          len,
+          rgb: thatch_rgb[pass.tone],
+          tip_rgb: thatch_rgb[0],
+          allow_eave_extend: near_eave,
+        });
+      }
+    }
+  }
 }
 
 function paint_slope_back_roof(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions, seed: number): void {
   const thatch_rgb = ROOF_PALETTES[house.roof_palette].palette.map(parse_hex);
   const eave_salt = (241 + seed) | 0;
   const cx = Math.floor(dims.canvas_w / 2);
+  const mask = new Uint8Array(dims.canvas_w * dims.roof_h);
 
   for (let y = 0; y < dims.roof_h; y += 1) {
     const dist_from_eave = dims.roof_h - 1 - y;
@@ -256,35 +305,19 @@ function paint_slope_back_roof(data: Uint8ClampedArray, house: HouseDefinition, 
     const x0 = slope_inset;
     const x1 = dims.canvas_w - slope_inset;
 
-    // Thick bundled golden thatch ridge crown along the top 6px
-    if (y < 6) {
-      const rgb = y <= 1 ? thatch_rgb[3] : y === 5 ? thatch_rgb[1] : thatch_rgb[2];
-      for (let x = x0; x < x1; x += 1) {
-        write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
-      }
-      continue;
-    }
-
     for (let x = x0; x < x1; x += 1) {
-      // Soft undulating eave lobes (6px wide, stepping 0..3px)
       const lobe = Math.floor(x / 6);
       const eave_drop = Math.floor(hash_pixel(lobe, 0, eave_salt) * 3.2);
       const eave_bottom = dims.roof_h - 1 - eave_drop;
       if (y > eave_bottom) continue;
 
-      const is_outer_edge = x === x0 || x === x1 - 1;
-      const is_eave_under = y >= eave_bottom - 2;
-      let rgb: Rgb;
-      if (is_eave_under) {
-        rgb = y === eave_bottom ? thatch_rgb[0] : thatch_rgb[1];
-      } else if (is_outer_edge) {
-        rgb = thatch_rgb[1];
-      } else {
-        rgb = sample_thatch_straw(x, y, cx, 0, thatch_rgb, seed);
-      }
+      mask[y * dims.canvas_w + x] = 1;
+      const rgb = y < 2 ? thatch_rgb[3] : y >= eave_bottom - 2 ? thatch_rgb[1] : thatch_rgb[2];
       write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
     }
   }
+
+  paint_straw_strands(data, dims, mask, { cx, mode: "slope_back", thatch_rgb, seed });
 }
 
 function paint_gable_triangle(
@@ -361,6 +394,7 @@ function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition,
   const shoulder_y = Math.round(dims.roof_h * 0.42);
   const half_w_shoulder = Math.round(dims.canvas_w * 0.44);
   const gable_peak_y = Math.round(dims.roof_h * 0.44);
+  const mask = new Uint8Array(dims.canvas_w * dims.roof_h);
 
   for (let y = 0; y < dims.roof_h; y += 1) {
     let half_w: number;
@@ -380,38 +414,23 @@ function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition,
       const eave_bottom = dims.roof_h - 1 - eave_drop;
       if (y > eave_bottom) continue;
 
-      const is_outer = x === lx0 || x === rx1;
-      const is_eave_under = y >= eave_bottom - 2;
-      const is_ridge_beam = y <= gable_peak_y + 2 && Math.abs(x - cx) <= 2;
-      let rgb: Rgb;
-      if (is_ridge_beam) {
-        rgb = Math.abs(x - cx) === 2 ? beam_rgb[0] : x === cx ? beam_rgb[2] : beam_rgb[1];
-      } else if (is_eave_under) {
-        rgb = y === eave_bottom ? thatch_rgb[0] : thatch_rgb[1];
-      } else if (is_outer) {
-        rgb = thatch_rgb[1];
-      } else {
-        const side: -1 | 1 = x < cx ? -1 : 1;
-        rgb = sample_thatch_straw(x, y, cx, side, thatch_rgb, seed);
-      }
+      mask[y * dims.canvas_w + x] = 1;
+      const rgb = y >= eave_bottom - 2 ? thatch_rgb[1] : thatch_rgb[2];
       write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
     }
   }
 
-  paint_gable_triangle(data, house, dims, seed, beam_rgb, gable_peak_y);
+  paint_straw_strands(data, dims, mask, { cx, mode: "gable_front", thatch_rgb, seed });
 
-  // Fluffy overhanging thatch tufts drooping slightly past the left/right gable corners
-  const x0 = dims.eave_pad_x;
-  const x1 = x0 + dims.width_px;
-  for (let x = 0; x < dims.canvas_w; x += 1) {
-    if (x >= x0 + 6 && x <= x1 - 7) continue;
-    const drop = 2 + Math.floor(hash_pixel(Math.floor(x / 2), 9, eave_salt) * 4);
-    for (let dy = 0; dy < drop; dy += 1) {
-      const py = dims.roof_h + dy;
-      const rgb = dy === drop - 1 ? thatch_rgb[0] : dy === 0 ? thatch_rgb[2] : thatch_rgb[1];
-      write_px(data, dims.canvas_w, dims.canvas_h, x, py, rgb);
+  // Crisp dark oak center ridge beam painted over the strands
+  for (let y = 0; y <= gable_peak_y + 2; y += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const rgb = Math.abs(dx) === 2 ? beam_rgb[0] : dx === 0 ? beam_rgb[2] : beam_rgb[1];
+      write_px(data, dims.canvas_w, dims.canvas_h, cx + dx, y, rgb);
     }
   }
+
+  paint_gable_triangle(data, house, dims, seed, beam_rgb, gable_peak_y);
 }
 
 export function rasterize_house_pixels(
