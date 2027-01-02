@@ -1,7 +1,7 @@
 import { apply_hit, get_ability, type CombatTarget, type LungeAbility } from "../../combat.ts";
 import { get_map } from "../../world/maps.ts";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "../../world/world.ts";
-import { get_slime_max_hp, get_slime_speed_scale, type SlimeDef, type SlimePhase } from "./slime.ts";
+import { get_slime_max_hp, get_slime_speed_scale, type SlimeDefinition, type SlimePhase } from "./slime.ts";
 
 interface SlimeAiState {
   map_id: string | null;
@@ -16,7 +16,7 @@ interface SlimeAiState {
     };
   };
   slime: CombatTarget & {
-    def: SlimeDef;
+    def: SlimeDefinition;
     max_hp: number;
     level: number;
     facing: number;

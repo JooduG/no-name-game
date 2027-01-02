@@ -2,7 +2,7 @@ import type { CombatTarget, Projectile, ShotAbility, SlashAbility, SpinAbility, 
 import type { CharacterDef } from "./entities/character/character.ts";
 import type { DummyDef } from "./entities/dummy/dummy.ts";
 import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.ts";
-import type { SlimeDef, SlimePhase } from "./entities/slime/slime.ts";
+import type { SlimeDefinition, SlimePhase } from "./entities/slime/slime.ts";
 import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon, type WeaponId } from "./entities/weapons/index.ts";
 import { get_map } from "./world/maps.ts";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, type Point } from "./world/world.ts";
@@ -64,7 +64,7 @@ export interface DummyState extends CombatTarget {
 }
 
 export interface SlimeState extends CombatTarget {
-  def: SlimeDef;
+  def: SlimeDefinition;
   max_hp: number;
   level: number;
   facing: number;
@@ -120,7 +120,7 @@ export function get_active_charge_ability(rig: RigState | undefined): SpinAbilit
 export function create_game_state(
   player_def: CharacterDef = MANNEQUIN,
   dummy: DummyDef = DUMMY,
-  slime: SlimeDef = SLIME,
+  slime: SlimeDefinition = SLIME,
   map_id: string | null = null,
 ): GameState {
   const rig: RigState = { weapon: DEFAULT_WEAPON_ID, tunic_index: 0 };

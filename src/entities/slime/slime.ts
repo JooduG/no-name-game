@@ -11,7 +11,7 @@ import telegraph_url from "./slime_telegraph.png";
 
 export type SlimePhase = "pause" | "squash" | "hop" | "land" | "telegraph" | "lunge" | "recovery" | "dead";
 
-export interface SlimeDef {
+export interface SlimeDefinition {
   id: string;
   name: string;
   hp: number;
@@ -50,7 +50,7 @@ export interface SlimeDef {
   abilities: LungeAbility[];
 }
 
-export const SLIME: SlimeDef = {
+export const SLIME: SlimeDefinition = {
   id: "slime",
   name: "Slime",
   hp: 4,
@@ -101,10 +101,10 @@ export const SLIME: SlimeDef = {
   ],
 };
 
-export function get_slime_speed_scale(level: number, slime_def: SlimeDef = SLIME): number {
+export function get_slime_speed_scale(level: number, slime_def: SlimeDefinition = SLIME): number {
   return 1 + Math.min(level * slime_def.escalation.speed_scale_per_kill, slime_def.escalation.max_speed_bonus);
 }
 
-export function get_slime_max_hp(level: number, slime_def: SlimeDef = SLIME): number {
+export function get_slime_max_hp(level: number, slime_def: SlimeDefinition = SLIME): number {
   return slime_def.hp + level * slime_def.escalation.hp_per_kill;
 }
