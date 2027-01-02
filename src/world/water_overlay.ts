@@ -3,7 +3,7 @@ import { BIOME_LIST } from "./biomes.ts";
 import { get_water_flow, TILE, type GameMap } from "./maps.ts";
 import { TILE_SIZE, type Camera } from "./world.ts";
 
-export interface WaterOverlaySurface extends BiomeBuffers {
+interface WaterOverlaySurface extends BiomeBuffers {
   width: number;
   height: number;
   tile_h: number;
@@ -33,7 +33,7 @@ interface BridgeFleck {
   phase: number;
 }
 
-export interface WaterOverlayData {
+interface WaterOverlayData {
   open_water_mask: Uint8Array;
   anchors: WaterAnchor[];
   north_bands: ShoreBand[];

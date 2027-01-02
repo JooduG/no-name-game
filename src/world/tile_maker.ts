@@ -10,8 +10,8 @@ import {
   STAMPS,
   WEAVES,
   WEAVE_RGB,
-  type BiomeDef,
-  type Rgb,
+  type BiomeDefinition,
+  type ColorTriple,
 } from "./biomes.ts";
 import type { GameMap } from "./maps.ts";
 import { PROJECTION_Y, TILE_SIZE } from "./world.ts";
@@ -31,7 +31,7 @@ const SEAM_PATCH_MARGIN = 0.28;
 
 const ground_cache = new Map<string, GroundSurface>();
 
-function write_pixel(data: Uint8ClampedArray, idx: number, rgb: Rgb): void {
+function write_pixel(data: Uint8ClampedArray, idx: number, rgb: ColorTriple): void {
   const off = idx * 4;
   data[off] = rgb[0];
   data[off + 1] = rgb[1];
@@ -39,7 +39,7 @@ function write_pixel(data: Uint8ClampedArray, idx: number, rgb: Rgb): void {
   data[off + 3] = 255;
 }
 
-function sample_base_weave(biome: BiomeDef, x: number, y: number, margin: number): Rgb {
+function sample_base_weave(biome: BiomeDefinition, x: number, y: number, margin: number): ColorTriple {
   const id = biome.id;
   const weave = biome.weave_type ? WEAVES[biome.weave_type] : null;
   if (!weave) return PALETTE_RGB[id][1];
@@ -150,8 +150,8 @@ function render_water_banks(data: Uint8ClampedArray, buffers: BiomeBuffers, widt
       if (water_mask[idx] !== 1) continue;
 
       const water_shadow = PALETTE_RGB[biome_buf[idx]][0];
-      let wall_color: Rgb | null = null;
-      let shadow_color: Rgb | null = null;
+      let wall_color: ColorTriple | null = null;
+      let shadow_color: ColorTriple | null = null;
 
       const dn = land_distance(mask_grid, x, y, 0, -1, 8);
       if (dn === 1) wall_color = BANK_WALL_LIP_RGB;

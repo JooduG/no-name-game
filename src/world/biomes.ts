@@ -1,9 +1,9 @@
-export type Rgb = readonly [number, number, number];
-export type BorderStyle = "crisp" | "overhang" | "soft";
-export type WeaveType = "grass_weave" | "dirt_grain" | "forest_floor";
-export type BiomeKey = "dirt" | "meadow" | "forest" | "water_deep" | "water_shallow";
+export type ColorTriple = readonly [number, number, number];
+type BorderStyle = "crisp" | "overhang" | "soft";
+type WeaveType = "grass_weave" | "dirt_grain" | "forest_floor";
+type BiomeKey = "dirt" | "meadow" | "forest" | "water_deep" | "water_shallow";
 
-export interface WeavePattern {
+interface WeavePattern {
   cell_w: number;
   cell_h: number;
   bar_w: number;
@@ -11,7 +11,7 @@ export interface WeavePattern {
   density: number;
 }
 
-export interface BiomeDef {
+export interface BiomeDefinition {
   id: number;
   priority: number;
   is_water?: boolean;
@@ -33,7 +33,7 @@ export const WEAVES: Record<WeaveType, WeavePattern> = {
 };
 
 // Declarative biome definitions: add a new biome (sand, snow, stone) purely as data.
-export const BIOMES: Record<BiomeKey, BiomeDef> = {
+export const BIOMES: Record<BiomeKey, BiomeDefinition> = {
   dirt: {
     id: 0,
     priority: 1,
@@ -98,7 +98,7 @@ export const BIOMES: Record<BiomeKey, BiomeDef> = {
   },
 };
 
-export const BIOME_LIST: BiomeDef[] = Object.values(BIOMES).sort((a, b) => a.id - b.id);
+export const BIOME_LIST: BiomeDefinition[] = Object.values(BIOMES).sort((a, b) => a.id - b.id);
 
 // Stamp roles: 0=skip, 1=biome shadow, 2=biome mid, 3=biome highlight,
 // 4=muted gray pebble body, 5=muted gray pebble top, 6=twig/needle dark, 7=needle ochre.
@@ -120,20 +120,20 @@ export const SEAM_PATCHES: readonly (readonly string[])[] = [
   ["0111000", "1111110", "0111111"],
 ];
 
-function parse_hex_rgb(hex: string): Rgb {
+function parse_hex_rgb(hex: string): ColorTriple {
   const value = Number.parseInt(hex.slice(1), 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-export const PALETTE_RGB: Rgb[][] = BIOME_LIST.map((biome) => biome.palette.map(parse_hex_rgb));
-export const WEAVE_RGB: Rgb[] = BIOME_LIST.map((biome) => parse_hex_rgb(biome.weave_color));
-export const EXTRA_ROLES: Record<number, Rgb> = {
+export const PALETTE_RGB: ColorTriple[][] = BIOME_LIST.map((biome) => biome.palette.map(parse_hex_rgb));
+export const WEAVE_RGB: ColorTriple[] = BIOME_LIST.map((biome) => parse_hex_rgb(biome.weave_color));
+export const EXTRA_ROLES: Record<number, ColorTriple> = {
   4: parse_hex_rgb("#646b73"), // muted pebble body
   5: parse_hex_rgb("#8b9299"), // muted pebble top (no pure white)
   6: parse_hex_rgb("#6b5034"), // twig / dark pine needle
   7: parse_hex_rgb("#8c6d46"), // ochre pine needle highlight
 };
 
-export const BANK_WALL_RGB: Rgb = parse_hex_rgb("#5c4a2e");
-export const BANK_WALL_DARK_RGB: Rgb = parse_hex_rgb("#473822");
-export const BANK_WALL_LIP_RGB: Rgb = parse_hex_rgb("#6e5938");
+export const BANK_WALL_RGB: ColorTriple = parse_hex_rgb("#5c4a2e");
+export const BANK_WALL_DARK_RGB: ColorTriple = parse_hex_rgb("#473822");
+export const BANK_WALL_LIP_RGB: ColorTriple = parse_hex_rgb("#6e5938");

@@ -1,5 +1,5 @@
 import { hash_pixel, is_water_tile } from "./biome_field.ts";
-import { BIOMES, type Rgb } from "./biomes.ts";
+import { BIOMES, type ColorTriple } from "./biomes.ts";
 import { get_water_flow, TILE, type GameMap } from "./maps.ts";
 import type { GroundSurface } from "./tile_maker.ts";
 import { WATER_ANIM_FPS } from "./water_overlay.ts";
@@ -92,7 +92,7 @@ function put_rgba(data: Uint8ClampedArray, idx: number, r: number, g: number, b:
   data[off + 3] = a;
 }
 
-function put_tinted_rgb(data: Uint8ClampedArray, idx: number, rgb: Rgb, tone: number, warm: number): void {
+function put_tinted_rgb(data: Uint8ClampedArray, idx: number, rgb: ColorTriple, tone: number, warm: number): void {
   put_rgba(data, idx, clamp_byte(rgb[0] + tone + warm), clamp_byte(rgb[1] + tone), clamp_byte(rgb[2] + tone - warm), 255);
 }
 
