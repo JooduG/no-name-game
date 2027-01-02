@@ -16,11 +16,11 @@ import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/worl
 
 const MAX_DELTA_SECONDS = 0.05;
 const DUMMY_HIT_RADIUS = 20;
-export const DUMMY_X = 460;
-export const DUMMY_Y = 256;
-export const SLIME_START_X = 180;
-export const SLIME_START_Y = 256;
-export const PLAYER_INVULN_DURATION = 0.75;
+const DUMMY_X = 460;
+const DUMMY_Y = 256;
+const SLIME_START_X = 180;
+const SLIME_START_Y = 256;
+const PLAYER_INVULN_DURATION = 0.75;
 
 const SAFE_CORNERS = [
   { x: 80, y: 80 },
@@ -29,11 +29,11 @@ const SAFE_CORNERS = [
   { x: ROOM_WORLD_WIDTH - 80, y: ROOM_WORLD_HEIGHT - 80 },
 ];
 
-export function get_active_basic_ability(rig) {
+function get_active_basic_ability(rig) {
   return get_weapon(rig?.weapon).basic_attack;
 }
 
-export function get_active_charge_ability(rig) {
+function get_active_charge_ability(rig) {
   return get_weapon(rig?.weapon).charge_attack;
 }
 
@@ -126,7 +126,7 @@ export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime =
   };
 }
 
-export function switch_map(state, target_map_id, target_x, target_y) {
+function switch_map(state, target_map_id, target_x, target_y) {
   const next_map = get_map(target_map_id);
   state.map_id = next_map.id;
   state.player.x = target_x ?? next_map.spawn.x;

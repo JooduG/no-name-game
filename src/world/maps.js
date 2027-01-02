@@ -13,7 +13,7 @@ export const TILE = {
   SHALLOW_WATER: 8,
 };
 
-export const SOLID_TILES = new Set([TILE.WATER, TILE.SHALLOW_WATER, TILE.WALL]);
+const SOLID_TILES = new Set([TILE.WATER, TILE.SHALLOW_WATER, TILE.WALL]);
 
 // Solid tiles whose corners can be diagonally bridged/beveled (excludes WALL, future cliffs, etc.)
 const DIAGONAL_CUTTABLE_SOLIDS = new Set([TILE.WATER, TILE.SHALLOW_WATER]);
@@ -257,7 +257,7 @@ export const HOME_MAP = {
   ],
 };
 
-export const MILL_INTERIOR_MAP = {
+const MILL_INTERIOR_MAP = {
   id: "mill_interior",
   name: "Watermill Interior",
   cols: 10,
@@ -302,13 +302,13 @@ export const MILL_INTERIOR_MAP = {
   ],
 };
 
-export const MAPS = { home: HOME_MAP, mill_interior: MILL_INTERIOR_MAP };
+const MAPS = { home: HOME_MAP, mill_interior: MILL_INTERIOR_MAP };
 
 export function get_map(map_id) {
   return MAPS[map_id] ?? HOME_MAP;
 }
 
-export function is_tile_solid(map, col, row) {
+function is_tile_solid(map, col, row) {
   if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return true;
   return SOLID_TILES.has(map.grid[row][col]);
 }
@@ -357,7 +357,7 @@ function collides_with_rect(x, y, rx, ry, rect) {
   return x + rx > rect.x && x - rx < rect.x + rect.width && y + ry > rect.y && y - ry < rect.y + rect.height;
 }
 
-export function is_position_blocked(map, x, y, radius) {
+function is_position_blocked(map, x, y, radius) {
   const rx = radius.x;
   const ry = radius.y;
 

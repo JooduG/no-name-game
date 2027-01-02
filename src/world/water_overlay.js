@@ -3,12 +3,12 @@ import { BIOME_LIST, hash_pixel } from "./tile_maker.js";
 import { TILE_SIZE } from "./world.js";
 
 export const WATER_ANIM_FPS = 4;
-export const HIGHLIGHT_ALPHA = 0.22;
-export const TROUGH_ALPHA = 0.12;
-export const QUIET_FOAM_ALPHA = 0.14;
-export const IMPACT_FOAM_ALPHA = 0.3;
-export const ANCHOR_CELL_W = 38;
-export const ANCHOR_CELL_H = 30;
+const HIGHLIGHT_ALPHA = 0.22;
+const TROUGH_ALPHA = 0.12;
+const QUIET_FOAM_ALPHA = 0.14;
+const IMPACT_FOAM_ALPHA = 0.3;
+const ANCHOR_CELL_W = 38;
+const ANCHOR_CELL_H = 30;
 
 const WAVE_CYCLE_FRAMES = 16;
 const QUIET_FOAM_FILL = `rgba(255, 255, 255, ${QUIET_FOAM_ALPHA})`;

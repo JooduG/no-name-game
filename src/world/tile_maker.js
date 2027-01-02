@@ -1,9 +1,9 @@
 import { TILE } from "./maps.js";
 import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 
-export const WORLD_SEED = 0x517cc1b7;
-export const WARP_SNAP_PX = 4;
-export const BANK_JOG_PX = 4;
+const WORLD_SEED = 0x517cc1b7;
+const WARP_SNAP_PX = 4;
+const BANK_JOG_PX = 4;
 const BRIDGE_LOCK_PAD_PX = 8;
 const CORNER_DEAD_ZONE_PX = 16;
 const BORDER_DEAD_ZONE_PX = 16;
@@ -776,12 +776,4 @@ export function get_ground_surface(map) {
   };
   ground_cache.set(map.id, surface);
   return surface;
-}
-
-export function get_ground_canvas(map) {
-  return get_ground_surface(map).canvas;
-}
-
-export function clear_ground_cache() {
-  ground_cache.clear();
 }

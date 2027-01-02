@@ -27,7 +27,7 @@ export function half_arc_radians(arc_degrees) {
   return (arc_degrees * Math.PI) / 360;
 }
 
-export function is_in_arc(origin, aim_angle, target, radius, half_arc) {
+function is_in_arc(origin, aim_angle, target, radius, half_arc) {
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;
   const distance = Math.hypot(dx, dy);
@@ -39,7 +39,7 @@ export function is_in_arc(origin, aim_angle, target, radius, half_arc) {
   return delta <= half_arc;
 }
 
-export function is_slash_active(swing, ability) {
+function is_slash_active(swing, ability) {
   if (!ability) return false;
   const { start, end } = get_active_window(ability);
   return swing.phase === "swinging" && swing.elapsed >= start && swing.elapsed < end;

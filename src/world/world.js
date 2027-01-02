@@ -11,8 +11,8 @@ export const PROJECTION_Y = Math.SQRT1_2;
 export const CAMERA_ZOOM = 2;
 
 export const TILE_SIZE = 64;
-export const ROOM_COLUMNS = 10;
-export const ROOM_ROWS = 8;
+const ROOM_COLUMNS = 10;
+const ROOM_ROWS = 8;
 export const ROOM_WORLD_WIDTH = ROOM_COLUMNS * TILE_SIZE;
 export const ROOM_WORLD_HEIGHT = ROOM_ROWS * TILE_SIZE;
 export const ROOM_SCREEN_HEIGHT = ROOM_WORLD_HEIGHT * PROJECTION_Y;

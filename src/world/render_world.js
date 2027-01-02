@@ -3,10 +3,8 @@ import { BIOME_LIST, BIOMES, get_ground_surface, hash_pixel, is_water_tile } fro
 import { draw_water_overlay, WATER_ANIM_FPS } from "./water_overlay.js";
 import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 
-export { draw_water_overlay };
-
 // Set to 0 if you prefer completely static grass tufts.
-export const GRASS_SWAY_FPS = 2;
+const GRASS_SWAY_FPS = 2;
 
 // Color-by-numbers sweeping grass tuft silhouettes:
 // '.' = empty, 'd' = deep root/core, '1' = blade underside,

@@ -1,4 +1,4 @@
-export const MASTER_VOLUME = 0.6;
+const MASTER_VOLUME = 0.6;
 const MUTE_STORAGE_KEY = "no-name-game:muted";
 const RESUME_TIMEOUT_MS = 1500;
 
