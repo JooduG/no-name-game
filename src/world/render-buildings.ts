@@ -3,6 +3,7 @@ import { get_house_surface } from "./house-maker.ts";
 import { is_behind_house_roof, TRIM_PALETTES, type HouseDefinition, type HouseRowSlice } from "./houses.ts";
 import type { FurnitureDefinition, GameMap } from "./maps.ts";
 import { get_plank_tile_canvas } from "./plank-surface.ts";
+import { get_wood_palette } from "./wood-palette.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
 
 export interface TileCell {
@@ -18,7 +19,7 @@ export function draw_wooden_bridge_tile(context: CanvasRenderingContext2D, map: 
   const is_west_end = !is_water_tile(map, c - 1, r);
   const is_east_end = !is_water_tile(map, c + 1, r);
 
-  const beam = TRIM_PALETTES.dark_oak.beam;
+  const beam = get_wood_palette(map.wood_palette);
   context.fillStyle = "rgba(10, 22, 34, 0.42)";
   context.fillRect(tile_x, tile_y + tile_h - 1, TILE_SIZE, 6);
 

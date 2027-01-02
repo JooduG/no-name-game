@@ -1,3 +1,4 @@
+import { DEFAULT_WOOD_PALETTE, WOOD_PALETTES, type WoodPaletteKey } from "./wood-palette.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point } from "./world.ts";
 
 export type ColorQuad = readonly [string, string, string, string];
@@ -16,16 +17,25 @@ export const ROOF_PALETTES = {
   },
 } as const;
 
+export const PLINTH_PALETTES = {
+  fieldstone: ["#54575c", "#6f737a", "#888c94"] as ColorTriple,
+} as const;
+
 export const TRIM_PALETTES = {
   dark_oak: {
-    beam: ["#331f13", "#4c2f1d", "#664028", "#7d5134"] as ColorQuad,
-    plinth: ["#54575c", "#6f737a", "#888c94"] as ColorTriple,
+    beam: WOOD_PALETTES.oak,
+    plinth: PLINTH_PALETTES.fieldstone,
   },
 } as const;
 
 export type WallPaletteKey = keyof typeof WALL_PALETTES;
 export type RoofPaletteKey = keyof typeof ROOF_PALETTES;
+export type PlinthPaletteKey = keyof typeof PLINTH_PALETTES;
 export type TrimPaletteKey = keyof typeof TRIM_PALETTES;
+
+export function resolve_house_wood_palette(house: HouseDefinition, map_wood?: WoodPaletteKey): WoodPaletteKey {
+  return house.wood_palette ?? map_wood ?? DEFAULT_WOOD_PALETTE;
+}
 
 export interface HouseDoorDefinition {
   col_offset: number;
@@ -50,6 +60,7 @@ export interface HouseDefinition {
   wall_palette: WallPaletteKey;
   roof_palette: RoofPaletteKey;
   trim_palette: TrimPaletteKey;
+  wood_palette?: WoodPaletteKey;
   door?: HouseDoorDefinition;
   attachments?: readonly HouseAttachment[];
 }

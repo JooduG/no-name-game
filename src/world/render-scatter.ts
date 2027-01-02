@@ -1,8 +1,9 @@
 import { hash_pixel } from "./biome-field.ts";
 import { BIOME_LIST, type BiomeDefinition } from "./biomes.ts";
-import { get_house_door_pos, is_house_tile_solid, TRIM_PALETTES } from "./houses.ts";
+import { get_house_door_pos, is_house_tile_solid, resolve_house_wood_palette } from "./houses.ts";
 import { TILE, type GameMap, type TreeDefinition } from "./maps.ts";
 import type { GroundSurface } from "./tile-maker.ts";
+import { get_recolored_tree_canvas, get_wood_palette, type WoodPaletteKey } from "./wood-palette.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
 
 // Set to 0 if you prefer completely static grass tufts.
@@ -163,7 +164,8 @@ export function draw_home_ambient(
     context.beginPath();
     context.ellipse(dx, dy + 2, 42, 24, 0, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#5c3b20";
+    const fence_beam = get_wood_palette(map.wood_palette);
+    context.fillStyle = fence_beam[2];
     context.fillRect(dx - 38, dy - 18, 5, 16);
     context.fillRect(dx + 34, dy - 18, 5, 16);
     context.fillRect(dx - 38, dy - 14, 14, 3);
@@ -177,8 +179,8 @@ export function draw_home_ambient(
       const door_x = Math.round(door_pos.x);
       const door_y = Math.round(door_pos.y * PROJECTION_Y);
       const dist = Math.hypot(player.x - door_pos.x, player.y - door_pos.y);
-      const beam = TRIM_PALETTES[house.trim_palette].beam;
-      // Wooden doorstep slab matching the house's timber trim palette
+      const beam = get_wood_palette(resolve_house_wood_palette(house, map.wood_palette));
+      // Wooden doorstep slab matching the house's wood palette
       context.fillStyle = beam[0];
       context.fillRect(door_x - 18, door_y - 4, 36, 8);
       context.fillStyle = beam[1];
@@ -199,10 +201,11 @@ export function draw_home_ambient(
   }
 }
 
-export function draw_tree(context: CanvasRenderingContext2D, tree: TreeDefinition, world_sprites: WorldSprites): void {
+export function draw_tree(context: CanvasRenderingContext2D, tree: TreeDefinition, world_sprites: WorldSprites, wood_palette?: WoodPaletteKey): void {
   const foot_x = Math.round(tree.x);
   const foot_y = Math.round(tree.y * PROJECTION_Y);
   const sprite = tree.kind === "pine" ? world_sprites.tree_pine : world_sprites.tree_oak;
+  const drawn = get_recolored_tree_canvas(sprite, tree.kind, wood_palette ?? "oak");
   const size = tree.kind === "pine" ? 96 : 92;
 
   context.fillStyle = "rgba(10, 12, 16, 0.35)";
@@ -211,5 +214,5 @@ export function draw_tree(context: CanvasRenderingContext2D, tree: TreeDefinitio
   context.fill();
 
   context.imageSmoothingEnabled = false;
-  context.drawImage(sprite, foot_x - Math.round(size / 2), foot_y - size + 12, size, size);
+  context.drawImage(drawn, foot_x - Math.round(size / 2), foot_y - size + 12, size, size);
 }

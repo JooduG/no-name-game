@@ -1,5 +1,6 @@
 import { get_house_door_pos, is_house_tile_solid, type HouseDefinition } from "./houses.ts";
 import { get_interior_exit_portal, type InteriorDefinition } from "./interiors.ts";
+import type { WoodPaletteKey } from "./wood-palette.ts";
 import { TILE_SIZE, type Point } from "./world.ts";
 
 // Tile codes
@@ -54,6 +55,7 @@ export interface GameMap {
   width: number;
   height: number;
   grid: TileCode[][];
+  wood_palette: WoodPaletteKey;
   get_water_flow?: (col: number, row: number) => WaterFlow;
   trees: TreeDefinition[];
   houses: HouseDefinition[];
@@ -260,6 +262,7 @@ function build_interior_map(def: InteriorDefinition): GameMap {
     width: def.cols * TILE_SIZE,
     height: def.rows * TILE_SIZE,
     grid,
+    wood_palette: "oak",
     trees: [],
     houses: [],
     interior: def,
@@ -301,6 +304,7 @@ export const HOME_MAP: GameMap = {
   width: 22 * TILE_SIZE,
   height: 16 * TILE_SIZE,
   grid: build_home_grid(),
+  wood_palette: "oak",
   get_water_flow(col: number, row: number): WaterFlow {
     const c = Math.min(Math.max(col, 0), this.cols - 1);
     const r = Math.min(Math.max(row, 0), this.rows - 1);
