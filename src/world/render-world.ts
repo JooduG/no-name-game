@@ -28,13 +28,6 @@ export function draw_tile_map(
   if (map.interior) {
     const interior_surface = get_interior_surface(map.interior, tile_h);
     context.drawImage(interior_surface.canvas, 0, -interior_surface.dims.top_pad);
-    const avg_col = map.interior.door_cols.reduce((sum, c) => sum + c, 0) / Math.max(1, map.interior.door_cols.length);
-    const door_x = (avg_col + 0.5) * TILE_SIZE;
-    context.fillStyle = "#ffe599";
-    context.font = "bold 11px ui-monospace, monospace";
-    context.textAlign = "center";
-    context.fillText("↓ Exit", door_x, (map.interior.rows - 0.55) * tile_h);
-    context.textAlign = "left";
     return;
   }
 
