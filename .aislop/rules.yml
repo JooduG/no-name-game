@@ -1,6 +1,7 @@
 # Architecture import boundaries enforced by `aislop ci`.
 # Minimal set: combat and entity definitions never import rendering or sound;
-# combat never imports entities; rendering never imports or mutates game state.
+# combat never imports entities; rendering never imports runtime values from
+# or mutates game state (`import type` is allowed so shapes stay single-source).
 
 rules:
   - name: combat-no-entities
