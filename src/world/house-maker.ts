@@ -378,7 +378,7 @@ function paint_gable_triangle(
       if (y % 3 === 0 && (x + stagger) % 8 < 3 && hash_pixel(x, row, weave_salt) < 0.35) {
         rgb = weave_rgb;
       }
-      if (dist_edge < 7) {
+      if (dist_edge < 11) {
         rgb = wall_rgb[0];
       }
       write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
@@ -408,8 +408,9 @@ function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition,
     } else {
       half_w = half_w_shoulder + Math.round(((y - shoulder_y) / Math.max(1, dims.roof_h - shoulder_y)) * (half_canvas - half_w_shoulder));
     }
-    const left_jitter = Math.floor(hash_pixel(0, Math.floor(y / 3), eave_salt) * 3);
-    const right_jitter = Math.floor(hash_pixel(1, Math.floor(y / 3), eave_salt) * 3);
+    const lobe_y = Math.floor(y / 5);
+    const left_jitter = Math.floor(hash_pixel(0, lobe_y, eave_salt) * 3);
+    const right_jitter = Math.floor(hash_pixel(1, lobe_y, eave_salt) * 3);
     const lx0 = Math.max(0, cx - half_w + left_jitter);
     const rx1 = Math.min(dims.canvas_w - 1, cx + half_w - right_jitter);
 
@@ -420,7 +421,10 @@ function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition,
       if (y > eave_bottom) continue;
 
       mask[y * dims.canvas_w + x] = 1;
-      const rgb = y >= eave_bottom - 2 ? thatch_rgb[1] : thatch_rgb[2];
+      const dist_outer = Math.min(x - lx0, rx1 - x);
+      const is_rim = dist_outer < 10 || y >= eave_bottom - 5;
+      const is_cushion = y < dims.roof_h * 0.45 && dist_outer > 14;
+      const rgb = is_rim ? thatch_rgb[1] : is_cushion ? thatch_rgb[3] : thatch_rgb[2];
       write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
     }
   }
@@ -436,6 +440,29 @@ function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition,
   }
 
   paint_gable_triangle(data, house, dims, seed, beam_rgb, gable_peak_y);
+
+  // Thick cut-thatch lip overhanging both sloping gable edges
+  const x0 = dims.eave_pad_x;
+  const x1 = x0 + dims.width_px;
+  for (let y = Math.max(0, gable_peak_y - 4); y < dims.roof_h + 4; y += 1) {
+    const t = Math.max(0, (y - gable_peak_y) / gable_h);
+    const span = Math.round(t * half_wall);
+    const gx0 = Math.max(x0, cx - span);
+    const gx1 = Math.min(x1 - 1, cx + span);
+    const lip_h = 5 + (Math.floor(hash_pixel(Math.floor(y / 4), 7, eave_salt) * 3) - 1);
+
+    for (let dy = 0; dy < lip_h; dy += 1) {
+      const py = y - 2 + dy;
+      if (py < 0 || py >= dims.canvas_h) continue;
+      const rgb = dy >= lip_h - 1 ? thatch_rgb[0] : dy <= 1 ? thatch_rgb[2] : thatch_rgb[1];
+      write_px(data, dims.canvas_w, dims.canvas_h, gx0 - 2, py, rgb);
+      write_px(data, dims.canvas_w, dims.canvas_h, gx0 - 1, py, rgb);
+      write_px(data, dims.canvas_w, dims.canvas_h, gx0, py, rgb);
+      write_px(data, dims.canvas_w, dims.canvas_h, gx1, py, rgb);
+      write_px(data, dims.canvas_w, dims.canvas_h, gx1 + 1, py, rgb);
+      write_px(data, dims.canvas_w, dims.canvas_h, gx1 + 2, py, rgb);
+    }
+  }
 }
 
 export function rasterize_house_pixels(
