@@ -1,10 +1,10 @@
-<script>
+<script lang="ts">
   import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.ts";
   import { WEAPON_LIST } from "./entities/weapons/index.ts";
   import { cancel_attack_hold, release_attack_hold, start_attack_hold, update_game_state } from "./game.ts";
-  import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim } from "./game_state.ts";
-  import { render_game } from "./render.js";
-  import { load_game_sprites } from "./render_sprites.js";
+  import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim, type GameState } from "./game_state.ts";
+  import { render_game } from "./render.ts";
+  import { load_game_sprites, type GameSprites } from "./render_sprites.ts";
   import {
     destroy_audio,
     is_muted,
@@ -23,17 +23,17 @@
   import { get_map } from "./world/maps.ts";
   import { client_to_world, compute_camera } from "./world/world.ts";
 
-  let canvas_element = $state(null);
+  let canvas_element = $state<HTMLCanvasElement | null>(null);
   let slime_enabled = $state(false);
   let weapon_name = $state(WEAPON_LIST[0].name);
   let tunic_name = $state(MANNEQUIN.rig?.tunic?.variants[0]?.name ?? "Bare");
   let sound_muted = $state(is_muted());
-  let active_state = null;
+  let active_state: GameState | null = null;
 
   function sync_hud() {
     if (!active_state) return;
     slime_enabled = active_state.slime_enabled;
-    const current_weapon = WEAPON_LIST.find((weapon) => weapon.id === active_state.rig.weapon) ?? WEAPON_LIST[0];
+    const current_weapon = WEAPON_LIST.find((weapon) => weapon.id === active_state?.rig.weapon) ?? WEAPON_LIST[0];
     weapon_name = current_weapon.name;
     tunic_name = active_state.player.def.rig?.tunic?.variants[active_state.rig.tunic_index ?? 0]?.name ?? "Bare";
     sound_muted = is_muted();
@@ -47,7 +47,7 @@
 
   function handle_cycle_weapon() {
     if (!active_state) return;
-    const current_index = WEAPON_LIST.findIndex((weapon) => weapon.id === active_state.rig.weapon);
+    const current_index = WEAPON_LIST.findIndex((weapon) => weapon.id === active_state?.rig.weapon);
     const next_weapon = WEAPON_LIST[(current_index + 1) % WEAPON_LIST.length];
     set_rig_weapon(active_state, next_weapon.id);
     sync_hud();
@@ -65,7 +65,7 @@
     sync_hud();
   }
 
-  function handle_context_menu(event) {
+  function handle_context_menu(event: MouseEvent) {
     event.preventDefault();
   }
 
@@ -74,17 +74,19 @@
     if (!canvas) return;
 
     const context = canvas.getContext("2d");
+    if (!context) return;
     const state = create_game_state(MANNEQUIN, DUMMY, SLIME, "home");
     active_state = state;
     slime_enabled = state.slime_enabled;
-    const pressed_keys = new Set();
+    const pressed_keys = new Set<string>();
     let frame_id = 0;
     let previous_time = performance.now();
-    let last_pointer = null;
-    let sprites = null;
+    let last_pointer: { x: number; y: number } | null = null;
+    let sprites: GameSprites | null = null;
     let is_cancelled = false;
 
     function resize_canvas() {
+      if (!canvas || !context) return;
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
       context.imageSmoothingEnabled = false;
@@ -92,10 +94,10 @@
 
     function get_camera() {
       const active_map = state.map_id ? get_map(state.map_id) : null;
-      return compute_camera(state.player, canvas.width, canvas.height, undefined, active_map);
+      return compute_camera(state.player, canvas?.width ?? window.innerWidth, canvas?.height ?? window.innerHeight, undefined, active_map);
     }
 
-    function handle_key_down(event) {
+    function handle_key_down(event: KeyboardEvent) {
       unlock_audio();
       if (event.code === "KeyM") {
         toggle_mute();
@@ -129,13 +131,15 @@
       }
     }
 
-    function handle_pointer_move(event) {
+    function handle_pointer_move(event: PointerEvent) {
+      if (!canvas) return;
       last_pointer = { x: event.clientX, y: event.clientY };
       const world = client_to_world(event.clientX, event.clientY, canvas.getBoundingClientRect(), get_camera());
       update_aim(state, world.x, world.y);
     }
 
-    function handle_pointer_down(event) {
+    function handle_pointer_down(event: PointerEvent) {
+      if (!canvas) return;
       unlock_audio();
       if (event.button !== 0) return;
       last_pointer = { x: event.clientX, y: event.clientY };
@@ -144,7 +148,8 @@
       start_attack_hold(state);
     }
 
-    function handle_pointer_up(event) {
+    function handle_pointer_up(event: PointerEvent) {
+      if (!canvas) return;
       if (event.button !== 0) return;
       if (last_pointer) {
         const world = client_to_world(last_pointer.x, last_pointer.y, canvas.getBoundingClientRect(), get_camera());
@@ -153,7 +158,7 @@
       release_attack_hold(state);
     }
 
-    function handle_key_up(event) {
+    function handle_key_up(event: KeyboardEvent) {
       pressed_keys.delete(event.code);
     }
 
@@ -177,7 +182,8 @@
       }
     }
 
-    function tick(now) {
+    function tick(now: number) {
+      if (!canvas || !context) return;
       const delta_seconds = (now - previous_time) / 1000;
       previous_time = now;
 
@@ -202,7 +208,7 @@
     canvas.addEventListener("pointerdown", handle_pointer_down);
 
     load_game_sprites(MANNEQUIN, DUMMY, SLIME).then((loaded_sprites) => {
-      if (is_cancelled) return;
+      if (is_cancelled || !context) return;
       sprites = loaded_sprites;
       previous_time = performance.now();
       render_game(context, state, sprites, get_camera());

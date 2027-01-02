@@ -1,4 +1,4 @@
-import { get_active_window, get_volley_angles, half_arc_radians } from "./combat.ts";
+import { get_active_window, get_volley_angles, half_arc_radians, type Projectile, type SlashAbility, type SpinAbility, type VolleyAbility } from "./combat.ts";
 import { PROJECTION_Y } from "./world/world.ts";
 
 const SLASH_INNER_RADIUS = 38;
@@ -23,7 +23,14 @@ const ARROW_LENGTH = 18;
 const ARROW_HEAD_LENGTH = 6;
 const ARROW_COLOR = "#eef4fa";
 
-function fill_annular_sector(context, inner_radius, outer_radius, start_angle, end_angle, color) {
+function fill_annular_sector(
+  context: CanvasRenderingContext2D,
+  inner_radius: number,
+  outer_radius: number,
+  start_angle: number,
+  end_angle: number,
+  color: string,
+): void {
   context.fillStyle = color;
   context.beginPath();
   context.arc(0, 0, outer_radius, start_angle, end_angle);
@@ -32,14 +39,20 @@ function fill_annular_sector(context, inner_radius, outer_radius, start_angle, e
   context.fill();
 }
 
-export function draw_slash_sector(context, foot_x, foot_y, swing, ability) {
+export function draw_slash_sector(
+  context: CanvasRenderingContext2D,
+  foot_x: number,
+  foot_y: number,
+  swing: { phase: string; elapsed: number; aim_angle: number },
+  ability: SlashAbility | null,
+): void {
   if (!ability || swing.phase !== "swinging") return;
   const { start: active_start, end: active_end } = get_active_window(ability);
   const linger_end = active_end + SLASH_LINGER_DURATION;
   if (swing.elapsed < active_start || swing.elapsed >= linger_end) return;
 
-  let shift;
-  let alpha;
+  let shift: number;
+  let alpha: number;
   if (swing.elapsed < active_end) {
     const t = Math.min(Math.max((swing.elapsed - active_start) / (active_end - active_start), 0), 1);
     shift = -SLASH_DRIFT_DISTANCE * (1 - t);
@@ -63,7 +76,13 @@ export function draw_slash_sector(context, foot_x, foot_y, swing, ability) {
   context.restore();
 }
 
-export function draw_spin_ring(context, foot_x, foot_y, charge, ability) {
+export function draw_spin_ring(
+  context: CanvasRenderingContext2D,
+  foot_x: number,
+  foot_y: number,
+  charge: { phase: string; radius: number; release_elapsed: number; release_radius: number },
+  ability: SpinAbility | null,
+): void {
   if (!ability) return;
   if (charge.phase === "charging") {
     const radius = charge.radius;
@@ -95,7 +114,14 @@ export function draw_spin_ring(context, foot_x, foot_y, charge, ability) {
   }
 }
 
-export function draw_volley_telegraph(context, foot_x, foot_y, player, charge, ability) {
+export function draw_volley_telegraph(
+  context: CanvasRenderingContext2D,
+  foot_x: number,
+  foot_y: number,
+  player: { aim_angle: number },
+  charge: { phase: string; shot_count: number },
+  ability: VolleyAbility | null,
+): void {
   if (!ability || charge.phase !== "charging" || charge.shot_count <= 0) return;
   const angles = get_volley_angles(player.aim_angle, charge.shot_count, ability.spread_degrees);
   const half_spread = half_arc_radians(ability.spread_degrees);
@@ -122,7 +148,7 @@ export function draw_volley_telegraph(context, foot_x, foot_y, player, charge, a
   context.restore();
 }
 
-export function draw_projectiles(context, projectiles) {
+export function draw_projectiles(context: CanvasRenderingContext2D, projectiles: Projectile[]): void {
   if (projectiles.length === 0) return;
   context.save();
   context.strokeStyle = ARROW_COLOR;
@@ -156,7 +182,12 @@ export function draw_projectiles(context, projectiles) {
   context.restore();
 }
 
-export function draw_slime_telegraph(context, foot_x, foot_y, slime) {
+export function draw_slime_telegraph(
+  context: CanvasRenderingContext2D,
+  foot_x: number,
+  foot_y: number,
+  slime: { phase_elapsed: number; lunge_aim_angle: number },
+): void {
   const pulse = 0.5 + 0.5 * Math.sin(slime.phase_elapsed * 24);
   const angle = slime.lunge_aim_angle;
   context.save();

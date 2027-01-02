@@ -1,11 +1,13 @@
 import { BASE_RIG, compute_rig_pose } from "./entities/character/character.ts";
 import { get_weapon } from "./entities/weapons/index.ts";
-import { draw_projectiles, draw_slash_sector, draw_slime_telegraph, draw_spin_ring, draw_volley_telegraph } from "./render_combat.js";
+import type { ChargeState, DummyState, GameState, PlayerState, RigState, SlimeState, SwingState } from "./game_state.ts";
+import { draw_projectiles, draw_slash_sector, draw_slime_telegraph, draw_spin_ring, draw_volley_telegraph } from "./render_combat.ts";
+import type { GameSprites } from "./render_sprites.ts";
 import { get_map } from "./world/maps.ts";
 import { draw_furniture_item, draw_house_and_wheel } from "./world/render_buildings.ts";
 import { draw_tree } from "./world/render_scatter.ts";
 import { draw_tile_map } from "./world/render_world.ts";
-import { PROJECTION_Y } from "./world/world.ts";
+import { PROJECTION_Y, type Camera } from "./world/world.ts";
 
 const SHADOW_RADIUS_X = 24;
 const SHADOW_RADIUS_Y = 8;
@@ -14,9 +16,9 @@ const SHADOW_COLOR = "rgba(10, 12, 16, 0.42)";
 const RIG_BUFFER_SIZE = 144;
 const RIG_ORIGIN_X = 72;
 const RIG_ORIGIN_Y = 108;
-let rig_buffer = null;
+let rig_buffer: HTMLCanvasElement | null = null;
 
-function get_rig_buffer() {
+function get_rig_buffer(): HTMLCanvasElement {
   if (!rig_buffer) {
     rig_buffer = document.createElement("canvas");
     rig_buffer.width = RIG_BUFFER_SIZE;
@@ -25,14 +27,14 @@ function get_rig_buffer() {
   return rig_buffer;
 }
 
-function draw_shadow(context, foot_x, foot_y) {
+function draw_shadow(context: CanvasRenderingContext2D, foot_x: number, foot_y: number): void {
   context.fillStyle = SHADOW_COLOR;
   context.beginPath();
   context.ellipse(foot_x, foot_y, SHADOW_RADIUS_X, SHADOW_RADIUS_Y, 0, 0, Math.PI * 2);
   context.fill();
 }
 
-function draw_dummy(context, dummy, sprites) {
+function draw_dummy(context: CanvasRenderingContext2D, dummy: DummyState, sprites: GameSprites): void {
   const foot_x = Math.round(dummy.x);
   const foot_y = Math.round(dummy.y * PROJECTION_Y);
   const shake = dummy.flash_timer > 0 ? Math.round(Math.sin(dummy.flash_timer * 90) * 4) : 0;
@@ -75,7 +77,14 @@ function draw_dummy(context, dummy, sprites) {
   }
 }
 
-function draw_player(context, player, swing, charge, sprites, rig_state) {
+function draw_player(
+  context: CanvasRenderingContext2D,
+  player: PlayerState,
+  swing: SwingState,
+  charge: ChargeState,
+  sprites: GameSprites,
+  rig_state: RigState,
+): void {
   const foot_x = Math.round(player.x);
   const foot_y = Math.round(player.y * PROJECTION_Y);
   const rig = player.def.rig ?? BASE_RIG;
@@ -95,13 +104,16 @@ function draw_player(context, player, swing, charge, sprites, rig_state) {
   }
 
   const pose = compute_rig_pose(player, swing, charge, weapon);
-  const sorted_parts = Object.entries(rig.parts).sort(([, a], [, b]) => a.z_index - b.z_index);
+  const sorted_parts = (Object.entries(rig.parts) as Array<[keyof typeof rig.parts, (typeof rig.parts)[keyof typeof rig.parts]]>).sort(
+    ([, a], [, b]) => a.z_index - b.z_index,
+  );
   const use_flash = player.flash_timer > 0;
   const tunic_index = rig_state?.tunic_index ?? 0;
   const tunic_canvas = rig_sprites.tunic_variants?.[tunic_index] ?? null;
 
   const buffer = get_rig_buffer();
   const bctx = buffer.getContext("2d");
+  if (!bctx) return;
   bctx.clearRect(0, 0, RIG_BUFFER_SIZE, RIG_BUFFER_SIZE);
   bctx.save();
   bctx.translate(RIG_ORIGIN_X, RIG_ORIGIN_Y);
@@ -110,8 +122,9 @@ function draw_player(context, player, swing, charge, sprites, rig_state) {
 
   for (const [part_id, part_def] of sorted_parts) {
     const part_pose = pose.parts[part_id];
-    const part_img = use_flash ? (rig_sprites.flashes?.[part_def.sprite] ?? rig_sprites[part_def.sprite]) : rig_sprites[part_def.sprite];
-    if (!part_img || !part_pose) continue;
+    const base_img = rig_sprites[part_def.sprite];
+    const part_img = use_flash ? (rig_sprites.flashes[part_def.sprite] ?? base_img) : base_img;
+    if (!(part_img instanceof HTMLImageElement || part_img instanceof HTMLCanvasElement) || !part_pose) continue;
 
     bctx.save();
     bctx.translate(part_pose.x, part_pose.y);
@@ -119,7 +132,7 @@ function draw_player(context, player, swing, charge, sprites, rig_state) {
     bctx.drawImage(part_img, -part_def.pivot.x, -part_def.pivot.y);
 
     if (part_id === rig.tunic?.attach_to && tunic_canvas) {
-      const draw_tunic = use_flash ? (rig_sprites.flashes?.[rig.tunic.sprite] ?? tunic_canvas) : tunic_canvas;
+      const draw_tunic = use_flash ? (rig_sprites.flashes[rig.tunic.sprite] ?? tunic_canvas) : tunic_canvas;
       bctx.drawImage(draw_tunic, -part_def.pivot.x, -part_def.pivot.y);
     }
 
@@ -148,7 +161,7 @@ function draw_player(context, player, swing, charge, sprites, rig_state) {
   context.restore();
 }
 
-function draw_slime(context, slime, sprites) {
+function draw_slime(context: CanvasRenderingContext2D, slime: SlimeState, sprites: GameSprites): void {
   const slime_sprites = sprites.slime;
   if (!slime || !slime_sprites) return;
   if (slime.phase === "dead" && slime.death_timer <= 0) return;
@@ -169,7 +182,7 @@ function draw_slime(context, slime, sprites) {
     draw_slime_telegraph(context, foot_x, foot_y, slime);
   }
 
-  let sprite;
+  let sprite: HTMLImageElement | HTMLCanvasElement;
   let alpha = 1;
   if (slime.phase === "dead") {
     sprite = slime_sprites.death;
@@ -223,7 +236,7 @@ function draw_slime(context, slime, sprites) {
 
 const HEART_SHAPE = ["01100110", "11111111", "11111111", "11111111", "01111110", "00111100", "00011000"];
 
-function draw_heart(context, x, y, fill_hp) {
+function draw_heart(context: CanvasRenderingContext2D, x: number, y: number, fill_hp: number): void {
   const pixel = 2;
   for (let row = 0; row < HEART_SHAPE.length; row += 1) {
     const line = HEART_SHAPE[row];
@@ -239,7 +252,7 @@ function draw_heart(context, x, y, fill_hp) {
   }
 }
 
-function draw_hud(context, state) {
+function draw_hud(context: CanvasRenderingContext2D, state: GameState): void {
   const total_hearts = Math.ceil(state.player.max_hp / 2);
   const text_x = 16 + total_hearts * 20 + 14;
   const wave = (state.slime?.level ?? 0) + 1;
@@ -264,10 +277,12 @@ function draw_hud(context, state) {
   context.fillText(hud_text, text_x, 26);
 }
 
-export function render_game(context, state, sprites, camera) {
+export function render_game(context: CanvasRenderingContext2D, state: GameState, sprites: GameSprites | null, camera: Camera): void {
   context.clearRect(0, 0, camera.viewport_width, camera.viewport_height);
   context.fillStyle = "#14171f";
   context.fillRect(0, 0, camera.viewport_width, camera.viewport_height);
+
+  if (!sprites) return;
 
   context.save();
   context.translate(Math.round(camera.viewport_width / 2), Math.round(camera.viewport_height / 2));
@@ -278,7 +293,7 @@ export function render_game(context, state, sprites, camera) {
   if (active_map && sprites.world) {
     draw_tile_map(context, active_map, sprites.world, state.world_time ?? 0, state.player, camera);
 
-    const entities = [
+    const entities: Array<{ y: number; draw: () => void }> = [
       {
         y: state.player.y,
         draw: () => draw_player(context, state.player, state.swing, state.charge, sprites, state.rig),
@@ -296,9 +311,10 @@ export function render_game(context, state, sprites, camera) {
     }
 
     if (active_map.house) {
+      const house = active_map.house;
       entities.push({
-        y: active_map.house.y,
-        draw: () => draw_house_and_wheel(context, active_map.house, sprites.world, state.world_time ?? 0),
+        y: house.y,
+        draw: () => draw_house_and_wheel(context, house, sprites.world, state.world_time ?? 0),
       });
     }
 
