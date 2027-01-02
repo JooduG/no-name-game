@@ -2,8 +2,9 @@ import { BASE_RIG, compute_rig_pose } from "./entities/character/character.ts";
 import { get_weapon } from "./entities/weapons/index.ts";
 import type { ChargeState, DummyState, GameState, PlayerState, RigState, SlimeState, SwingState } from "./game-state.ts";
 import { draw_projectiles, draw_slash_sector, draw_slime_telegraph, draw_spin_ring, draw_volley_telegraph } from "./render-combat.ts";
-import type { GameSprites } from "./render-sprites.ts";
-import { get_house_row_slices } from "./world/houses.ts";
+import { tint_canvas_silhouette, type GameSprites } from "./render-sprites.ts";
+import { get_house_surface } from "./world/house-maker.ts";
+import { get_house_row_slices, is_behind_house_roof, type HouseDefinition } from "./world/houses.ts";
 import { get_map } from "./world/maps.ts";
 import { draw_furniture_item, draw_house_slice } from "./world/render-buildings.ts";
 import { draw_tree } from "./world/render-scatter.ts";
@@ -18,6 +19,7 @@ const RIG_BUFFER_SIZE = 144;
 const RIG_ORIGIN_X = 72;
 const RIG_ORIGIN_Y = 108;
 let rig_buffer: HTMLCanvasElement | null = null;
+let silhouette_mask_buffer: HTMLCanvasElement | null = null;
 
 function get_rig_buffer(): HTMLCanvasElement {
   if (!rig_buffer) {
@@ -26,6 +28,59 @@ function get_rig_buffer(): HTMLCanvasElement {
     rig_buffer.height = RIG_BUFFER_SIZE;
   }
   return rig_buffer;
+}
+
+function get_silhouette_mask_buffer(): HTMLCanvasElement {
+  if (!silhouette_mask_buffer) {
+    silhouette_mask_buffer = document.createElement("canvas");
+    silhouette_mask_buffer.width = RIG_BUFFER_SIZE;
+    silhouette_mask_buffer.height = RIG_BUFFER_SIZE;
+  }
+  return silhouette_mask_buffer;
+}
+
+function draw_player_roof_silhouette(
+  context: CanvasRenderingContext2D,
+  player: PlayerState,
+  occluding_houses: readonly HouseDefinition[],
+  tile_h: number,
+): void {
+  const buffer = get_rig_buffer();
+  const bctx = buffer.getContext("2d");
+  if (!bctx) return;
+
+  const foot_x = Math.round(player.x);
+  const foot_y = Math.round(player.y * PROJECTION_Y);
+  const buf_left = foot_x - RIG_ORIGIN_X;
+  const buf_top = foot_y - RIG_ORIGIN_Y;
+
+  tint_canvas_silhouette(buffer, "#161a24");
+
+  if (occluding_houses.length === 1) {
+    const surface = get_house_surface(occluding_houses[0], tile_h);
+    const { dims } = surface;
+    bctx.globalCompositeOperation = "destination-in";
+    bctx.drawImage(surface.canvas, 0, 0, dims.canvas_w, dims.roof_h, dims.draw_x - buf_left, dims.draw_y - buf_top, dims.canvas_w, dims.roof_h);
+    bctx.globalCompositeOperation = "source-over";
+  } else {
+    const mask = get_silhouette_mask_buffer();
+    const mctx = mask.getContext("2d");
+    if (!mctx) return;
+    mctx.clearRect(0, 0, RIG_BUFFER_SIZE, RIG_BUFFER_SIZE);
+    for (const house of occluding_houses) {
+      const surface = get_house_surface(house, tile_h);
+      const { dims } = surface;
+      mctx.drawImage(surface.canvas, 0, 0, dims.canvas_w, dims.roof_h, dims.draw_x - buf_left, dims.draw_y - buf_top, dims.canvas_w, dims.roof_h);
+    }
+    bctx.globalCompositeOperation = "destination-in";
+    bctx.drawImage(mask, 0, 0);
+    bctx.globalCompositeOperation = "source-over";
+  }
+
+  context.imageSmoothingEnabled = false;
+  context.globalAlpha = 0.6;
+  context.drawImage(buffer, buf_left, buf_top);
+  context.globalAlpha = 1;
 }
 
 function draw_shadow(context: CanvasRenderingContext2D, foot_x: number, foot_y: number): void {
@@ -316,7 +371,7 @@ export function render_game(context: CanvasRenderingContext2D, state: GameState,
       for (const slice of get_house_row_slices(house, tile_h)) {
         entities.push({
           y: slice.sort_y,
-          draw: () => draw_house_slice(context, house, slice, tile_h, state.player),
+          draw: () => draw_house_slice(context, house, slice, tile_h),
         });
       }
     }
@@ -338,6 +393,11 @@ export function render_game(context: CanvasRenderingContext2D, state: GameState,
     entities.sort((a, b) => a.y - b.y);
     for (const entity of entities) {
       entity.draw();
+    }
+
+    const occluding_houses = active_map.houses.filter((house) => is_behind_house_roof(house, state.player, tile_h));
+    if (occluding_houses.length > 0) {
+      draw_player_roof_silhouette(context, state.player, occluding_houses, tile_h);
     }
   }
 

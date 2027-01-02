@@ -1,8 +1,8 @@
 import { is_water_tile } from "./biome-field.ts";
 import { get_house_surface } from "./house-maker.ts";
-import { is_behind_house_roof, type HouseDefinition, type HouseRowSlice } from "./houses.ts";
+import type { HouseDefinition, HouseRowSlice } from "./houses.ts";
 import type { FurnitureDefinition, GameMap } from "./maps.ts";
-import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
+import { PROJECTION_Y, TILE_SIZE, type WorldSprites } from "./world.ts";
 
 export interface TileCell {
   c: number;
@@ -96,13 +96,7 @@ export function draw_interior_details(context: CanvasRenderingContext2D, tile_h:
   context.textAlign = "left";
 }
 
-export function draw_house_slice(
-  context: CanvasRenderingContext2D,
-  house: HouseDefinition,
-  slice: HouseRowSlice,
-  tile_h: number,
-  player: Point | null | undefined,
-): void {
+export function draw_house_slice(context: CanvasRenderingContext2D, house: HouseDefinition, slice: HouseRowSlice, tile_h: number): void {
   const surface = get_house_surface(house, tile_h);
   const { dims } = surface;
 
@@ -113,13 +107,8 @@ export function draw_house_slice(
     context.fillRect(dims.draw_x + dims.eave_pad_x + 2, dims.base_sy - 1, dims.width_px - 4, 6);
     context.fillStyle = "rgba(10, 12, 16, 0.16)";
     context.fillRect(dims.draw_x + dims.eave_pad_x + 4, dims.base_sy + 5, dims.width_px - 8, 2);
-    context.drawImage(surface.canvas, 0, slice.src_y, dims.canvas_w, slice.src_h, dims.draw_x, dims.draw_y + slice.src_y, dims.canvas_w, slice.src_h);
-    return;
   }
-
-  context.globalAlpha = is_behind_house_roof(house, player, tile_h) ? 0.5 : 1;
   context.drawImage(surface.canvas, 0, slice.src_y, dims.canvas_w, slice.src_h, dims.draw_x, dims.draw_y + slice.src_y, dims.canvas_w, slice.src_h);
-  context.globalAlpha = 1;
 }
 
 export function draw_furniture_item(context: CanvasRenderingContext2D, item: FurnitureDefinition, world_sprites: WorldSprites): void {

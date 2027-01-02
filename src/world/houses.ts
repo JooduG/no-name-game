@@ -119,9 +119,9 @@ export function is_behind_house_roof(house: HouseDefinition, point: Point | null
   if (!point) return false;
   if (point.y >= house.row * TILE_SIZE) return false;
   const dims = get_house_dimensions(house, tile_h);
-  const min_x = house.col * TILE_SIZE - dims.eave_pad_x - 14;
-  const max_x = (house.col + house.width_tiles) * TILE_SIZE + dims.eave_pad_x + 14;
+  const min_x = house.col * TILE_SIZE - dims.eave_pad_x - 24;
+  const max_x = (house.col + house.width_tiles) * TILE_SIZE + dims.eave_pad_x + 24;
   if (point.x < min_x || point.x > max_x) return false;
   const screen_y = point.y * PROJECTION_Y;
-  return screen_y >= dims.draw_y - 8 && screen_y <= house.row * tile_h + 12;
+  return screen_y >= dims.draw_y - 16 && screen_y <= house.row * tile_h + 16;
 }

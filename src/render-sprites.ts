@@ -42,6 +42,15 @@ function load_image(url: string): Promise<HTMLImageElement> {
   });
 }
 
+export function tint_canvas_silhouette(canvas: HTMLCanvasElement, color: string): void {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.globalCompositeOperation = "source-in";
+  context.fillStyle = color;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = "source-over";
+}
+
 function make_white_silhouette(image: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
@@ -49,9 +58,7 @@ function make_white_silhouette(image: HTMLImageElement): HTMLCanvasElement {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Failed to acquire 2D canvas context for flash silhouette");
   context.drawImage(image, 0, 0);
-  context.globalCompositeOperation = "source-in";
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  tint_canvas_silhouette(canvas, "#ffffff");
   return canvas;
 }
 
