@@ -1,0 +1,300 @@
+import { fbm2, hash_pixel } from "./biome-field.ts";
+import { get_house_dimensions, ROOF_PALETTES, TRIM_PALETTES, WALL_PALETTES, type HouseDefinition, type HouseDimensions } from "./houses.ts";
+import { TILE_SIZE } from "./world.ts";
+
+type Rgb = readonly [number, number, number];
+
+export interface HouseSurface {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  dims: HouseDimensions;
+}
+
+const house_cache = new Map<string, HouseSurface>();
+
+function parse_hex(hex: string): Rgb {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function write_px(data: Uint8ClampedArray, width: number, height: number, x: number, y: number, rgb: Rgb): void {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  if (ix < 0 || iy < 0 || ix >= width || iy >= height) return;
+  const off = (iy * width + ix) * 4;
+  data[off] = rgb[0];
+  data[off + 1] = rgb[1];
+  data[off + 2] = rgb[2];
+  data[off + 3] = 255;
+}
+
+function fill_rect(data: Uint8ClampedArray, dims: { width: number; height: number }, rect: { x: number; y: number; w: number; h: number }, rgb: Rgb): void {
+  for (let py = rect.y; py < rect.y + rect.h; py += 1) {
+    for (let px = rect.x; px < rect.x + rect.w; px += 1) {
+      write_px(data, dims.width, dims.height, px, py, rgb);
+    }
+  }
+}
+
+function paint_plaster_wall(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
+  const wall_def = WALL_PALETTES[house.wall_palette];
+  const wall_rgb = wall_def.palette.map(parse_hex);
+  const weave_rgb = parse_hex(wall_def.weave_color);
+  const plinth_rgb = TRIM_PALETTES[house.trim_palette].plinth.map(parse_hex);
+
+  const x0 = dims.eave_pad_x;
+  const x1 = x0 + dims.width_px;
+  const y0 = dims.roof_h;
+  const y1 = dims.total_h;
+  const plinth_y = y1 - 6;
+
+  for (let y = y0; y < plinth_y; y += 1) {
+    for (let x = x0; x < x1; x += 1) {
+      const mottle = fbm2(x * 0.06, y * 0.06, 97);
+      let rgb = wall_rgb[1];
+      if (mottle > 0.28) rgb = wall_rgb[3];
+      else if (mottle > 0.05) rgb = wall_rgb[2];
+      else if (mottle < -0.25) rgb = wall_rgb[0];
+
+      // Subtle staggered horizontal plaster weave
+      const row = Math.floor(y / 3);
+      const stagger = (row & 1) * 4;
+      const lx = (x + stagger) % 8;
+      if (y % 3 === 0 && lx < 3 && hash_pixel(x, row, 131) < 0.35) {
+        rgb = weave_rgb;
+      }
+
+      // Eave drop shadow directly beneath the thatched overhang
+      if (y < y0 + 3) {
+        rgb = wall_rgb[0];
+      }
+      write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+    }
+  }
+
+  // Coursed stone foundation plinth along the bottom 6px
+  for (let y = plinth_y; y < y1; y += 1) {
+    const course = Math.floor((y - plinth_y) / 3);
+    const mortar_y = (y - plinth_y) % 3 === 2;
+    const offset = (course & 1) * 6;
+    for (let x = x0; x < x1; x += 1) {
+      const mortar_x = (x + offset) % 12 === 0;
+      const rgb = mortar_y || mortar_x ? plinth_rgb[0] : (y - plinth_y) % 3 === 0 ? plinth_rgb[2] : plinth_rgb[1];
+      write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+    }
+  }
+}
+
+function paint_beam(data: Uint8ClampedArray, dims: HouseDimensions, rect: { x: number; y: number; w: number; h: number }, beam_rgb: Rgb[]): void {
+  const buf = { width: dims.canvas_w, height: dims.canvas_h };
+  fill_rect(data, buf, rect, beam_rgb[1]);
+  // Top/left highlight and bottom/right shadow for crisp pixel-art bevel
+  if (rect.w >= rect.h) {
+    fill_rect(data, buf, { x: rect.x, y: rect.y, w: rect.w, h: 1 }, beam_rgb[2]);
+    fill_rect(data, buf, { x: rect.x, y: rect.y + rect.h - 1, w: rect.w, h: 1 }, beam_rgb[0]);
+  } else {
+    fill_rect(data, buf, { x: rect.x, y: rect.y, w: 1, h: rect.h }, beam_rgb[2]);
+    fill_rect(data, buf, { x: rect.x + rect.w - 1, y: rect.y, w: 1, h: rect.h }, beam_rgb[0]);
+  }
+}
+
+function paint_timber_framing(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
+  const beam_rgb = TRIM_PALETTES[house.trim_palette].beam.map(parse_hex);
+  const x0 = dims.eave_pad_x;
+  const x1 = x0 + dims.width_px;
+  const y0 = dims.roof_h;
+  const plinth_y = dims.total_h - 6;
+  const mid_y = y0 + Math.round((plinth_y - y0) * 0.52);
+
+  // Horizontal top beam, mid-rail, and bottom sill
+  paint_beam(data, dims, { x: x0, y: y0 + 2, w: dims.width_px, h: 5 }, beam_rgb);
+  paint_beam(data, dims, { x: x0, y: mid_y, w: dims.width_px, h: 4 }, beam_rgb);
+  paint_beam(data, dims, { x: x0, y: plinth_y - 3, w: dims.width_px, h: 3 }, beam_rgb);
+
+  // Vertical corner posts and per-tile bay posts
+  paint_beam(data, dims, { x: x0, y: y0, w: 6, h: plinth_y - y0 }, beam_rgb);
+  paint_beam(data, dims, { x: x1 - 6, y: y0, w: 6, h: plinth_y - y0 }, beam_rgb);
+  for (let i = 1; i < house.width_tiles; i += 1) {
+    const bx = x0 + i * TILE_SIZE - 2;
+    paint_beam(data, dims, { x: bx, y: y0, w: 5, h: plinth_y - y0 }, beam_rgb);
+  }
+
+  // Stepped 45-degree diagonal corner braces at outer top corners
+  const brace_len = 14;
+  for (let step = 0; step < brace_len; step += 1) {
+    for (let t = 0; t < 3; t += 1) {
+      const rgb = t === 0 ? beam_rgb[2] : t === 2 ? beam_rgb[0] : beam_rgb[1];
+      // West corner brace
+      write_px(data, dims.canvas_w, dims.canvas_h, x0 + 6 + step, y0 + 7 + brace_len - step - 1 + t, rgb);
+      // East corner brace
+      write_px(data, dims.canvas_w, dims.canvas_h, x1 - 7 - step, y0 + 7 + brace_len - step - 1 + t, rgb);
+    }
+  }
+}
+
+function paint_arched_doorway(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
+  if (!house.door) return;
+  const trim = TRIM_PALETTES[house.trim_palette];
+  const beam_rgb = trim.beam.map(parse_hex);
+  const plinth_rgb = trim.plinth.map(parse_hex);
+  const iron_rgb = parse_hex("#2d3138");
+
+  const door_w = 28;
+  const door_h = 40;
+  const frame = 4;
+  const door_cx = dims.eave_pad_x + Math.round((house.door.col_offset + 0.5) * TILE_SIZE);
+  const left = door_cx - Math.floor(door_w / 2);
+  const top = dims.total_h - door_h;
+  const arch_rows = 7;
+
+  // Stepped integer-pixel arch profile (how many px inset on each side per row)
+  const arch_inset = (dy: number): number => {
+    if (dy >= arch_rows) return 0;
+    const t = arch_rows - dy;
+    if (t >= 6) return 8;
+    if (t >= 5) return 5;
+    if (t >= 4) return 3;
+    if (t >= 2) return 2;
+    return 1;
+  };
+
+  for (let dy = -frame; dy < door_h; dy += 1) {
+    const py = top + dy;
+    const outer_inset = dy < 0 ? arch_inset(0) + Math.abs(dy) * 2 - 2 : arch_inset(dy);
+    const outer_l = left - frame + Math.max(0, outer_inset);
+    const outer_r = left + door_w + frame - Math.max(0, outer_inset);
+    const inner_inset = dy < 0 ? 999 : arch_inset(dy + 1);
+    const inner_l = left + inner_inset;
+    const inner_r = left + door_w - inner_inset;
+
+    for (let px = outer_l; px < outer_r; px += 1) {
+      if (dy >= 0 && px >= inner_l && px < inner_r) {
+        // Recessed vertical wood planks inside the doorway
+        const plank_idx = px - left;
+        const is_seam = plank_idx % 7 === 0;
+        const is_shadow = dy < 2 || px === inner_l || px === inner_r - 1;
+        let rgb = is_seam || is_shadow ? beam_rgb[0] : plank_idx % 7 === 1 ? beam_rgb[2] : beam_rgb[1];
+        // Iron latch knob on the right-middle of the door
+        if (px >= door_cx + 7 && px <= door_cx + 9 && py >= top + 21 && py <= top + 23) {
+          rgb = iron_rgb;
+        }
+        write_px(data, dims.canvas_w, dims.canvas_h, px, py, rgb);
+      } else {
+        // Dark oak doorway frame
+        const is_edge = px === outer_l || px === outer_r - 1 || dy === -frame;
+        write_px(data, dims.canvas_w, dims.canvas_h, px, py, is_edge ? beam_rgb[0] : beam_rgb[3]);
+      }
+    }
+  }
+
+  // Stone doorstep threshold flush with bottom of wall
+  const buf = { width: dims.canvas_w, height: dims.canvas_h };
+  fill_rect(data, buf, { x: door_cx - 17, y: dims.total_h - 4, w: 34, h: 4 }, plinth_rgb[1]);
+  fill_rect(data, buf, { x: door_cx - 17, y: dims.total_h - 4, w: 34, h: 1 }, plinth_rgb[2]);
+  fill_rect(data, buf, { x: door_cx - 17, y: dims.total_h - 1, w: 34, h: 1 }, plinth_rgb[0]);
+}
+
+function paint_thatched_roof(data: Uint8ClampedArray, house: HouseDefinition, dims: HouseDimensions): void {
+  const thatch_rgb = ROOF_PALETTES[house.roof_palette].palette.map(parse_hex);
+  const ridge_rgb = TRIM_PALETTES[house.trim_palette].beam.map(parse_hex);
+  const course_h = 8;
+
+  for (let y = 0; y < dims.roof_h; y += 1) {
+    // Slight stepped cottage slope narrowing toward the top ridge (no side walls)
+    const dist_from_eave = dims.roof_h - 1 - y;
+    const slope_inset = Math.floor(dist_from_eave / 8);
+    const x0 = slope_inset;
+    const x1 = dims.canvas_w - slope_inset;
+
+    // Ridge beam cap along the top 5px
+    if (y < 5) {
+      const rgb = y === 0 ? ridge_rgb[3] : y === 4 ? ridge_rgb[0] : ridge_rgb[2];
+      for (let x = x0; x < x1; x += 1) {
+        write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+      }
+      continue;
+    }
+
+    const course_idx = Math.floor(y / course_h);
+    const ly = y % course_h;
+    const is_bottom_eave = y >= dims.roof_h - 2;
+
+    for (let x = x0; x < x1; x += 1) {
+      const bundle = hash_pixel(Math.floor(x / 2), course_idx, 211);
+      const notch = (x % 4 === 0 || x % 5 === 0) && hash_pixel(x, course_idx, 223) < 0.45;
+      const is_outer_edge = x === x0 || x === x1 - 1;
+
+      // Notched bottom overhang silhouette
+      if (y === dims.roof_h - 1 && notch) continue;
+
+      let rgb: Rgb;
+      if (is_outer_edge || ly === course_h - 1 || (ly === course_h - 2 && notch) || is_bottom_eave) {
+        rgb = thatch_rgb[0];
+      } else if (ly <= 1 && bundle > 0.55) {
+        rgb = thatch_rgb[3];
+      } else if (bundle > 0.68) {
+        rgb = thatch_rgb[3];
+      } else if (bundle > 0.3) {
+        rgb = thatch_rgb[2];
+      } else {
+        rgb = thatch_rgb[1];
+      }
+
+      // Subtle dark vertical straw seam between bundles
+      if (x % 3 === 0 && hash_pixel(x, y, 229) < 0.25 && ly > 2) {
+        rgb = thatch_rgb[0];
+      }
+
+      write_px(data, dims.canvas_w, dims.canvas_h, x, y, rgb);
+    }
+  }
+}
+
+export function rasterize_house_pixels(house: HouseDefinition, tile_h: number): { data: Uint8ClampedArray; width: number; height: number } {
+  const dims = get_house_dimensions(house, tile_h);
+  const data = new Uint8ClampedArray(dims.canvas_w * dims.canvas_h * 4);
+  paint_plaster_wall(data, house, dims);
+  paint_timber_framing(data, house, dims);
+  paint_arched_doorway(data, house, dims);
+  paint_thatched_roof(data, house, dims);
+  return { data, width: dims.canvas_w, height: dims.canvas_h };
+}
+
+function cache_key(house: HouseDefinition, tile_h: number): string {
+  return [
+    house.id,
+    house.col,
+    house.row,
+    house.width_tiles,
+    house.depth_tiles,
+    house.wall_height_tiles,
+    house.roof_height_tiles,
+    house.wall_palette,
+    house.roof_palette,
+    house.trim_palette,
+    house.door ? `${house.door.col_offset}:${house.door.radius}` : "none",
+    tile_h,
+  ].join("|");
+}
+
+export function get_house_surface(house: HouseDefinition, tile_h: number): HouseSurface {
+  const key = cache_key(house, tile_h);
+  const cached = house_cache.get(key);
+  if (cached) return cached;
+
+  const dims = get_house_dimensions(house, tile_h);
+  const canvas = document.createElement("canvas");
+  canvas.width = dims.canvas_w;
+  canvas.height = dims.canvas_h;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Failed to acquire 2D canvas context for house surface");
+
+  const { data, width, height } = rasterize_house_pixels(house, tile_h);
+  const image_data = new ImageData(new Uint8ClampedArray(data), width, height);
+  context.putImageData(image_data, 0, 0);
+
+  const surface: HouseSurface = { canvas, width, height, dims };
+  house_cache.set(key, surface);
+  return surface;
+}

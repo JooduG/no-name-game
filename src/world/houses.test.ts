@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vite-plus/test";
+import { rasterize_house_pixels } from "./house-maker.ts";
+import {
+  get_house_dimensions,
+  get_house_door_pos,
+  get_house_row_slices,
+  is_behind_house_roof,
+  is_house_tile_solid,
+  ROOF_PALETTES,
+  TRIM_PALETTES,
+  WALL_PALETTES,
+  type HouseDefinition,
+} from "./houses.ts";
+import { PROJECTION_Y, TILE_SIZE } from "./world.ts";
+
+const TILE_H = Math.round(TILE_SIZE * PROJECTION_Y);
+
+const TEST_COTTAGE: HouseDefinition = {
+  id: "test_cottage",
+  col: 12,
+  row: 5,
+  width_tiles: 3,
+  depth_tiles: 2,
+  wall_height_tiles: 1.5,
+  roof_height_tiles: 2.0,
+  wall_palette: "cream_plaster",
+  roof_palette: "golden_thatch",
+  trim_palette: "dark_oak",
+  door: { col_offset: 1, radius: 30 },
+  attachments: [],
+};
+
+const SECOND_HOUSE: HouseDefinition = {
+  id: "second_cottage",
+  col: 2,
+  row: 3,
+  width_tiles: 2,
+  depth_tiles: 1,
+  wall_height_tiles: 1.25,
+  roof_height_tiles: 1.5,
+  wall_palette: "cream_plaster",
+  roof_palette: "golden_thatch",
+  trim_palette: "dark_oak",
+};
+
+describe("data-driven houses and procedural house maker", () => {
+  it("defines palettes with valid hex colors and zero pure white", () => {
+    const hex_re = /^#[0-9a-f]{6}$/i;
+    const all_colors = [
+      ...Object.values(WALL_PALETTES).flatMap((p) => [...p.palette, p.weave_color]),
+      ...Object.values(ROOF_PALETTES).flatMap((p) => [...p.palette]),
+      ...Object.values(TRIM_PALETTES).flatMap((p) => [...p.beam, ...p.plinth]),
+    ];
+    for (const color of all_colors) {
+      expect(color).toMatch(hex_re);
+      expect(color.toLowerCase()).not.toBe("#ffffff");
+    }
+  });
+
+  it("rasterizes deterministically with non-empty roof/wall pixels and zero pure white", () => {
+    const dims = get_house_dimensions(TEST_COTTAGE, TILE_H);
+    const first = rasterize_house_pixels(TEST_COTTAGE, TILE_H);
+    const second = rasterize_house_pixels(TEST_COTTAGE, TILE_H);
+    expect(first.width).toBe(dims.canvas_w);
+    expect(first.height).toBe(dims.canvas_h);
+    expect(first.data).toEqual(second.data);
+
+    let roof_opaque = 0;
+    let wall_opaque = 0;
+    let white_pixels = 0;
+    for (let y = 0; y < first.height; y += 1) {
+      for (let x = 0; x < first.width; x += 1) {
+        const off = (y * first.width + x) * 4;
+        const a = first.data[off + 3];
+        if (a === 0) continue;
+        if (y < dims.roof_h) roof_opaque += 1;
+        else wall_opaque += 1;
+        if (first.data[off] === 255 && first.data[off + 1] === 255 && first.data[off + 2] === 255) {
+          white_pixels += 1;
+        }
+      }
+    }
+    expect(roof_opaque).toBeGreaterThan(0);
+    expect(wall_opaque).toBeGreaterThan(0);
+    expect(white_pixels).toBe(0);
+  });
+
+  it("computes per-tile solidity, door pos, row slice ordering, and walk-behind roof overlap", () => {
+    expect(is_house_tile_solid([TEST_COTTAGE], 12, 5)).toBe(true);
+    expect(is_house_tile_solid([TEST_COTTAGE], 14, 6)).toBe(true);
+    expect(is_house_tile_solid([TEST_COTTAGE], 11, 5)).toBe(false);
+    expect(is_house_tile_solid([TEST_COTTAGE], 15, 6)).toBe(false);
+    expect(is_house_tile_solid([TEST_COTTAGE], 13, 4)).toBe(false);
+    expect(is_house_tile_solid([TEST_COTTAGE], 13, 7)).toBe(false);
+
+    expect(get_house_door_pos(TEST_COTTAGE)).toEqual({
+      x: 13.5 * TILE_SIZE,
+      y: 7 * TILE_SIZE + 8,
+    });
+    expect(get_house_door_pos(SECOND_HOUSE)).toBeNull();
+
+    const slices = get_house_row_slices(TEST_COTTAGE, TILE_H);
+    expect(slices).toHaveLength(2);
+    expect(slices[0].kind).toBe("roof");
+    expect(slices[1].kind).toBe("wall");
+    expect(slices[0].sort_y).toBeLessThan(slices[1].sort_y);
+
+    // Behind roof on row 4 -> fades; in front on row 7 or far to side -> does not fade
+    expect(is_behind_house_roof(TEST_COTTAGE, { x: 13.5 * TILE_SIZE, y: 4.5 * TILE_SIZE }, TILE_H)).toBe(true);
+    expect(is_behind_house_roof(TEST_COTTAGE, { x: 13.5 * TILE_SIZE, y: 7.5 * TILE_SIZE }, TILE_H)).toBe(false);
+    expect(is_behind_house_roof(TEST_COTTAGE, { x: 4 * TILE_SIZE, y: 4.5 * TILE_SIZE }, TILE_H)).toBe(false);
+  });
+
+  it("supports a second house purely as data", () => {
+    const second_pixels = rasterize_house_pixels(SECOND_HOUSE, TILE_H);
+    expect(second_pixels.width).toBe(2 * TILE_SIZE + 12);
+    expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 2, 3)).toBe(true);
+    expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 3, 3)).toBe(true);
+    expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 2, 4)).toBe(false);
+  });
+});
