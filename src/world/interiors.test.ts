@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { rasterize_interior_pixels } from "./interior-maker.ts";
 import { get_interior_dimensions, get_interior_exit_portal, type InteriorDefinition } from "./interiors.ts";
+import { get_map, move_with_collision } from "./maps.ts";
 import { PROJECTION_Y, TILE_SIZE } from "./world.ts";
 
 const TILE_H = Math.round(TILE_SIZE * PROJECTION_Y);
@@ -77,5 +78,22 @@ describe("data-driven interiors and procedural interior maker", () => {
     expect(rendered.width).toBe(8 * TILE_SIZE);
     expect(rendered.height).toBe(dims.height);
     expect(get_interior_exit_portal(SECOND_INTERIOR).x).toBe(4 * TILE_SIZE);
+  });
+
+  it("wires mill_interior with interior metadata, solid perimeter walls, open doorway, and exit portal", () => {
+    const map = get_map("mill_interior");
+    expect(map.interior).not.toBeNull();
+    expect(map.portals[0].target_map).toBe("home");
+
+    const radius = { x: 14, y: 12 };
+    // Cannot walk north into row 0 wall
+    const north = { x: 5 * TILE_SIZE, y: 1.4 * TILE_SIZE };
+    move_with_collision(map, north, 0, -TILE_SIZE, radius);
+    expect(north.y).toBeGreaterThanOrEqual(TILE_SIZE + radius.y);
+
+    // Can walk south into open doorway cols 4..5 on row 7
+    const door = { x: 5 * TILE_SIZE, y: 6.8 * TILE_SIZE };
+    move_with_collision(map, door, 0, TILE_SIZE * 0.5, radius);
+    expect(door.y).toBeGreaterThan(7 * TILE_SIZE);
   });
 });

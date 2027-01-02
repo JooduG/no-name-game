@@ -46,56 +46,6 @@ export function draw_wooden_bridge_tile(context: CanvasRenderingContext2D, map: 
   }
 }
 
-export function draw_interior_stone_wall_tile(context: CanvasRenderingContext2D, tx: number, ty: number, tile_h: number): void {
-  context.fillStyle = "#4a4e57";
-  context.fillRect(tx, ty, TILE_SIZE, tile_h);
-  context.fillStyle = "#6b707a";
-  context.fillRect(tx, ty, TILE_SIZE, 10);
-  context.fillStyle = "#2f333a";
-  context.fillRect(tx, ty + 10, TILE_SIZE, 2);
-  context.fillRect(tx, ty + 26, TILE_SIZE, 2);
-  context.fillRect(tx, ty + tile_h - 3, TILE_SIZE, 3);
-  context.fillRect(tx + 20, ty + 10, 2, 16);
-  context.fillRect(tx + 48, ty + 10, 2, 16);
-  context.fillRect(tx + 8, ty + 26, 2, tile_h - 29);
-  context.fillRect(tx + 36, ty + 26, 2, tile_h - 29);
-}
-
-export function draw_interior_details(context: CanvasRenderingContext2D, tile_h: number): void {
-  const hx = 5 * TILE_SIZE;
-  const hy = tile_h - 14;
-  context.fillStyle = "#2b2420";
-  context.fillRect(hx - 22, hy - 12, 44, 22);
-  context.fillStyle = "#ff9d3b";
-  context.fillRect(hx - 10, hy - 4, 20, 10);
-  context.fillStyle = "#ffe57f";
-  context.fillRect(hx - 6, hy - 2, 12, 6);
-
-  context.fillStyle = "#d9c8a9";
-  context.fillRect(1.1 * TILE_SIZE, 4.1 * tile_h, 16, 18);
-  context.fillRect(1.4 * TILE_SIZE, 4.25 * tile_h, 14, 16);
-  context.fillStyle = "#9e8c6e";
-  context.fillRect(1.1 * TILE_SIZE + 4, 4.1 * tile_h + 4, 8, 2);
-
-  const rug_x = 3.5 * TILE_SIZE;
-  const rug_y = 3.2 * tile_h;
-  const rug_w = 3 * TILE_SIZE;
-  const rug_h = 2.0 * tile_h;
-  context.fillStyle = "#7a322d";
-  context.fillRect(rug_x, rug_y, rug_w, rug_h);
-  context.strokeStyle = "#c9a459";
-  context.lineWidth = 3;
-  context.strokeRect(rug_x + 4, rug_y + 4, rug_w - 8, rug_h - 8);
-
-  context.fillStyle = "rgba(255, 224, 150, 0.3)";
-  context.fillRect(4 * TILE_SIZE, 6.8 * tile_h, 2 * TILE_SIZE, tile_h * 1.2);
-  context.fillStyle = "#ffe599";
-  context.font = "bold 11px ui-monospace, monospace";
-  context.textAlign = "center";
-  context.fillText("↓ Exit", 5 * TILE_SIZE, 7.35 * tile_h);
-  context.textAlign = "left";
-}
-
 function draw_house_foundation_footprint(context: CanvasRenderingContext2D, house: HouseDefinition, tile_h: number): void {
   const plinth = TRIM_PALETTES[house.trim_palette].plinth;
   const x = house.col * TILE_SIZE;

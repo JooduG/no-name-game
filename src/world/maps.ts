@@ -1,4 +1,5 @@
 import { get_house_door_pos, is_house_tile_solid, type HouseDefinition } from "./houses.ts";
+import { get_interior_exit_portal, type InteriorDefinition } from "./interiors.ts";
 import { TILE_SIZE, type Point } from "./world.ts";
 
 // Tile codes
@@ -56,6 +57,7 @@ export interface GameMap {
   get_water_flow?: (col: number, row: number) => WaterFlow;
   trees: TreeDefinition[];
   houses: HouseDefinition[];
+  interior: InteriorDefinition | null;
   furniture: FurnitureDefinition[];
   spawn: Point;
   dummy_pos: Point | null;
@@ -239,22 +241,39 @@ function build_home_trees(): TreeDefinition[] {
   }));
 }
 
-// Build cozy 10x8 Watermill Interior
-function build_interior_grid(): TileCode[][] {
-  const cols = 10;
-  const rows = 8;
-  const grid: TileCode[][] = Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (_, c): TileCode => {
-      if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) {
+function build_interior_map(def: InteriorDefinition): GameMap {
+  const door_set = new Set(def.door_cols);
+  const grid: TileCode[][] = Array.from({ length: def.rows }, (_, r) =>
+    Array.from({ length: def.cols }, (_, c): TileCode => {
+      if (r === def.rows - 1 && door_set.has(c)) return TILE.WOOD_FLOOR;
+      if (r === 0 || r === def.rows - 1 || c === 0 || c === def.cols - 1) {
         return TILE.WALL;
       }
       return TILE.WOOD_FLOOR;
     }),
   );
-  // Open doorway on south wall (cols 4-5)
-  grid[rows - 1][4] = TILE.WOOD_FLOOR;
-  grid[rows - 1][5] = TILE.WOOD_FLOOR;
-  return grid;
+  return {
+    id: def.id,
+    name: def.name,
+    cols: def.cols,
+    rows: def.rows,
+    width: def.cols * TILE_SIZE,
+    height: def.rows * TILE_SIZE,
+    grid,
+    trees: [],
+    houses: [],
+    interior: def,
+    furniture: def.furniture.map((item) => ({
+      kind: item.kind,
+      x: item.col * TILE_SIZE,
+      y: item.row * TILE_SIZE,
+      radius: item.radius,
+    })),
+    spawn: def.spawn,
+    dummy_pos: null,
+    slime_pos: null,
+    portals: [get_interior_exit_portal(def)],
+  };
 }
 
 const HOME_WATERMILL: HouseDefinition = {
@@ -307,6 +326,7 @@ export const HOME_MAP: GameMap = {
   },
   trees: build_home_trees(),
   houses: [HOME_WATERMILL, HOME_SIDE_COTTAGE],
+  interior: null,
   furniture: [],
   spawn: { x: HOME_DOOR_POS.x, y: 7.85 * TILE_SIZE },
   dummy_pos: { x: 16.0 * TILE_SIZE, y: 9.8 * TILE_SIZE },
@@ -323,50 +343,27 @@ export const HOME_MAP: GameMap = {
   ],
 };
 
-const MILL_INTERIOR_MAP: GameMap = {
+const MILL_INTERIOR_DEF: InteriorDefinition = {
   id: "mill_interior",
   name: "Watermill Interior",
   cols: 10,
   rows: 8,
-  width: 10 * TILE_SIZE,
-  height: 8 * TILE_SIZE,
-  grid: build_interior_grid(),
-  trees: [],
-  houses: [],
-  furniture: [
-    {
-      kind: "bed",
-      x: 2.0 * TILE_SIZE,
-      y: 2.1 * TILE_SIZE,
-      radius: { x: 24, y: 20 },
-    },
-    {
-      kind: "table",
-      x: 7.4 * TILE_SIZE,
-      y: 2.5 * TILE_SIZE,
-      radius: { x: 26, y: 16 },
-    },
-    {
-      kind: "millstone",
-      x: 2.1 * TILE_SIZE,
-      y: 4.8 * TILE_SIZE,
-      radius: { x: 24, y: 18 },
-    },
-  ],
+  wall_height_tiles: 1.5,
+  wall_palette: "cream_plaster",
+  trim_palette: "dark_oak",
+  floor_palette: "dark_oak",
+  floor_tone: "interior_light",
+  door_cols: [4, 5],
   spawn: { x: 5.0 * TILE_SIZE, y: 6.0 * TILE_SIZE },
-  dummy_pos: null,
-  slime_pos: null,
-  portals: [
-    {
-      x: 5.0 * TILE_SIZE,
-      y: 7.3 * TILE_SIZE,
-      radius: 28,
-      target_map: "home",
-      target_x: HOME_DOOR_POS.x,
-      target_y: 7.75 * TILE_SIZE,
-    },
+  exit_target: { map_id: "home", x: HOME_DOOR_POS.x, y: 7.75 * TILE_SIZE },
+  furniture: [
+    { kind: "bed", col: 2.0, row: 2.1, radius: { x: 24, y: 20 } },
+    { kind: "table", col: 7.4, row: 2.5, radius: { x: 26, y: 16 } },
+    { kind: "millstone", col: 2.1, row: 4.8, radius: { x: 24, y: 18 } },
   ],
 };
+
+const MILL_INTERIOR_MAP: GameMap = build_interior_map(MILL_INTERIOR_DEF);
 
 const MAPS: Record<string, GameMap> = { home: HOME_MAP, mill_interior: MILL_INTERIOR_MAP };
 
