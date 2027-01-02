@@ -1,13 +1,13 @@
 ---
 name: procedural-ground
-description: "Extends and tunes the data-driven 16-bit procedural ground renderer in src/world/tile_maker.js (dual-grid biome buffer, low-contrast base weave, ordered 2x2 seam dither, 3/4 recessed path lips, and jittered pixel-art motifs). Use when adding biomes (sand, snow, stone), tuning palettes or weaves, or fixing ground shimmer and seam artifacts. Do NOT use for PNG sprite conversion (use sprite-convert) or combat telegraphs in src/render.js."
+description: "Extends and tunes the data-driven 16-bit procedural ground renderer in src/world/tile-maker.ts (dual-grid biome buffer, low-contrast base weave, ordered 2x2 seam dither, 3/4 recessed path lips, and jittered pixel-art motifs). Use when adding biomes (sand, snow, stone), tuning palettes or weaves, or fixing ground shimmer and seam artifacts. Do NOT use for PNG sprite conversion (use sprite-convert) or combat telegraphs in src/render.js."
 ---
 
 # Procedural Ground (16-Bit Retro Pipeline)
 
-Maintain and extend the deterministic, data-driven ground renderer in `src/world/tile_maker.js`.
+Maintain and extend the deterministic, data-driven ground renderer in `src/world/tile-maker.ts`.
 
-## 1. Architecture Contract (`src/world/tile_maker.js`)
+## 1. Architecture Contract (`src/world/tile-maker.ts`)
 
 1. **Pass 1 — Stepped Dual-Grid Biome Buffer (`build_biome_buffer`)**:
    - Domain-warp coordinates snapped to `WARP_SNAP_PX = 4` steps for intentional 16-bit pixel staircases.
@@ -35,7 +35,7 @@ Maintain and extend the deterministic, data-driven ground renderer in `src/world
 
 ## 3. Recipe: Adding a New Biome (Data Only)
 
-1. Add a `WEAVES` entry in `src/world/tile_maker.js` if a new weave rhythm is needed (e.g., `sand_ripples`, `snow_drift`).
+1. Add a `WEAVES` entry in `src/world/tile-maker.ts` if a new weave rhythm is needed (e.g., `sand_ripples`, `snow_drift`).
 2. Add a `BIOMES` entry with `id`, `priority`, 4-color hue-shifted `palette` (shadow → base → mid → highlight), `weave_type`, `weave_color`, `motifs`, `motif_density`, and `border_style` (`"crisp"`, `"overhang"`, or `"soft"`).
 3. Map its `TILE.*` code in `sample_tile_biome(map, col, row)`.
 4. Run `npm run workflow` to verify formatting, lint, tests, `aislop ci`, and production build.
