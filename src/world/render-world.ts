@@ -1,6 +1,6 @@
 import { TILE, type GameMap } from "./maps.ts";
-import { draw_interior_details, draw_interior_stone_wall_tile, draw_wooden_bridge_tile, type TileCell } from "./render_buildings.ts";
-import { draw_home_ambient } from "./render_scatter.ts";
+import { draw_interior_details, draw_interior_stone_wall_tile, draw_wooden_bridge_tile, type TileCell } from "./render-buildings.ts";
+import { draw_home_ambient } from "./render-scatter.ts";
 import { draw_stepping_stone_layer } from "./stepping-stones.ts";
 import { get_ground_surface, type GroundSurface } from "./tile-maker.ts";
 import { draw_water_overlay } from "./water-overlay.ts";

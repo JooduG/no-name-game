@@ -4,9 +4,9 @@ import type { ChargeState, DummyState, GameState, PlayerState, RigState, SlimeSt
 import { draw_projectiles, draw_slash_sector, draw_slime_telegraph, draw_spin_ring, draw_volley_telegraph } from "./render-combat.ts";
 import type { GameSprites } from "./render-sprites.ts";
 import { get_map } from "./world/maps.ts";
-import { draw_furniture_item, draw_house_and_wheel } from "./world/render_buildings.ts";
-import { draw_tree } from "./world/render_scatter.ts";
-import { draw_tile_map } from "./world/render_world.ts";
+import { draw_furniture_item, draw_house_and_wheel } from "./world/render-buildings.ts";
+import { draw_tree } from "./world/render-scatter.ts";
+import { draw_tile_map } from "./world/render-world.ts";
 import { PROJECTION_Y, type Camera } from "./world/world.ts";
 
 const SHADOW_RADIUS_X = 24;

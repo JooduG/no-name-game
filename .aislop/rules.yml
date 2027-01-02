@@ -19,7 +19,7 @@ rules:
   - name: combat-no-world-render
     type: forbid_import_from_path
     from: "src/combat.ts"
-    forbid: "src/world/render_*.ts"
+    forbid: "src/world/render-*.ts"
     severity: error
 
   - name: combat-no-sound
@@ -37,7 +37,7 @@ rules:
   - name: entities-no-world-render
     type: forbid_import_from_path
     from: "src/entities/**"
-    forbid: "src/world/render_*.ts"
+    forbid: "src/world/render-*.ts"
     severity: error
 
   - name: entities-no-sound
@@ -54,6 +54,6 @@ rules:
 
   - name: world-render-no-game
     type: forbid_import_from_path
-    from: "src/world/render_*.ts"
+    from: "src/world/render-*.ts"
     forbid: "src/game*.ts"
     severity: error
