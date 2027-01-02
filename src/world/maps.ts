@@ -269,7 +269,6 @@ const HOME_WATERMILL: HouseDefinition = {
   roof_palette: "golden_thatch",
   trim_palette: "dark_oak",
   door: { col_offset: 1, radius: 30 },
-  apron: { width_tiles: 0.5, palette: "gravel" },
   attachments: [],
 };
 

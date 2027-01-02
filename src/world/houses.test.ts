@@ -1,21 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 import { rasterize_house_pixels } from "./house-maker.ts";
 import {
-  APRON_PALETTES,
-  get_house_apron_bounds,
   get_house_dimensions,
   get_house_door_pos,
   get_house_row_slices,
   is_behind_house_roof,
   is_house_tile_solid,
-  is_in_house_apron,
   ROOF_PALETTES,
   TRIM_PALETTES,
   WALL_PALETTES,
   type HouseDefinition,
 } from "./houses.ts";
 import { HOME_MAP, move_with_collision } from "./maps.ts";
-import { render_house_aprons } from "./tile-maker.ts";
 import { PROJECTION_Y, TILE_SIZE } from "./world.ts";
 
 const TILE_H = Math.round(TILE_SIZE * PROJECTION_Y);
@@ -55,7 +51,6 @@ describe("data-driven houses and procedural house maker", () => {
       ...Object.values(WALL_PALETTES).flatMap((p) => [...p.palette, p.weave_color]),
       ...Object.values(ROOF_PALETTES).flatMap((p) => [...p.palette]),
       ...Object.values(TRIM_PALETTES).flatMap((p) => [...p.beam, ...p.plinth]),
-      ...Object.values(APRON_PALETTES).flatMap((p) => [...p.palette, p.weave_color, p.pebble_dark, p.pebble_light]),
     ];
     for (const color of all_colors) {
       expect(color).toMatch(hex_re);
@@ -147,51 +142,5 @@ describe("data-driven houses and procedural house maker", () => {
     expect(door_pos).not.toBeNull();
     expect(HOME_MAP.portals[0].x).toBe(door_pos?.x);
     expect(HOME_MAP.portals[0].y).toBe(door_pos?.y);
-  });
-
-  it("computes and rasterizes a deterministic gravel apron clipped to water_mask", () => {
-    const watermill = HOME_MAP.houses[0];
-    const bounds = get_house_apron_bounds(watermill, TILE_H);
-    expect(bounds).not.toBeNull();
-    expect(bounds?.x0).toBe(12 * TILE_SIZE - 32);
-    expect(bounds?.x1).toBe(15 * TILE_SIZE + 32);
-    expect(bounds?.y0).toBe(5 * TILE_H - Math.round(0.5 * TILE_H));
-    expect(bounds?.y1).toBe(7 * TILE_H + Math.round(0.5 * TILE_H));
-    expect(get_house_apron_bounds(SECOND_HOUSE, TILE_H)).toBeNull();
-
-    expect(is_in_house_apron([watermill], 12 * TILE_SIZE - 10, 5.5 * TILE_H, TILE_H)).toBe(true);
-    expect(is_in_house_apron([watermill], 2 * TILE_SIZE, 2 * TILE_H, TILE_H)).toBe(false);
-
-    const width = HOME_MAP.cols * TILE_SIZE;
-    const height = HOME_MAP.rows * TILE_H;
-    const water_mask = new Uint8Array(width * height);
-    // Mark col 11 west of house as water to confirm river clipping
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 11 * TILE_SIZE; x < 12 * TILE_SIZE; x += 1) {
-        water_mask[y * width + x] = 1;
-      }
-    }
-
-    const first = new Uint8ClampedArray(width * height * 4);
-    const second = new Uint8ClampedArray(width * height * 4);
-    render_house_aprons(first, HOME_MAP, { water_mask }, width, height, TILE_H);
-    render_house_aprons(second, HOME_MAP, { water_mask }, width, height, TILE_H);
-    expect(first).toEqual(second);
-
-    let water_writes = 0;
-    let east_writes = 0;
-    let back_writes = 0;
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const off = (y * width + x) * 4;
-        if (first[off + 3] === 0) continue;
-        if (water_mask[y * width + x] === 1) water_writes += 1;
-        if (x >= 15 * TILE_SIZE && x < 15 * TILE_SIZE + 32 && y >= 5 * TILE_H && y < 7 * TILE_H) east_writes += 1;
-        if (x >= 12 * TILE_SIZE && x < 15 * TILE_SIZE && y >= 5 * TILE_H - 22 && y < 5 * TILE_H) back_writes += 1;
-      }
-    }
-    expect(water_writes).toBe(0);
-    expect(east_writes).toBeGreaterThan(0);
-    expect(back_writes).toBeGreaterThan(0);
   });
 });

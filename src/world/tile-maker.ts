@@ -13,7 +13,6 @@ import {
   type BiomeDefinition,
   type ColorTriple,
 } from "./biomes.ts";
-import { APRON_PALETTES, get_house_apron_bounds } from "./houses.ts";
 import type { GameMap } from "./maps.ts";
 import { PROJECTION_Y, TILE_SIZE } from "./world.ts";
 
@@ -312,98 +311,6 @@ function stamp_noise_driven_clusters(data: Uint8ClampedArray, buffers: BiomeBuff
   }
 }
 
-function parse_apron_rgb(hex: string): ColorTriple {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-export function render_house_aprons(
-  data: Uint8ClampedArray,
-  map: Pick<GameMap, "houses">,
-  buffers: Pick<BiomeBuffers, "water_mask">,
-  width: number,
-  height: number,
-  tile_h: number,
-): void {
-  const { water_mask } = buffers;
-  for (const house of map.houses) {
-    const bounds = get_house_apron_bounds(house, tile_h);
-    if (!bounds || !house.apron) continue;
-    const def = APRON_PALETTES[house.apron.palette];
-    const palette = def.palette.map(parse_apron_rgb);
-    const weave_rgb = parse_apron_rgb(def.weave_color);
-    const pebble_dark = parse_apron_rgb(def.pebble_dark);
-    const pebble_light = parse_apron_rgb(def.pebble_light);
-
-    const min_x = Math.max(0, bounds.x0 - 2);
-    const max_x = Math.min(width, bounds.x1 + 2);
-    const min_y = Math.max(0, bounds.y0 - 2);
-    const max_y = Math.min(height, bounds.y1 + 2);
-
-    for (let y = min_y; y < max_y; y += 1) {
-      const row_off = y * width;
-      for (let x = min_x; x < max_x; x += 1) {
-        const idx = row_off + x;
-        if (water_mask[idx] === 1) continue;
-
-        const jitter = Math.floor(hash_pixel(x >> 1, y >> 1, 307) * 3) - 1;
-        const d_left = x - (bounds.x0 + jitter);
-        const d_right = bounds.x1 - jitter - 1 - x;
-        const d_top = y - (bounds.y0 + jitter);
-        const d_bottom = bounds.y1 - jitter - 1 - y;
-        const edge_dist = Math.min(d_left, d_right, d_top, d_bottom);
-        if (edge_dist < 0) continue;
-
-        // Ordered 2x2 dither along the outer 3px apron border
-        if (edge_dist < 3 && (((x >> 1) + (y >> 1)) & 1) === 0) continue;
-
-        const in_footprint = x >= bounds.fp_x0 && x < bounds.fp_x1 && y >= bounds.fp_y0 && y < bounds.fp_y1;
-        const near_footprint = !in_footprint && x >= bounds.fp_x0 - 2 && x < bounds.fp_x1 + 2 && y >= bounds.fp_y0 - 2 && y < bounds.fp_y1 + 2;
-
-        let color: ColorTriple;
-        if (near_footprint) {
-          color = palette[0];
-        } else {
-          const macro = fbm2(x * 0.04, y * 0.04, 311);
-          const row = Math.floor(y / 3);
-          const stagger = (row & 1) * 2;
-          const is_bar = (x + stagger) % 4 < 2 && y % 3 === 0;
-          if (is_bar && hash_pixel(x, y, 313) < 0.45) {
-            color = macro > 0.2 ? palette[2] : weave_rgb;
-          } else if (macro > 0.28) {
-            color = palette[3];
-          } else if (macro > 0.05) {
-            color = palette[2];
-          } else if (macro < -0.25) {
-            color = palette[0];
-          } else {
-            color = palette[1];
-          }
-        }
-        write_pixel(data, idx, color);
-      }
-    }
-
-    // Sparse integer-grid gravel pebbles across the apron interior
-    for (let cy = Math.floor(min_y / 6); cy < Math.ceil(max_y / 6); cy += 1) {
-      for (let cx = Math.floor(min_x / 8); cx < Math.ceil(max_x / 8); cx += 1) {
-        if (hash_pixel(cx, cy, 317) > 0.42) continue;
-        const px = cx * 8 + Math.floor(hash_pixel(cx, cy, 331) * 5);
-        const py = cy * 6 + Math.floor(hash_pixel(cx, cy, 337) * 4);
-        const wide = hash_pixel(cx, cy, 347) < 0.5 ? 2 : 3;
-        if (px < bounds.x0 + 2 || px + wide >= bounds.x1 - 2 || py < bounds.y0 + 2 || py + 1 >= bounds.y1 - 2) continue;
-        if (water_mask[py * width + px] === 1) continue;
-        for (let dx = 0; dx < wide; dx += 1) {
-          const bot_idx = (py + 1) * width + (px + dx);
-          if (water_mask[bot_idx] !== 1) write_pixel(data, bot_idx, pebble_dark);
-        }
-        const top_idx = py * width + px + (wide === 3 ? 1 : 0);
-        if (water_mask[top_idx] !== 1) write_pixel(data, top_idx, pebble_light);
-      }
-    }
-  }
-}
-
 export function get_ground_surface(map: GameMap): GroundSurface {
   const cached = ground_cache.get(map.id);
   if (cached) return cached;
@@ -424,7 +331,6 @@ export function get_ground_surface(map: GameMap): GroundSurface {
   render_water_banks(image_data.data, buffers, width, height);
   stamp_seam_patches(image_data.data, buffers, width, height);
   stamp_noise_driven_clusters(image_data.data, buffers, width, height);
-  render_house_aprons(image_data.data, map, buffers, width, height, tile_h);
 
   context.putImageData(image_data, 0, 0);
   const surface: GroundSurface = {
