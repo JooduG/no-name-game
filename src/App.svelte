@@ -3,7 +3,8 @@
   import { WEAPON_LIST } from "./entities/weapons/index.js";
   import { cancel_attack_hold, release_attack_hold, start_attack_hold, update_game_state } from "./game.js";
   import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim } from "./game_state.js";
-  import { load_game_sprites, render_game } from "./render.js";
+  import { render_game } from "./render.js";
+  import { load_game_sprites } from "./render_sprites.js";
   import {
     destroy_audio,
     is_muted,
