@@ -3,7 +3,7 @@ import { get_ability_duration } from "./combat.ts";
 import { MANNEQUIN } from "./entities/index.ts";
 import { WEAPONS } from "./entities/weapons/index.ts";
 import { start_swing, update_game_state } from "./game.ts";
-import { compute_movement_vector, create_game_state, update_aim, type GameState } from "./game_state.ts";
+import { compute_movement_vector, create_game_state, update_aim, type GameState } from "./game-state.ts";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.ts";
 
 const SWING_DURATION = get_ability_duration(WEAPONS.greatsword.basic_attack);

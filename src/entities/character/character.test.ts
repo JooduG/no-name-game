@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { start_swing, update_game_state } from "../../game.ts";
-import { create_game_state, cycle_rig_tunic, set_rig_weapon, update_aim } from "../../game_state.ts";
+import { create_game_state, cycle_rig_tunic, set_rig_weapon, update_aim } from "../../game-state.ts";
 import { DUMMY, MANNEQUIN, SLIME } from "../index.ts";
 import { WEAPONS } from "../weapons/index.ts";
 import { compute_rig_pose } from "./character.ts";

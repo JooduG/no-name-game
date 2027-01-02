@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { start_swing, update_game_state } from "../../game.ts";
-import { create_game_state, drain_events, toggle_slime, update_aim } from "../../game_state.ts";
+import { create_game_state, drain_events, toggle_slime, update_aim } from "../../game-state.ts";
 import { CHARACTERS, DUMMY, MANNEQUIN, SLIME } from "../index.ts";
 import { WEAPONS } from "../weapons/index.ts";
 import { get_slime_max_hp, get_slime_speed_scale } from "./slime.ts";

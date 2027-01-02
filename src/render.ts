@@ -1,6 +1,6 @@
 import { BASE_RIG, compute_rig_pose } from "./entities/character/character.ts";
 import { get_weapon } from "./entities/weapons/index.ts";
-import type { ChargeState, DummyState, GameState, PlayerState, RigState, SlimeState, SwingState } from "./game_state.ts";
+import type { ChargeState, DummyState, GameState, PlayerState, RigState, SlimeState, SwingState } from "./game-state.ts";
 import { draw_projectiles, draw_slash_sector, draw_slime_telegraph, draw_spin_ring, draw_volley_telegraph } from "./render_combat.ts";
 import type { GameSprites } from "./render_sprites.ts";
 import { get_map } from "./world/maps.ts";

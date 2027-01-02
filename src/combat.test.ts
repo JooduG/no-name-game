@@ -3,7 +3,7 @@ import { get_ability_duration, get_active_window } from "./combat.ts";
 import { DUMMY } from "./entities/index.ts";
 import { WEAPONS } from "./entities/weapons/index.ts";
 import { start_swing, update_game_state } from "./game.ts";
-import { create_game_state, update_aim } from "./game_state.ts";
+import { create_game_state, update_aim } from "./game-state.ts";
 import { ROOM_WORLD_WIDTH } from "./world/world.ts";
 
 const BASIC_ATTACK = WEAPONS.greatsword.basic_attack;

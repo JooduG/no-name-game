@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { DUMMY, MANNEQUIN } from "./entities/index.ts";
 import { WEAPONS } from "./entities/weapons/index.ts";
 import { start_swing, update_game_state } from "./game.ts";
-import { create_game_state, drain_events, set_rig_weapon, update_aim, type GameState } from "./game_state.ts";
+import { create_game_state, drain_events, set_rig_weapon, update_aim, type GameState } from "./game-state.ts";
 import { is_muted, set_muted, toggle_mute } from "./sound.ts";
 
 function advance_time(state: GameState, pressed_keys: Set<string>, seconds: number) {

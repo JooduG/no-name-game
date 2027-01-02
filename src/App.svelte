@@ -2,7 +2,7 @@
   import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.ts";
   import { WEAPON_LIST } from "./entities/weapons/index.ts";
   import { cancel_attack_hold, release_attack_hold, start_attack_hold, update_game_state } from "./game.ts";
-  import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim, type GameState } from "./game_state.ts";
+  import { create_game_state, cycle_rig_tunic, drain_events, set_rig_weapon, toggle_slime, update_aim, type GameState } from "./game-state.ts";
   import { render_game } from "./render.ts";
   import { load_game_sprites, type GameSprites } from "./render_sprites.ts";
   import {
