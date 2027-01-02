@@ -246,9 +246,9 @@ function paint_straw_strands(
   data: Uint8ClampedArray,
   dims: HouseDimensions,
   mask: Uint8Array,
-  options: { cx: number; mode: "gable_front" | "slope_back"; thatch_rgb: Rgb[]; seed: number },
+  options: { cx: number; mode: "gable_front" | "slope_back"; thatch_rgb: Rgb[]; seed: number; slope_dx?: number; slope_dy?: number },
 ): void {
-  const { cx, mode, thatch_rgb, seed } = options;
+  const { cx, mode, thatch_rgb, seed, slope_dx = 0, slope_dy = 1 } = options;
   const passes: Array<{ tone: number; min_len: number; span_len: number; rate: number; salt: number }> = [
     { tone: 1, min_len: 9, span_len: 9, rate: 0.78, salt: 307 },
     { tone: 2, min_len: 8, span_len: 8, rate: 0.62, salt: 317 },
@@ -274,8 +274,8 @@ function paint_straw_strands(
 
         const len = pass.min_len + Math.floor(hash_pixel(gx, gy, salt + 41) * pass.span_len);
         const jitter = (hash_pixel(gx, gy, salt + 53) - 0.5) * 0.14;
-        const dx = mode === "slope_back" ? jitter : (sx < cx ? -1 : 1) * (0.78 + jitter * 0.5);
-        const dy = mode === "slope_back" ? 1 : 0.62 - jitter * 0.5;
+        const dx = mode === "slope_back" ? jitter : (sx < cx ? -1 : 1) * (slope_dx + jitter * 0.4);
+        const dy = mode === "slope_back" ? 1 : slope_dy - jitter * 0.4;
         const near_eave = sy >= dims.roof_h - 10 || sx < 10 || sx > dims.canvas_w - 11;
 
         draw_straw_strand(data, dims, mask, {
@@ -391,9 +391,14 @@ function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition,
   const eave_salt = (257 + seed) | 0;
   const cx = Math.floor(dims.canvas_w / 2);
   const half_canvas = Math.floor(dims.canvas_w / 2);
-  const shoulder_y = Math.round(dims.roof_h * 0.42);
-  const half_w_shoulder = Math.round(dims.canvas_w * 0.44);
   const gable_peak_y = Math.round(dims.roof_h * 0.44);
+  const half_wall = dims.width_px / 2;
+  const gable_h = Math.max(1, dims.roof_h - gable_peak_y);
+  const slope_len = Math.hypot(half_wall, gable_h);
+  const slope_dx = half_wall / slope_len;
+  const slope_dy = gable_h / slope_len;
+  const half_w_shoulder = Math.round(dims.canvas_w * 0.44);
+  const shoulder_y = Math.min(dims.roof_h - 8, Math.round(((half_w_shoulder - 3) * gable_h) / half_wall));
   const mask = new Uint8Array(dims.canvas_w * dims.roof_h);
 
   for (let y = 0; y < dims.roof_h; y += 1) {
@@ -420,7 +425,7 @@ function paint_gable_front_roof(data: Uint8ClampedArray, house: HouseDefinition,
     }
   }
 
-  paint_straw_strands(data, dims, mask, { cx, mode: "gable_front", thatch_rgb, seed });
+  paint_straw_strands(data, dims, mask, { cx, mode: "gable_front", thatch_rgb, seed, slope_dx, slope_dy });
 
   // Crisp dark oak center ridge beam painted over the strands
   for (let y = 0; y <= gable_peak_y + 2; y += 1) {
