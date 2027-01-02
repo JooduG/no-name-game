@@ -4,6 +4,7 @@
 
 - **Toolchain:** Svelte 5 + **Vite+** (`vite-plus` / `vp` CLI) + **TypeScript** (`strict: true`, `svelte-check`). No SvelteKit, no Tailwind, no game engine, no extra runtime dependencies.
 - **Commands:** Use `pnpm` (never `npm`) for installing packages and running scripts: `pnpm dev` (`vp dev`, port `5173`), `pnpm check:fix` (`vp check --fix`), `pnpm typecheck` (`svelte-check --tsconfig ./tsconfig.json`), `pnpm verify` (`vp check && pnpm typecheck && vp test run && aislop ci`), `pnpm build` (`vp build`), `pnpm workflow` (`pnpm check:fix && pnpm verify && pnpm build`).
+- **TypeScript 7 + Svelte 5 + Vite+ typecheck split:** `svelte-check --tsconfig ./tsconfig.json` (with `@sveltejs/ts-content-mapper` in `tsconfig.json`) is the authoritative typechecker in `pnpm verify`. Keep `lint.options.typeAware` / `typeCheck` off in `vite.config.ts` because `tsrs` rejects `contentMappers` without `--runExternalCode`.
 - **NgenSprite daemon:** After any task that starts the NgenSprite server (`ngensprite serve`), stop it before reporting done. Never leave it running in the background.
 - **Shell note:** If `vp` is not on the global `PATH`, invoke via `pnpm exec vp` (or `pnpm ...`).
 
