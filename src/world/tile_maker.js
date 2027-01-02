@@ -7,6 +7,7 @@ export const BANK_JOG_PX = 4;
 const BRIDGE_LOCK_PAD_PX = 8;
 const CORNER_DEAD_ZONE_PX = 16;
 const BORDER_DEAD_ZONE_PX = 16;
+const MIN_JOG_RUN_PX = 18;
 
 // Data-driven low-contrast base weave patterns (staggered horizontal micro-clusters).
 const WEAVES = {
@@ -222,6 +223,27 @@ function build_slab_ids(length, salt) {
   return slabs;
 }
 
+function suppress_short_runs(arr, min_len) {
+  let i = 0;
+  while (i < arr.length) {
+    const val = arr[i];
+    if (val === 0) {
+      i += 1;
+      continue;
+    }
+    let end = i + 1;
+    while (end < arr.length && arr[end] === val) {
+      end += 1;
+    }
+    if (end - i < min_len) {
+      for (let k = i; k < end; k += 1) {
+        arr[k] = 0;
+      }
+    }
+    i = end;
+  }
+}
+
 function build_corner_grid(map) {
   const stride = map.cols + 1;
   const corners = new Uint8Array(stride * (map.rows + 1));
@@ -253,42 +275,95 @@ function build_bridge_lock_y(map, height, tile_h) {
   return locked;
 }
 
+function build_vertical_edge_jogs(map, height, tile_h, shared) {
+  const { y_slabs, bridge_lock_y, corner_grid } = shared;
+  const stride = map.cols + 1;
+  const map_w = map.cols * TILE_SIZE;
+  const v_jogs = new Int8Array(stride * height);
+
+  for (let vx = 1; vx < map.cols; vx += 1) {
+    const edge_x = vx * TILE_SIZE;
+    if (edge_x < BORDER_DEAD_ZONE_PX || edge_x >= map_w - BORDER_DEAD_ZONE_PX) continue;
+
+    const y_phase = Math.floor(hash_pixel(vx, 0, 89) * 48);
+    const slice = new Int8Array(height);
+
+    for (let y = BORDER_DEAD_ZONE_PX; y < height - BORDER_DEAD_ZONE_PX; y += 1) {
+      if (bridge_lock_y[y] === 1) continue;
+      const tr = Math.floor(y / tile_h);
+      if (is_water_tile(map, vx - 1, tr) === is_water_tile(map, vx, tr)) continue;
+
+      const vy = Math.round(y / tile_h);
+      if (Math.abs(y - vy * tile_h) < CORNER_DEAD_ZONE_PX && corner_grid[vy * stride + vx] === 1) continue;
+
+      const hx = hash_pixel(vx, y_slabs[y + y_phase], 79);
+      slice[y] = hx < 0.2 ? -BANK_JOG_PX : hx > 0.8 ? BANK_JOG_PX : 0;
+    }
+
+    suppress_short_runs(slice, MIN_JOG_RUN_PX);
+    v_jogs.set(slice, vx * height);
+  }
+
+  return v_jogs;
+}
+
+function build_horizontal_edge_jogs(map, width, height, tile_h, shared) {
+  const { x_slabs, bridge_lock_y, corner_grid } = shared;
+  const stride = map.cols + 1;
+  const h_jogs = new Int8Array((map.rows + 1) * width);
+
+  for (let vy = 1; vy < map.rows; vy += 1) {
+    const edge_y = vy * tile_h;
+    if (edge_y < BORDER_DEAD_ZONE_PX || edge_y >= height - BORDER_DEAD_ZONE_PX) continue;
+    if (bridge_lock_y[edge_y] === 1) continue;
+
+    const x_phase = Math.floor(hash_pixel(0, vy, 97) * 48);
+    const slice = new Int8Array(width);
+
+    for (let x = BORDER_DEAD_ZONE_PX; x < width - BORDER_DEAD_ZONE_PX; x += 1) {
+      const tc = Math.floor(x / TILE_SIZE);
+      if (is_water_tile(map, tc, vy - 1) === is_water_tile(map, tc, vy)) continue;
+
+      const vx = Math.round(x / TILE_SIZE);
+      if (Math.abs(x - vx * TILE_SIZE) < CORNER_DEAD_ZONE_PX && corner_grid[vy * stride + vx] === 1) continue;
+
+      const hy = hash_pixel(x_slabs[x + x_phase], vy, 83);
+      slice[x] = hy < 0.2 ? -BANK_JOG_PX : hy > 0.8 ? BANK_JOG_PX : 0;
+    }
+
+    suppress_short_runs(slice, MIN_JOG_RUN_PX);
+    h_jogs.set(slice, vy * width);
+  }
+
+  return h_jogs;
+}
+
 function build_water_mask(map, width, height, tile_h) {
   const water_mask = new Uint8Array(width * height);
-  const y_slabs = build_slab_ids(height + 64, 71);
-  const x_slabs = build_slab_ids(width + 64, 73);
-  const bridge_lock_y = build_bridge_lock_y(map, height, tile_h);
-  const corner_grid = build_corner_grid(map);
-  const corner_stride = map.cols + 1;
+  const shared = {
+    y_slabs: build_slab_ids(height + 64, 71),
+    x_slabs: build_slab_ids(width + 64, 73),
+    bridge_lock_y: build_bridge_lock_y(map, height, tile_h),
+    corner_grid: build_corner_grid(map),
+  };
+  const v_jogs = build_vertical_edge_jogs(map, height, tile_h, shared);
+  const h_jogs = build_horizontal_edge_jogs(map, width, height, tile_h, shared);
 
   for (let y = 0; y < height; y += 1) {
     const row_off = y * width;
-    const is_border_y = y < BORDER_DEAD_ZONE_PX || y >= height - BORDER_DEAD_ZONE_PX;
-    const is_locked_y = bridge_lock_y[y] === 1 || is_border_y;
-    const region_y = Math.floor((y + tile_h / 2) / tile_h);
-    const dist_y = Math.min(y % tile_h, tile_h - 1 - (y % tile_h));
     const vy = Math.round(y / tile_h);
-    const near_corner_y = Math.abs(y - vy * tile_h) < CORNER_DEAD_ZONE_PX;
+    const near_h = vy > 0 && vy < map.rows && Math.abs(y - vy * tile_h) <= BANK_JOG_PX;
+    const h_off = vy * width;
 
     for (let x = 0; x < width; x += 1) {
       let dx = 0;
       let dy = 0;
-      const is_border_x = x < BORDER_DEAD_ZONE_PX || x >= width - BORDER_DEAD_ZONE_PX;
       const vx = Math.round(x / TILE_SIZE);
-      const is_corner = near_corner_y && Math.abs(x - vx * TILE_SIZE) < CORNER_DEAD_ZONE_PX && corner_grid[vy * corner_stride + vx] === 1;
-
-      if (!is_locked_y && !is_border_x && !is_corner) {
-        const dist_x = Math.min(x % TILE_SIZE, TILE_SIZE - 1 - (x % TILE_SIZE));
-        if (dist_x <= dist_y) {
-          const region_x = Math.floor((x + TILE_SIZE / 2) / TILE_SIZE);
-          const y_phase = Math.floor(hash_pixel(region_x, 0, 89) * 48);
-          const hx = hash_pixel(region_x, y_slabs[y + y_phase], 79);
-          dx = hx < 0.2 ? -BANK_JOG_PX : hx > 0.8 ? BANK_JOG_PX : 0;
-        } else {
-          const x_phase = Math.floor(hash_pixel(0, region_y, 97) * 48);
-          const hy = hash_pixel(x_slabs[x + x_phase], region_y, 83);
-          dy = hy < 0.2 ? -BANK_JOG_PX : hy > 0.8 ? BANK_JOG_PX : 0;
-        }
+      if (vx > 0 && vx < map.cols && Math.abs(x - vx * TILE_SIZE) <= BANK_JOG_PX) {
+        dx = v_jogs[vx * height + y];
+      }
+      if (dx === 0 && near_h) {
+        dy = h_jogs[h_off + x];
       }
       const col = Math.floor((x + dx) / TILE_SIZE);
       const row = Math.floor((y + dy) / tile_h);
@@ -672,14 +747,7 @@ function stamp_noise_driven_clusters(data, buffers, width, height) {
       if (!stamp) continue;
 
       const flip_x = hash_pixel(cx, cy, 47) < 0.5;
-      blit_stamp(data, biome_buf, dims, {
-        px,
-        py,
-        stamp,
-        id,
-        is_shaded,
-        flip_x,
-      });
+      blit_stamp(data, biome_buf, dims, { px, py, stamp, id, is_shaded, flip_x });
     }
   }
 }
