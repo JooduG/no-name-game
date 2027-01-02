@@ -1,55 +1,9 @@
 import { TILE } from "./maps.js";
-import { get_ground_canvas } from "./tile_maker.js";
+import { get_ground_surface, is_water_tile } from "./tile_maker.js";
 import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 
-function is_water_tile(map, c, r) {
-  if (r < 0 || r >= map.rows || c < 0 || c >= map.cols) return false;
-  const t = map.grid[r][c];
-  return t === TILE.WATER || t === TILE.SHALLOW_WATER || t === TILE.BRIDGE || t === TILE.STEPPING_STONE;
-}
-
-function draw_animated_water_tile(context, cell, world_time, is_shallow) {
-  const { c: col, r: row, tx: tile_x, ty: tile_y, tile_h } = cell;
-  context.fillStyle = is_shallow ? "#2a7eb8" : "#1f6aa0";
-  context.fillRect(tile_x, tile_y, TILE_SIZE, tile_h);
-
-  context.fillStyle = is_shallow ? "rgba(92, 182, 224, 0.22)" : "rgba(16, 72, 118, 0.24)";
-  const band = (row * 13 + col * 17) % 20;
-  context.fillRect(tile_x, tile_y + band, TILE_SIZE, 10);
-
-  const speed = is_shallow ? 15 : 28;
-  const phase = (world_time * speed + col * 19 + row * 11) % tile_h;
-  context.fillStyle = is_shallow ? "rgba(215, 242, 255, 0.36)" : "rgba(200, 234, 255, 0.42)";
-  context.fillRect(tile_x + 12 + ((col * 17) % 14), tile_y + phase, 14, 2);
-  const phase2 = (phase + tile_h * 0.5) % tile_h;
-  context.fillRect(tile_x + 34 - ((row * 7) % 12), tile_y + phase2, 12, 2);
-}
-
-function draw_shoreline_edges(context, map, cell) {
-  const { c, r, tx, ty, tile_h } = cell;
-  if (!is_water_tile(map, c - 1, r)) {
-    context.fillStyle = "#5c4a2e";
-    context.fillRect(tx, ty, 5, tile_h);
-    context.fillStyle = "rgba(215, 240, 255, 0.45)";
-    context.fillRect(tx + 5, ty, 2, tile_h);
-  }
-  if (!is_water_tile(map, c + 1, r)) {
-    context.fillStyle = "#5c4a2e";
-    context.fillRect(tx + TILE_SIZE - 5, ty, 5, tile_h);
-    context.fillStyle = "rgba(215, 240, 255, 0.45)";
-    context.fillRect(tx + TILE_SIZE - 7, ty, 2, tile_h);
-  }
-  if (!is_water_tile(map, c, r - 1)) {
-    context.fillStyle = "#5c4a2e";
-    context.fillRect(tx, ty, TILE_SIZE, 5);
-    context.fillStyle = "rgba(215, 240, 255, 0.45)";
-    context.fillRect(tx, ty + 5, TILE_SIZE, 2);
-  }
-  if (!is_water_tile(map, c, r + 1)) {
-    context.fillStyle = "#5c4a2e";
-    context.fillRect(tx, ty + tile_h - 5, TILE_SIZE, 5);
-  }
-}
+// Phase 2 hook: animated water overlay (flow streaks, shoreline foam) clipped to surface.biome_buf
+export function draw_water_overlay(_context, _map, _surface, _world_time) {}
 
 function draw_grounded_stepping_stone(context, cell, world_time) {
   const { c: col, r: row, tx, ty, tile_h } = cell;
@@ -133,20 +87,11 @@ function draw_interior_stone_wall_tile(context, tx, ty, tile_h) {
 function draw_tile_cell(context, map, cell, world_sprites, world_time) {
   const { c, r, tx, ty, tile_h } = cell;
   const t = map.grid[r][c];
-  if (t === TILE.GRASS || t === TILE.FOREST || t === TILE.PATH) {
+  if (t === TILE.GRASS || t === TILE.FOREST || t === TILE.PATH || t === TILE.WATER || t === TILE.SHALLOW_WATER) {
     return;
-  } else if (t === TILE.WATER) {
-    draw_animated_water_tile(context, cell, world_time, false);
-    draw_shoreline_edges(context, map, cell);
-  } else if (t === TILE.SHALLOW_WATER) {
-    draw_animated_water_tile(context, cell, world_time, true);
-    draw_shoreline_edges(context, map, cell);
   } else if (t === TILE.BRIDGE) {
-    draw_animated_water_tile(context, cell, world_time, false);
     draw_wooden_bridge_tile(context, map, cell);
   } else if (t === TILE.STEPPING_STONE) {
-    draw_animated_water_tile(context, cell, world_time, true);
-    draw_shoreline_edges(context, map, cell);
     draw_grounded_stepping_stone(context, cell, world_time);
   } else if (t === TILE.WOOD_FLOOR) {
     context.drawImage(world_sprites.wood_floor, tx, ty, TILE_SIZE, tile_h);
@@ -288,7 +233,9 @@ export function draw_tile_map(context, map, world_sprites, world_time, player) {
   context.imageSmoothingEnabled = false;
 
   if (map.id === "home") {
-    context.drawImage(get_ground_canvas(map), 0, 0);
+    const surface = get_ground_surface(map);
+    context.drawImage(surface.canvas, 0, 0);
+    draw_water_overlay(context, map, surface, world_time);
   }
 
   for (let r = 0; r < map.rows; r += 1) {

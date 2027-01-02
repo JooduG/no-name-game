@@ -58,6 +58,10 @@ function build_home_grid() {
     }
   }
 
+  // Bottom-center meadow patch poking into the south edge of the shallow basin
+  grid[15][10] = TILE.GRASS;
+  grid[15][11] = TILE.GRASS;
+
   // Dirt path from west edge off the map -> curving to bridge -> east to house door
   for (let c = 0; c <= 9; c += 1) {
     const r = c <= 4 ? 9 : c <= 6 ? 9 : 8;

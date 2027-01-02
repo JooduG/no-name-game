@@ -3,6 +3,10 @@ import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 
 export const WORLD_SEED = 0x517cc1b7;
 export const WARP_SNAP_PX = 4;
+export const BANK_JOG_PX = 4;
+const BRIDGE_LOCK_PAD_PX = 8;
+const CORNER_DEAD_ZONE_PX = 16;
+const BORDER_DEAD_ZONE_PX = 16;
 
 // Data-driven low-contrast base weave patterns (staggered horizontal micro-clusters).
 const WEAVES = {
@@ -41,6 +45,28 @@ export const BIOMES = {
     weave_color: "#29582e",
     motifs: ["pine_needles", "twig", "moss_pad"],
     motif_density: 0.3,
+    border_style: "soft",
+  },
+  water_deep: {
+    id: 3,
+    priority: 0,
+    is_water: true,
+    palette: ["#154b75", "#1f6aa0", "#2779b5", "#358dc9"],
+    weave_type: null,
+    weave_color: "#1b5f90",
+    motifs: [],
+    motif_density: 0,
+    border_style: "soft",
+  },
+  water_shallow: {
+    id: 4,
+    priority: 0,
+    is_water: true,
+    palette: ["#1e6294", "#2a7eb8", "#3991cc", "#51a8de"],
+    weave_type: null,
+    weave_color: "#2572a8",
+    motifs: [],
+    motif_density: 0,
     border_style: "soft",
   },
 };
@@ -92,6 +118,10 @@ const EXTRA_ROLES = {
   7: parse_hex_rgb("#8c6d46"), // ochre pine needle highlight
 };
 
+const BANK_WALL_RGB = parse_hex_rgb("#5c4a2e");
+const BANK_WALL_DARK_RGB = parse_hex_rgb("#473822");
+const BANK_WALL_LIP_RGB = parse_hex_rgb("#6e5938");
+
 export function hash_pixel(wx, wy, salt = 0) {
   let h = (WORLD_SEED ^ Math.imul(wx | 0, 0x27d4eb2d) ^ Math.imul(wy | 0, 0x165667b1) ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
@@ -125,13 +155,137 @@ function snap_px(val, step = WARP_SNAP_PX) {
   return Math.floor(val / step) * step;
 }
 
+export function is_water_tile(map, col, row) {
+  const c = Math.min(Math.max(col, 0), map.cols - 1);
+  const r = Math.min(Math.max(row, 0), map.rows - 1);
+  const t = map.grid[r][c];
+  return t === TILE.WATER || t === TILE.SHALLOW_WATER || t === TILE.BRIDGE || t === TILE.STEPPING_STONE;
+}
+
+function sample_tile_water(map, col, row) {
+  const c = Math.min(Math.max(col, 0), map.cols - 1);
+  const r = Math.min(Math.max(row, 0), map.rows - 1);
+  const t = map.grid[r][c];
+  if (t === TILE.WATER || t === TILE.BRIDGE) return BIOMES.water_deep.id;
+  if (t === TILE.SHALLOW_WATER || t === TILE.STEPPING_STONE) return BIOMES.water_shallow.id;
+  return -1;
+}
+
 function sample_tile_biome(map, col, row) {
   const c = Math.min(Math.max(col, 0), map.cols - 1);
   const r = Math.min(Math.max(row, 0), map.rows - 1);
   const t = map.grid[r][c];
-  if (t === TILE.PATH || t === TILE.BRIDGE) return BIOMES.dirt.id;
+  if (is_water_tile(map, c, r)) return -1;
+  if (t === TILE.PATH) return BIOMES.dirt.id;
   if (t === TILE.FOREST) return BIOMES.forest.id;
   return BIOMES.meadow.id;
+}
+
+function find_nearest_land_biome(map, col, row) {
+  const candidates = [
+    [col, row],
+    [col - 1, row],
+    [col + 1, row],
+    [col, row - 1],
+    [col, row + 1],
+  ];
+  for (const [cx, cy] of candidates) {
+    const id = sample_tile_biome(map, cx, cy);
+    if (id !== -1) return id;
+  }
+  return BIOMES.meadow.id;
+}
+
+function build_slab_ids(length, salt) {
+  const slabs = new Int32Array(length);
+  let pos = 0;
+  let slab_id = 0;
+  while (pos < length) {
+    const slab_size = 40 + Math.floor(hash_pixel(slab_id, 0, salt) * 17);
+    const end = Math.min(pos + slab_size, length);
+    for (let i = pos; i < end; i += 1) {
+      slabs[i] = slab_id;
+    }
+    pos = end;
+    slab_id += 1;
+  }
+  return slabs;
+}
+
+function build_corner_grid(map) {
+  const stride = map.cols + 1;
+  const corners = new Uint8Array(stride * (map.rows + 1));
+  for (let vy = 0; vy <= map.rows; vy += 1) {
+    for (let vx = 0; vx <= map.cols; vx += 1) {
+      const w00 = is_water_tile(map, vx - 1, vy - 1) ? 1 : 0;
+      const w10 = is_water_tile(map, vx, vy - 1) ? 1 : 0;
+      const w01 = is_water_tile(map, vx - 1, vy) ? 1 : 0;
+      const w11 = is_water_tile(map, vx, vy) ? 1 : 0;
+      const count = w00 + w10 + w01 + w11;
+      if (count === 1 || count === 3 || (count === 2 && w00 === w11)) {
+        corners[vy * stride + vx] = 1;
+      }
+    }
+  }
+  return corners;
+}
+
+function build_bridge_lock_y(map, height, tile_h) {
+  const locked = new Uint8Array(height);
+  for (let r = 0; r < map.rows; r += 1) {
+    if (!map.grid[r].includes(TILE.BRIDGE)) continue;
+    const start_y = Math.max(0, r * tile_h - BRIDGE_LOCK_PAD_PX);
+    const end_y = Math.min(height, (r + 1) * tile_h + BRIDGE_LOCK_PAD_PX);
+    for (let y = start_y; y < end_y; y += 1) {
+      locked[y] = 1;
+    }
+  }
+  return locked;
+}
+
+function build_water_mask(map, width, height, tile_h) {
+  const water_mask = new Uint8Array(width * height);
+  const y_slabs = build_slab_ids(height + 64, 71);
+  const x_slabs = build_slab_ids(width + 64, 73);
+  const bridge_lock_y = build_bridge_lock_y(map, height, tile_h);
+  const corner_grid = build_corner_grid(map);
+  const corner_stride = map.cols + 1;
+
+  for (let y = 0; y < height; y += 1) {
+    const row_off = y * width;
+    const is_border_y = y < BORDER_DEAD_ZONE_PX || y >= height - BORDER_DEAD_ZONE_PX;
+    const is_locked_y = bridge_lock_y[y] === 1 || is_border_y;
+    const region_y = Math.floor((y + tile_h / 2) / tile_h);
+    const dist_y = Math.min(y % tile_h, tile_h - 1 - (y % tile_h));
+    const vy = Math.round(y / tile_h);
+    const near_corner_y = Math.abs(y - vy * tile_h) < CORNER_DEAD_ZONE_PX;
+
+    for (let x = 0; x < width; x += 1) {
+      let dx = 0;
+      let dy = 0;
+      const is_border_x = x < BORDER_DEAD_ZONE_PX || x >= width - BORDER_DEAD_ZONE_PX;
+      const vx = Math.round(x / TILE_SIZE);
+      const is_corner = near_corner_y && Math.abs(x - vx * TILE_SIZE) < CORNER_DEAD_ZONE_PX && corner_grid[vy * corner_stride + vx] === 1;
+
+      if (!is_locked_y && !is_border_x && !is_corner) {
+        const dist_x = Math.min(x % TILE_SIZE, TILE_SIZE - 1 - (x % TILE_SIZE));
+        if (dist_x <= dist_y) {
+          const region_x = Math.floor((x + TILE_SIZE / 2) / TILE_SIZE);
+          const y_phase = Math.floor(hash_pixel(region_x, 0, 89) * 48);
+          const hx = hash_pixel(region_x, y_slabs[y + y_phase], 79);
+          dx = hx < 0.2 ? -BANK_JOG_PX : hx > 0.8 ? BANK_JOG_PX : 0;
+        } else {
+          const x_phase = Math.floor(hash_pixel(0, region_y, 97) * 48);
+          const hy = hash_pixel(x_slabs[x + x_phase], region_y, 83);
+          dy = hy < 0.2 ? -BANK_JOG_PX : hy > 0.8 ? BANK_JOG_PX : 0;
+        }
+      }
+      const col = Math.floor((x + dx) / TILE_SIZE);
+      const row = Math.floor((y + dy) / tile_h);
+      water_mask[row_off + x] = is_water_tile(map, col, row) ? 1 : 0;
+    }
+  }
+  return water_mask;
 }
 
 function cleanup_isolated_pixels(biome_buf, width, height) {
@@ -141,7 +295,13 @@ function cleanup_isolated_pixels(biome_buf, width, height) {
       const idx = row_off + x;
       const cur = biome_buf[idx];
       const n = biome_buf[idx - width];
-      if (n !== cur && n === biome_buf[idx + width] && n === biome_buf[idx - 1] && n === biome_buf[idx + 1]) {
+      if (
+        n !== cur &&
+        Boolean(BIOME_LIST[n].is_water) === Boolean(BIOME_LIST[cur].is_water) &&
+        n === biome_buf[idx + width] &&
+        n === biome_buf[idx - 1] &&
+        n === biome_buf[idx + 1]
+      ) {
         biome_buf[idx] = n;
       }
     }
@@ -151,6 +311,7 @@ function cleanup_isolated_pixels(biome_buf, width, height) {
 export function build_biome_buffer(map, tile_h) {
   const width = map.cols * TILE_SIZE;
   const height = map.rows * tile_h;
+  const water_mask = build_water_mask(map, width, height, tile_h);
   const biome_buf = new Uint8Array(width * height);
   const second_buf = new Uint8Array(width * height);
   const margin_buf = new Float32Array(width * height);
@@ -158,8 +319,14 @@ export function build_biome_buffer(map, tile_h) {
 
   for (let y = 0; y < height; y += 1) {
     const qy = snap_px(y);
+    const tile_r = Math.floor(y / tile_h);
+    const row_off = y * width;
     for (let x = 0; x < width; x += 1) {
+      const idx = row_off + x;
       const qx = snap_px(x);
+      const tile_c = Math.floor(x / TILE_SIZE);
+      const is_water_px = water_mask[idx] === 1;
+
       const wx = snap_px(x + Math.round(value_noise_2d(qx * WARP_FREQ, qy * WARP_FREQ, 11) * WARP_AMP));
       const wy = snap_px(y + Math.round(value_noise_2d(qx * WARP_FREQ + 137.5, qy * WARP_FREQ + 291.3, 13) * WARP_AMP));
 
@@ -173,10 +340,42 @@ export function build_biome_buffer(map, tile_h) {
       const sy = fy * fy * (3 - 2 * fy);
 
       weights.fill(0);
-      weights[sample_tile_biome(map, x0, y0)] += (1 - sx) * (1 - sy);
-      weights[sample_tile_biome(map, x0 + 1, y0)] += sx * (1 - sy);
-      weights[sample_tile_biome(map, x0, y0 + 1)] += (1 - sx) * sy;
-      weights[sample_tile_biome(map, x0 + 1, y0 + 1)] += sx * sy;
+      let total_w = 0;
+      const corners = [
+        [x0, y0, (1 - sx) * (1 - sy)],
+        [x0 + 1, y0, sx * (1 - sy)],
+        [x0, y0 + 1, (1 - sx) * sy],
+        [x0 + 1, y0 + 1, sx * sy],
+      ];
+      if (is_water_px) {
+        for (const [cx, cy, w] of corners) {
+          const water_id = sample_tile_water(map, cx, cy);
+          if (water_id !== -1) {
+            weights[water_id] += w;
+            total_w += w;
+          }
+        }
+      } else {
+        for (const [cx, cy, w] of corners) {
+          const land_id = sample_tile_biome(map, cx, cy);
+          if (land_id !== -1) {
+            weights[land_id] += w;
+            total_w += w;
+          }
+        }
+      }
+
+      if (total_w === 0) {
+        const fallback_id = is_water_px
+          ? sample_tile_water(map, tile_c, tile_r) !== -1
+            ? sample_tile_water(map, tile_c, tile_r)
+            : BIOMES.water_shallow.id
+          : find_nearest_land_biome(map, tile_c, tile_r);
+        biome_buf[idx] = fallback_id;
+        second_buf[idx] = fallback_id;
+        margin_buf[idx] = 1;
+        continue;
+      }
 
       let best_id = 0;
       let best_w = -1;
@@ -194,15 +393,14 @@ export function build_biome_buffer(map, tile_h) {
         }
       }
 
-      const idx = y * width + x;
       biome_buf[idx] = best_id;
       second_buf[idx] = sec_id;
-      margin_buf[idx] = best_w - Math.max(0, sec_w);
+      margin_buf[idx] = (best_w - Math.max(0, sec_w)) / total_w;
     }
   }
 
   cleanup_isolated_pixels(biome_buf, width, height);
-  return { biome_buf, second_buf, margin_buf };
+  return { biome_buf, second_buf, margin_buf, water_mask };
 }
 
 function write_pixel(data, idx, rgb) {
@@ -249,7 +447,12 @@ function render_base_weave_and_seams(data, buffers, width, height) {
       const margin = margin_buf[idx];
 
       // Ordered 2x2 checkerboard dither along soft biome seams
-      if (margin < SOFT_DITHER_MARGIN && BIOME_LIST[id].border_style !== "crisp" && BIOME_LIST[sec_id].border_style !== "crisp") {
+      if (
+        margin < SOFT_DITHER_MARGIN &&
+        BIOME_LIST[id].border_style !== "crisp" &&
+        BIOME_LIST[sec_id].border_style !== "crisp" &&
+        Boolean(BIOME_LIST[id].is_water) === Boolean(BIOME_LIST[sec_id].is_water)
+      ) {
         if ((((x >> 1) + (y >> 1)) & 1) === 0) {
           id = sec_id;
         }
@@ -286,6 +489,75 @@ function render_base_weave_and_seams(data, buffers, width, height) {
   }
 }
 
+function is_water_pixel(water_mask, width, height, x, y) {
+  const cx = Math.min(Math.max(x, 0), width - 1);
+  const cy = Math.min(Math.max(y, 0), height - 1);
+  return water_mask[cy * width + cx] === 1;
+}
+
+function land_distance(mask_grid, x, y, step_x, step_y, max_dist) {
+  const { water_mask, width, height } = mask_grid;
+  for (let d = 1; d <= max_dist; d += 1) {
+    if (!is_water_pixel(water_mask, width, height, x + step_x * d, y + step_y * d)) {
+      return d;
+    }
+  }
+  return 0;
+}
+
+function render_water_banks(data, buffers, width, height) {
+  const { biome_buf, water_mask } = buffers;
+  const mask_grid = { water_mask, width, height };
+  for (let y = 0; y < height; y += 1) {
+    const row_off = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const idx = row_off + x;
+      if (water_mask[idx] !== 1) continue;
+
+      const water_shadow = PALETTE_RGB[biome_buf[idx]][0];
+      let wall_color = null;
+      let shadow_color = null;
+
+      const dn = land_distance(mask_grid, x, y, 0, -1, 8);
+      if (dn === 1) wall_color = BANK_WALL_LIP_RGB;
+      else if (dn >= 2 && dn <= 4) wall_color = BANK_WALL_RGB;
+      else if (dn === 5) wall_color = BANK_WALL_DARK_RGB;
+      else if (dn >= 6) shadow_color = water_shadow;
+
+      const ds = land_distance(mask_grid, x, y, 0, 1, 4);
+      if (ds >= 1 && ds <= 3) wall_color = wall_color ?? BANK_WALL_RGB;
+      else if (ds === 4) wall_color = wall_color ?? BANK_WALL_LIP_RGB;
+
+      const dw = land_distance(mask_grid, x, y, -1, 0, 7);
+      if (dw >= 1 && dw <= 4) wall_color = wall_color ?? BANK_WALL_RGB;
+      else if (dw === 5) wall_color = wall_color ?? BANK_WALL_DARK_RGB;
+      else if (dw >= 6) shadow_color = shadow_color ?? water_shadow;
+
+      const de = land_distance(mask_grid, x, y, 1, 0, 7);
+      if (de >= 1 && de <= 4) wall_color = wall_color ?? BANK_WALL_RGB;
+      else if (de === 5) wall_color = wall_color ?? BANK_WALL_DARK_RGB;
+      else if (de >= 6) shadow_color = shadow_color ?? water_shadow;
+
+      // 8-neighbor diagonal mitering so inner/outer corners join solidly
+      for (const sx of [-1, 1]) {
+        const dn_diag = land_distance(mask_grid, x, y, sx, -1, 5);
+        if (dn_diag === 1) wall_color = wall_color ?? BANK_WALL_LIP_RGB;
+        else if (dn_diag >= 2 && dn_diag <= 4) wall_color = wall_color ?? BANK_WALL_RGB;
+        else if (dn_diag === 5) wall_color = wall_color ?? BANK_WALL_DARK_RGB;
+
+        const ds_diag = land_distance(mask_grid, x, y, sx, 1, 4);
+        if (ds_diag >= 1 && ds_diag <= 3) wall_color = wall_color ?? BANK_WALL_RGB;
+        else if (ds_diag === 4) wall_color = wall_color ?? BANK_WALL_LIP_RGB;
+      }
+
+      const final_color = wall_color ?? shadow_color;
+      if (final_color) {
+        write_pixel(data, idx, final_color);
+      }
+    }
+  }
+}
+
 function stamp_seam_patches(data, buffers, width, height) {
   const { biome_buf, second_buf, margin_buf } = buffers;
   const patch_w = 12;
@@ -301,6 +573,7 @@ function stamp_seam_patches(data, buffers, width, height) {
       const id = biome_buf[idx];
       const sec_id = second_buf[idx];
       if (margin_buf[idx] >= SEAM_PATCH_MARGIN || id === sec_id) continue;
+      if (BIOME_LIST[id].is_water || BIOME_LIST[sec_id].is_water) continue;
       if (BIOME_LIST[id].border_style === "crisp" || BIOME_LIST[sec_id].border_style === "crisp") continue;
 
       const mask = SEAM_PATCHES[Math.floor(hash_pixel(cx, cy, 59) * SEAM_PATCHES.length)];
@@ -314,7 +587,7 @@ function stamp_seam_patches(data, buffers, width, height) {
           const tx = px + sx;
           if (tx < 0 || tx >= width) continue;
           const target_idx = ty * width + tx;
-          if (BIOME_LIST[biome_buf[target_idx]].border_style !== "crisp") {
+          if (!BIOME_LIST[biome_buf[target_idx]].is_water && BIOME_LIST[biome_buf[target_idx]].border_style !== "crisp") {
             write_pixel(data, target_idx, rgb);
           }
         }
@@ -341,6 +614,7 @@ function blit_stamp(data, biome_buf, dims, stamp_info) {
       if (tx < 0 || tx >= width) continue;
       const idx = ty * width + tx;
       const target = BIOME_LIST[biome_buf[idx]];
+      if (target.is_water) continue;
       if (target.id !== id && target.border_style === "crisp" && sy > 1) continue;
       if (target.id !== id && target.priority > biome.priority && biome.border_style === "crisp") continue;
 
@@ -368,6 +642,7 @@ function stamp_noise_driven_clusters(data, buffers, width, height) {
       const idx = py * width + px;
       const id = biome_buf[idx];
       const biome = BIOME_LIST[id];
+      if (biome.is_water) continue;
       const margin = margin_buf[idx];
       const macro = fbm2(px * MACRO_FREQ, py * MACRO_FREQ, 7);
 
@@ -392,7 +667,7 @@ function stamp_noise_driven_clusters(data, buffers, width, height) {
   }
 }
 
-export function get_ground_canvas(map) {
+export function get_ground_surface(map) {
   const cached = ground_cache.get(map.id);
   if (cached) return cached;
 
@@ -408,12 +683,27 @@ export function get_ground_canvas(map) {
   const buffers = build_biome_buffer(map, tile_h);
 
   render_base_weave_and_seams(image_data.data, buffers, width, height);
+  render_water_banks(image_data.data, buffers, width, height);
   stamp_seam_patches(image_data.data, buffers, width, height);
   stamp_noise_driven_clusters(image_data.data, buffers, width, height);
 
   context.putImageData(image_data, 0, 0);
-  ground_cache.set(map.id, canvas);
-  return canvas;
+  const surface = {
+    canvas,
+    biome_buf: buffers.biome_buf,
+    second_buf: buffers.second_buf,
+    margin_buf: buffers.margin_buf,
+    water_mask: buffers.water_mask,
+    width,
+    height,
+    tile_h,
+  };
+  ground_cache.set(map.id, surface);
+  return surface;
+}
+
+export function get_ground_canvas(map) {
+  return get_ground_surface(map).canvas;
 }
 
 export function clear_ground_cache() {
