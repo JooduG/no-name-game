@@ -1,6 +1,6 @@
-import { TILE } from "./maps.js";
+import { get_water_flow, TILE } from "./maps.js";
 import { BIOME_LIST, get_ground_surface, hash_pixel, is_water_tile } from "./tile_maker.js";
-import { draw_water_overlay } from "./water_overlay.js";
+import { draw_water_overlay, WATER_ANIM_FPS } from "./water_overlay.js";
 import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 
 export { draw_water_overlay };
@@ -9,8 +9,8 @@ export { draw_water_overlay };
 export const GRASS_SWAY_FPS = 2;
 
 // Color-by-numbers sweeping grass tuft silhouettes:
-// '.' = empty, 'd' = deep root/core (darkened palette[0]), '1' = underside (palette[0]),
-// '2' = lit blade body (palette[3]), '3' = sunlit tip (brightened palette[3]), 's' = ground shadow.
+// '.' = empty, 'd' = deep root/core, '1' = blade underside,
+// '2' = lit blade body, '3' = sunlit tip, 's' = grounded contact shadow.
 const GRASS_TUFT_VARIANTS = [
   // Variant 0: Tall 3-blade sweeping tuft with shaded undersides
   [
@@ -47,6 +47,158 @@ const GRASS_TUFT_VARIANTS = [
 const TUFT_SHADOW_FILL = "rgba(0, 0, 0, 0.30)";
 const shade_cache = new Map();
 
+// Stepping stone pixel palette:
+// '.' = empty, 'o' = hard wet-stone outline, 'd' = dark waterline/crevice,
+// 's' = 3/4 vertical side wall, 'c' = top crack/pockmark, 't' = matte stone top,
+// 'l' = weathered top bevel, 'm' = subtle damp moss fleck, 'w' = crisp underwater shadow.
+const STONE_PALETTE = {
+  o: "#232a31",
+  d: "#353e47",
+  s: "#4f5761",
+  c: "#656c75",
+  t: "#80868e",
+  l: "#9ca2aa",
+  m: "#3f663a",
+  w: "rgba(0, 0, 0, 0.28)",
+};
+
+const STONE_FOAM_FILL = "rgba(255, 255, 255, 0.30)";
+
+const STEPPING_STONE_VARIANTS = [
+  // Variant 0: Wide faceted river slab (36x22)
+  [
+    "........oooooooooooo................",
+    ".....ooollllllltttttooo.............",
+    "....ollltttttttlttttttttoo..........",
+    "...olttttctttttlltttttttttoo........",
+    "..olttttttctttttttttctttttttto......",
+    ".oltttttttcttttttttctttttttttto.....",
+    ".olttttttttttttttttctttttttltto.....",
+    ".otttttttttctttttttttttttttlttto....",
+    "oottttttttcttttttttttttttttlltto....",
+    "otttttttttttttttttttcttttttttttto...",
+    "otttttttttllttttttttctttttttttttto..",
+    "ootttttttlllltttttttttttttllttttoo..",
+    ".ossttttttttttttttttttttttlltttsso..",
+    ".ossstttllttttttttttttttttttsssdso..",
+    "..osssssssstttttttllllttssssssddo...",
+    "..odsssssssssssssssssssssssssddoo...",
+    "...oddsssmssssdssssssssssddssddo....",
+    "....odddmmsssdddssssssdddddddoo.....",
+    ".....oooodddddddddddddddddoooo......",
+    ".......wwooooooooooooooooooww.......",
+    "........wwwwwwwwwwwwwwwwwwww........",
+    "..........wwwwwwwwwwwwwwww..........",
+  ],
+  // Variant 1: Angular notched stone (34x21)
+  [
+    "......oooooooooooo................",
+    "....oollllltttttttoo..............",
+    "...ollltttttttttttttooo...........",
+    "..olttttttcttttttttttttooo........",
+    ".oltttttttcttttttttttttttoo.......",
+    ".olttttttttctttttttttcttttoo......",
+    ".ottttttttttttttttttctttttto......",
+    ".ottttttttttttttttttctttltto......",
+    ".ottttttttlltttttttttttllttto.....",
+    ".otttttttllltttttttttttttttto.....",
+    ".ootttttttttttttttttcttttttto.....",
+    "..osstttttttttttttttcttttssso.....",
+    "..ossssttttllttttttttttssssdo.....",
+    "..odsssssssttttttllttsssssddo.....",
+    "...odssssssssssssssssssssddoo.....",
+    "...oddssssssdssssssssmsssddo......",
+    "....odddsssdddssssssmmdddoo.......",
+    ".....oooodddddddddddddoooo........",
+    ".......wwoooooooooooooww..........",
+    "........wwwwwwwwwwwwwww...........",
+    "..........wwwwwwwwwww.............",
+  ],
+  // Variant 2: Broad low stepping stone (38x20)
+  [
+    "..........oooooooooooooo..............",
+    ".......ooollllltttttttttoo............",
+    ".....oolltttttttllttttttttoo..........",
+    "...oolttttttctttttttttttttttoo........",
+    "..olttttttttctttttttttcttttttto.......",
+    ".oltttttttttttttttttttctttttttto......",
+    ".otttttttttttttttttttttttttllttto.....",
+    "oottttttttcttttttttttttttttlllttto....",
+    "ottttttttctttttttllttttttttttttttto...",
+    "otttttttttttttttllllttttttttttttttto..",
+    "oossttttttttttttttttttttttttttttssso..",
+    ".ossssttttttttttttttttttllttttssssdo..",
+    "..osssssssttttttttllttttttttsssssddo..",
+    "...odsssssssssssssssssssssssssssddoo..",
+    "....oddsssssdssssssssssssdssssssddo...",
+    ".....odddssdddssssssssssdddssssddo....",
+    "......oooodddddddddddddddddddddoo.....",
+    "........wwoooooooooooooooooooooww.....",
+    ".........wwwwwwwwwwwwwwwwwwwwwww......",
+    "...........wwwwwwwwwwwwwwwwwww........",
+  ],
+  // Variant 3: Chunky compact river rock (32x22)
+  [
+    "..........oooooooooo............",
+    ".......ooollllltttttoo..........",
+    ".....oolltttttttttttttoo........",
+    "....olttttttcttttttttttto.......",
+    "...oltttttttctttttttttttto......",
+    "..olttttttttttttttcttttttto.....",
+    ".oltttttttttttttttcttttltto.....",
+    ".otttttttttctttttttttttlttto....",
+    ".ottttttttctttttttttttttttto....",
+    "ootttttttttttllttttttttttttto...",
+    "otttttttttttlllttttttttttttto...",
+    "ootttttttttttttttttttttttttoo...",
+    ".ossttttttttttttttttttttttso....",
+    ".osssstttlltttttttttttttssdo....",
+    ".odsssssssttttttllttttsssddo....",
+    "..odssssssssssssssssssssddo.....",
+    "..oddsssmssssdssssssssssddo.....",
+    "...odddmmsssdddssssssdddoo......",
+    "....ooooddddddddddddddooo.......",
+    "......wwooooooooooooooww........",
+    ".......wwwwwwwwwwwwwwww.........",
+    ".........wwwwwwwwwwww...........",
+  ],
+];
+
+// Embedded threshold slabs that bridge dry-land bank curbs automatically.
+const LANDING_SLAB_SIDE = [
+  "....oooooooooo......",
+  "..oollllltttttoo....",
+  ".olttttttttttttto...",
+  "olttttttctttttttto..",
+  "otttttttcttttttttto.",
+  "otttttttttttlltttto.",
+  "otttttttttttlltttto.",
+  "otttttcttttttttttto.",
+  ".ottttcttttttttttoo.",
+  ".ossttttttttttttso..",
+  "..ossssssstttsssdo..",
+  "...odssssssssssddo..",
+  "....oodddddddddoo...",
+  "......wwooooooww....",
+  ".......wwwwwwww.....",
+];
+
+const LANDING_SLAB_HORIZ = [
+  ".....oooooooooooooo.....",
+  "...oollllltttttttttoo...",
+  "..olttttttctttttttttto..",
+  ".oltttttttcttttttltttto.",
+  "ottttttttttttttttlltttto",
+  "otttttttllttttttttttttto",
+  ".ossttttttttttttttttssso",
+  ".osssssttttttttttsssssdo",
+  "..odsssssssssssssssssddo",
+  "...oddssssdsssssssssddo.",
+  "....ooooddddddddddddoo..",
+  "......wwoooooooooooww...",
+  ".......wwwwwwwwwwwww....",
+];
+
 function shade_hex(hex, factor, lift = 0) {
   const key = `${hex}_${factor}_${lift}`;
   const cached = shade_cache.get(key);
@@ -67,19 +219,23 @@ function sample_surface_biome(surface, wx, wy) {
   return BIOME_LIST[surface.biome_buf[sy * surface.width + sx]];
 }
 
-function draw_grass_tuft(context, bx, by, biome, seed, world_time) {
+function can_host_foliage(biome) {
+  if (!biome) return false;
+  if (typeof biome.supports_foliage === "boolean") return biome.supports_foliage;
+  return !biome.isLiquid && biome.border_style !== "crisp";
+}
+
+function draw_grass_tuft(context, tuft) {
+  const { bx, by, biome, seed, world_time } = tuft;
   const variant_idx = Math.floor(hash_pixel(seed, 1, 311) * GRASS_TUFT_VARIANTS.length);
   const sprite = GRASS_TUFT_VARIANTS[variant_idx];
   const flip_x = hash_pixel(seed, 2, 313) < 0.5;
   const rows = sprite.length;
   const cols = sprite[0].length;
 
-  const anchor_x = Math.floor(cols / 2);
-  const anchor_y = rows - 2;
-  const base_x = Math.round(bx) - anchor_x;
-  const base_y = Math.round(by) - anchor_y;
+  const base_x = Math.round(bx) - Math.floor(cols / 2);
+  const base_y = Math.round(by) - (rows - 2);
 
-  // Subtle stepped 1px breeze on upper blade tips only (roots remain planted)
   let tip_dx = 0;
   if (GRASS_SWAY_FPS > 0) {
     const tick = Math.floor(world_time * GRASS_SWAY_FPS);
@@ -88,10 +244,13 @@ function draw_grass_tuft(context, bx, by, biome, seed, world_time) {
   }
   const sway_cutoff_row = Math.floor(rows * 0.45);
 
-  const deep_color = shade_hex(biome.palette[0], 0.68);
-  const shadow_color = biome.palette[0];
-  const body_color = biome.palette[3];
-  const tip_color = shade_hex(biome.palette[3], 1.14, 8);
+  const colors = {
+    s: TUFT_SHADOW_FILL,
+    d: shade_hex(biome.palette[0], 0.68),
+    1: biome.palette[0],
+    2: biome.palette[3],
+    3: shade_hex(biome.palette[3], 1.14, 8),
+  };
 
   for (let sy = 0; sy < rows; sy += 1) {
     const row = sprite[sy];
@@ -100,53 +259,111 @@ function draw_grass_tuft(context, bx, by, biome, seed, world_time) {
 
     for (let sx = 0; sx < cols; sx += 1) {
       const ch = row[flip_x ? cols - 1 - sx : sx];
-      if (ch === ".") continue;
-
-      if (ch === "s") {
-        context.fillStyle = TUFT_SHADOW_FILL;
-      } else if (ch === "d") {
-        context.fillStyle = deep_color;
-      } else if (ch === "1") {
-        context.fillStyle = shadow_color;
-      } else if (ch === "2") {
-        context.fillStyle = body_color;
-      } else {
-        context.fillStyle = tip_color;
-      }
-
+      const fill = colors[ch];
+      if (!fill) continue;
+      context.fillStyle = fill;
       context.fillRect(base_x + sx + row_dx, py, 1, 1);
     }
   }
 }
 
-function draw_grounded_stepping_stone(context, cell, world_time) {
+function draw_stone_matrix(context, sprite, opts) {
+  const { cx, cy, flip_x, upstream_foam = null } = opts;
+  const rows = sprite.length;
+  const cols = sprite[0].length;
+  const base_x = Math.round(cx - cols / 2);
+  const base_y = Math.round(cy - rows / 2);
+
+  for (let sy = 0; sy < rows; sy += 1) {
+    const row = sprite[sy];
+    const py = base_y + sy;
+    for (let sx = 0; sx < cols; sx += 1) {
+      const src_x = flip_x ? cols - 1 - sx : sx;
+      const ch = row[src_x];
+      const color = STONE_PALETTE[ch];
+      if (!color) continue;
+
+      context.fillStyle = color;
+      context.fillRect(base_x + sx, py, 1, 1);
+
+      // Crisp 4 FPS upstream foam chop strictly against exposed north rim
+      if (upstream_foam && ch === "o" && py > 0) {
+        const above = sy === 0 ? "." : sprite[sy - 1][src_x];
+        if (above === "." && (sx + upstream_foam.tick + upstream_foam.phase) % 7 <= 1) {
+          context.fillStyle = STONE_FOAM_FILL;
+          context.fillRect(base_x + sx, py - 1, 1, 1);
+        }
+      }
+    }
+  }
+}
+
+function draw_shore_landings(context, cell, shores, jitter) {
   const { c: col, r: row, tx, ty, tile_h } = cell;
   const cx = tx + TILE_SIZE / 2;
   const cy = ty + tile_h / 2;
-  const pulse = (Math.sin(world_time * 3 + col * 1.4 + row * 0.9) * 0.5 + 0.5) * 3;
 
-  context.save();
-  context.strokeStyle = "rgba(220, 245, 255, 0.42)";
-  context.lineWidth = 1.5;
-  context.beginPath();
-  context.ellipse(cx, cy + 2, 22 + pulse, 13 + pulse * 0.6, 0, 0, Math.PI * 2);
-  context.stroke();
-  context.restore();
+  if (shores.west) {
+    draw_stone_matrix(context, LANDING_SLAB_SIDE, { cx: tx + 2, cy: cy + Math.round(jitter.jy * 0.5), flip_x: false });
+  }
+  if (shores.east) {
+    draw_stone_matrix(context, LANDING_SLAB_SIDE, { cx: tx + TILE_SIZE - 2, cy: cy + Math.round(jitter.jy * 0.5), flip_x: true });
+  }
+  if (shores.north) {
+    draw_stone_matrix(context, LANDING_SLAB_HORIZ, {
+      cx: cx + Math.round(jitter.jx * 0.5),
+      cy: ty + 3,
+      flip_x: hash_pixel(col, row, 421) < 0.5,
+    });
+  }
+  if (shores.south) {
+    draw_stone_matrix(context, LANDING_SLAB_HORIZ, {
+      cx: cx + Math.round(jitter.jx * 0.5),
+      cy: ty + tile_h - 2,
+      flip_x: hash_pixel(col, row, 431) < 0.5,
+    });
+  }
+}
 
-  context.fillStyle = "#2b3842";
-  context.beginPath();
-  context.ellipse(cx, cy + 4, 19, 11, 0, 0, Math.PI * 2);
-  context.fill();
+function draw_grounded_stepping_stone(context, map, cell, world_time) {
+  const { c: col, r: row, tx, ty, tile_h } = cell;
+  const cx = tx + TILE_SIZE / 2;
+  const cy = ty + tile_h / 2;
 
-  context.fillStyle = "#7c8085";
-  context.beginPath();
-  context.ellipse(cx, cy, 18, 10, 0, 0, Math.PI * 2);
-  context.fill();
+  const shores = {
+    west: col > 0 && !is_water_tile(map, col - 1, row),
+    east: col < map.cols - 1 && !is_water_tile(map, col + 1, row),
+    north: row > 0 && !is_water_tile(map, col, row - 1),
+    south: row < map.rows - 1 && !is_water_tile(map, col, row + 1),
+  };
 
-  context.fillStyle = "#a3a7ad";
-  context.beginPath();
-  context.ellipse(cx - 4, cy - 3, 9, 4, -0.2, 0, Math.PI * 2);
-  context.fill();
+  let jx = Math.round((hash_pixel(col, row, 401) - 0.5) * 8);
+  let jy = Math.round((hash_pixel(col, row, 409) - 0.5) * 8);
+  draw_shore_landings(context, cell, shores, { jx, jy });
+
+  // Bias shore-adjacent stepping stones slightly toward dry land for a natural step-off
+  if (shores.west && !shores.east) jx = -7;
+  else if (shores.east && !shores.west) jx = 7;
+  if (shores.north && !shores.south) jy = -5;
+  else if (shores.south && !shores.north) jy = 5;
+
+  const variant_idx = Math.floor(hash_pixel(col, row, 439) * STEPPING_STONE_VARIANTS.length);
+  const flip_x = hash_pixel(col, row, 443) < 0.5;
+  const flow = get_water_flow(map, col, row);
+  const upstream_foam =
+    flow.flowY > 0
+      ? {
+          tick: Math.floor(world_time * WATER_ANIM_FPS),
+          phase: Math.floor(hash_pixel(col, row, 449) * 7),
+        }
+      : null;
+
+  draw_stone_matrix(context, STEPPING_STONE_VARIANTS[variant_idx], {
+    cx: cx + jx,
+    cy: cy + jy,
+    flip_x,
+    upstream_foam,
+  });
 }
 
 function draw_wooden_bridge_tile(context, map, cell) {
@@ -206,7 +423,7 @@ function draw_tile_cell(context, map, cell, world_sprites, world_time) {
   } else if (t === TILE.BRIDGE) {
     draw_wooden_bridge_tile(context, map, cell);
   } else if (t === TILE.STEPPING_STONE) {
-    draw_grounded_stepping_stone(context, cell, world_time);
+    draw_grounded_stepping_stone(context, map, cell, world_time);
   } else if (t === TILE.WOOD_FLOOR) {
     context.drawImage(world_sprites.wood_floor, tx, ty, TILE_SIZE, tile_h);
   } else if (t === TILE.WALL) {
@@ -214,7 +431,9 @@ function draw_tile_cell(context, map, cell, world_sprites, world_time) {
   }
 }
 
-function draw_home_ambient(context, map, surface, tile_h, world_time, player) {
+function draw_home_ambient(context, map, surface, state) {
+  const { tile_h, world_time, player } = state;
+
   for (let r = 2; r < map.rows - 1; r += 1) {
     for (let c = 1; c < map.cols - 2; c += 1) {
       const t = map.grid[r][c];
@@ -225,7 +444,7 @@ function draw_home_ambient(context, map, surface, tile_h, world_time, player) {
         const fx = c * TILE_SIZE + 14 + ((hash * 7) % 30);
         const fy = r * tile_h + 10 + ((hash * 11) % 24);
         const biome = sample_surface_biome(surface, fx + 1, fy + 3);
-        if (!biome?.supports_foliage) continue;
+        if (!can_host_foliage(biome)) continue;
 
         context.fillStyle = biome.palette[0];
         context.fillRect(fx, fy + 3, 3, 1);
@@ -238,9 +457,9 @@ function draw_home_ambient(context, map, surface, tile_h, world_time, player) {
         const by = r * tile_h + 12 + Math.floor(hash_pixel(c, r, 223) * (tile_h - 18));
         const biome = sample_surface_biome(surface, bx, by);
         const biome_above = sample_surface_biome(surface, bx, by - 2);
-        if (!biome?.supports_foliage || !biome_above?.supports_foliage) continue;
+        if (!can_host_foliage(biome) || !can_host_foliage(biome_above)) continue;
 
-        draw_grass_tuft(context, bx, by, biome, r * 31 + c * 17, world_time);
+        draw_grass_tuft(context, { bx, by, biome, seed: r * 31 + c * 17, world_time });
       }
     }
   }
@@ -331,7 +550,7 @@ export function draw_tile_map(context, map, world_sprites, world_time, player, c
   }
 
   if (map.id === "home" && surface) {
-    draw_home_ambient(context, map, surface, tile_h, world_time, player);
+    draw_home_ambient(context, map, surface, { tile_h, world_time, player });
   } else if (map.id === "mill_interior") {
     draw_interior_details(context, tile_h);
   }
