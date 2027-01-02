@@ -1,5 +1,7 @@
+import { hash_pixel, is_water_tile } from "./biome_field.js";
+import { BIOME_LIST, BIOMES } from "./biomes.js";
 import { get_water_flow, TILE } from "./maps.js";
-import { BIOME_LIST, BIOMES, get_ground_surface, hash_pixel, is_water_tile } from "./tile_maker.js";
+import { get_ground_surface } from "./tile_maker.js";
 import { draw_water_overlay, WATER_ANIM_FPS } from "./water_overlay.js";
 import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 

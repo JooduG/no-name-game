@@ -1,5 +1,6 @@
+import { hash_pixel } from "./biome_field.js";
+import { BIOME_LIST } from "./biomes.js";
 import { get_water_flow, TILE } from "./maps.js";
-import { BIOME_LIST, hash_pixel } from "./tile_maker.js";
 import { TILE_SIZE } from "./world.js";
 
 export const WATER_ANIM_FPS = 4;

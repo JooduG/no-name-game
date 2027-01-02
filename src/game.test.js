@@ -36,8 +36,9 @@ import {
   update_game_state,
 } from "./game.js";
 import { is_muted, set_muted, toggle_mute } from "./sound.js";
+import { build_biome_buffer, is_water_tile, value_noise_2d } from "./world/biome_field.js";
+import { BIOMES, BIOME_LIST } from "./world/biomes.js";
 import { get_water_flow, HOME_MAP, STILL_FLOW, TILE } from "./world/maps.js";
-import { BIOMES, BIOME_LIST, build_biome_buffer, is_water_tile, value_noise_2d } from "./world/tile_maker.js";
 import { extract_water_overlay_data } from "./world/water_overlay.js";
 import {
   CAMERA_ZOOM,
