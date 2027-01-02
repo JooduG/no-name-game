@@ -138,7 +138,7 @@ export function update_aim(state, world_x, world_y) {
   }
 }
 
-export function reset_attack_state(state, charge_ability, reset_hit_targets = false) {
+function reset_attack_state(state, charge_ability, reset_hit_targets = false) {
   state.swing.phase = "idle";
   state.swing.elapsed = 0;
   state.swing.has_hit = false;

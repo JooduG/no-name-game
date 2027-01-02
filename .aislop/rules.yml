@@ -1,31 +1,58 @@
-# Architecture rules (BYO) — template
-# Copy to `.aislop/rules.yml` and replace with your project's own layer boundaries.
-# Multi-rank layered rules below are an EXAMPLE, not universal law.
+# Architecture import boundaries enforced by `aislop ci`.
+# Minimal set: combat and entity definitions never import rendering or sound;
+# combat never imports entities; rendering never imports or mutates game state.
 
-rules: []
+rules:
+  - name: combat-no-entities
+    type: forbid_import_from_path
+    from: "src/combat.js"
+    forbid: "src/entities/**"
+    severity: error
 
-  # Example: zero-dependency leaf config cannot import higher layers
-  # - name: config-no-utils
-  #   type: forbid_import_from_path
-  #   from: "src/config.js"
-  #   forbid: "src/utils/**"
-  #   severity: error
+  - name: combat-no-render
+    type: forbid_import_from_path
+    from: "src/combat.js"
+    forbid: "src/render*.js"
+    severity: error
 
-  # Example: domain/core layer cannot import UI
-  # - name: core-no-ui
-  #   type: forbid_import_from_path
-  #   from: "src/core/**"
-  #   forbid: "src/ui/**"
-  #   severity: error
+  - name: combat-no-world-render
+    type: forbid_import_from_path
+    from: "src/combat.js"
+    forbid: "src/world/render_*.js"
+    severity: error
 
-  # Example: peer layers kept mutually isolated
-  # - name: data-no-media
-  #   type: forbid_import_from_path
-  #   from: "src/data/**"
-  #   forbid: "src/media/**"
-  #   severity: error
-  # - name: media-no-data
-  #   type: forbid_import_from_path
-  #   from: "src/media/**"
-  #   forbid: "src/data/**"
-  #   severity: error
+  - name: combat-no-sound
+    type: forbid_import_from_path
+    from: "src/combat.js"
+    forbid: "src/sound.js"
+    severity: error
+
+  - name: entities-no-render
+    type: forbid_import_from_path
+    from: "src/entities/**"
+    forbid: "src/render*.js"
+    severity: error
+
+  - name: entities-no-world-render
+    type: forbid_import_from_path
+    from: "src/entities/**"
+    forbid: "src/world/render_*.js"
+    severity: error
+
+  - name: entities-no-sound
+    type: forbid_import_from_path
+    from: "src/entities/**"
+    forbid: "src/sound.js"
+    severity: error
+
+  - name: render-no-game
+    type: forbid_import_from_path
+    from: "src/render*.js"
+    forbid: "src/game*.js"
+    severity: error
+
+  - name: world-render-no-game
+    type: forbid_import_from_path
+    from: "src/world/render_*.js"
+    forbid: "src/game*.js"
+    severity: error
