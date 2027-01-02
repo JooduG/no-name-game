@@ -1,7 +1,40 @@
-import { apply_hit, get_ability } from "../../combat.js";
+import { apply_hit, get_ability, type CombatTarget, type LungeAbility } from "../../combat.ts";
 import { get_map } from "../../world/maps.ts";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "../../world/world.ts";
-import { get_slime_max_hp, get_slime_speed_scale } from "./slime.js";
+import { get_slime_max_hp, get_slime_speed_scale, type SlimeDef, type SlimePhase } from "./slime.ts";
+
+interface SlimeAiState {
+  map_id: string | null;
+  slime_enabled: boolean;
+  events: Array<{ type: string }>;
+  player: CombatTarget & {
+    invuln_timer: number;
+    def: {
+      radius: { x: number; y: number };
+      hit_flash?: number;
+      hurt_duration?: number;
+    };
+  };
+  slime: CombatTarget & {
+    def: SlimeDef;
+    max_hp: number;
+    level: number;
+    facing: number;
+    is_facing_up: boolean;
+    hurt_timer: number;
+    phase: SlimePhase;
+    phase_elapsed: number;
+    hop_vx: number;
+    hop_vy: number;
+    hop_height: number;
+    lunge_vx: number;
+    lunge_vy: number;
+    lunge_aim_angle: number;
+    lunge_has_hit: boolean;
+    death_timer: number;
+    respawn_timer: number;
+  };
+}
 
 const PLAYER_INVULN_DURATION = 0.75;
 
@@ -12,7 +45,7 @@ const SAFE_CORNERS = [
   { x: ROOM_WORLD_WIDTH - 80, y: ROOM_WORLD_HEIGHT - 80 },
 ];
 
-function get_farthest_corner(player) {
+function get_farthest_corner(player: { x: number; y: number }): { x: number; y: number } {
   let best = SAFE_CORNERS[0];
   let best_dist = -1;
   for (const corner of SAFE_CORNERS) {
@@ -25,7 +58,7 @@ function get_farthest_corner(player) {
   return best;
 }
 
-export function on_slime_damaged(state, prev_hp) {
+export function on_slime_damaged(state: Pick<SlimeAiState, "slime_enabled" | "slime" | "events">, prev_hp: number): void {
   if (!state.slime_enabled) return;
   const slime = state.slime;
   if (prev_hp > 0 && slime.hp === 0) {
@@ -37,7 +70,7 @@ export function on_slime_damaged(state, prev_hp) {
   }
 }
 
-function advance_dead_slime(state, slime, player, delta) {
+function advance_dead_slime(state: SlimeAiState, slime: SlimeAiState["slime"], player: SlimeAiState["player"], delta: number): void {
   if (slime.death_timer > 0) {
     slime.death_timer = Math.max(0, slime.death_timer - delta);
   }
@@ -61,7 +94,13 @@ function advance_dead_slime(state, slime, player, delta) {
   state.events.push({ type: "dummy_respawn" });
 }
 
-function apply_slime_lunge_hit(state, slime, player, lunge, on_player_death) {
+function apply_slime_lunge_hit<T extends SlimeAiState>(
+  state: T,
+  slime: SlimeAiState["slime"],
+  player: SlimeAiState["player"],
+  lunge: LungeAbility,
+  on_player_death?: (state: T) => void,
+): boolean {
   slime.lunge_has_hit = true;
   apply_hit(player, lunge.damage);
   player.invuln_timer = PLAYER_INVULN_DURATION;
@@ -81,7 +120,7 @@ function apply_slime_lunge_hit(state, slime, player, lunge, on_player_death) {
   return false;
 }
 
-export function advance_slime(state, delta, on_player_death) {
+export function advance_slime<T extends SlimeAiState>(state: T, delta: number, on_player_death?: (state: T) => void): void {
   const { slime, player } = state;
   if (!slime || !state.slime_enabled) return;
   if (slime.flash_timer > 0) slime.flash_timer = Math.max(0, slime.flash_timer - delta);
@@ -93,7 +132,8 @@ export function advance_slime(state, delta, on_player_death) {
   }
 
   const hop = slime.def.hop;
-  const lunge = get_ability(slime.def, "basic_attack");
+  const lunge = get_ability(slime.def, "basic_attack") as LungeAbility | undefined;
+  if (!lunge) return;
   const speed_scale = get_slime_speed_scale(slime.level, slime.def);
   const dx = player.x - slime.x;
   const dy = player.y - slime.y;

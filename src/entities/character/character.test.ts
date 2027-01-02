@@ -3,11 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { start_swing, update_game_state } from "../../game.js";
 import { create_game_state, cycle_rig_tunic, set_rig_weapon, update_aim } from "../../game_state.js";
-import { DUMMY, MANNEQUIN, SLIME } from "../index.js";
-import { WEAPONS } from "../weapons/index.js";
-import { compute_rig_pose } from "./character.js";
+import { DUMMY, MANNEQUIN, SLIME } from "../index.ts";
+import { WEAPONS } from "../weapons/index.ts";
+import { compute_rig_pose } from "./character.ts";
 
-function advance_time(state, pressed_keys, seconds) {
+function advance_time(state: Parameters<typeof update_game_state>[0], pressed_keys: Set<string>, seconds: number) {
   let remaining = seconds;
   while (remaining > 0) {
     const step = Math.min(remaining, 0.01);
@@ -53,7 +53,7 @@ describe("mannequin paper doll rig", () => {
 
     const start_tunic = state.rig.tunic_index;
     expect(cycle_rig_tunic(state)).toBe(true);
-    expect(state.rig.tunic_index).toBe((start_tunic + 1) % MANNEQUIN.rig.tunic.variants.length);
+    expect(state.rig.tunic_index).toBe((start_tunic + 1) % (MANNEQUIN.rig.tunic?.variants.length ?? 1));
     expect(state.player.walk_time).toBe(0.27);
   });
 
@@ -114,6 +114,6 @@ describe("mannequin paper doll rig", () => {
     state.charge.release_elapsed = 0.25;
     const spin_pose = compute_rig_pose(state.player, state.swing, state.charge, WEAPONS.greatsword);
     expect(spin_pose.body_scale_x).toBe(1);
-    expect(spin_pose.parts.arm_front.angle + spin_pose.weapon.angle).toBeCloseTo(0.15, 4);
+    expect(spin_pose.parts.arm_front.angle + (spin_pose.weapon?.angle ?? 0)).toBeCloseTo(0.15, 4);
   });
 });

@@ -1,12 +1,12 @@
-import { get_active_window } from "../../combat.js";
-import { clamp, ease_in_out_quad, ease_out_cubic, ease_out_quad, lerp } from "../character/character.js";
+import { get_active_window, type SlashAbility, type SpinAbility } from "../../combat.ts";
+import { clamp, ease_in_out_quad, ease_out_cubic, ease_out_quad, lerp, type MutablePose, type WeaponPoseContext } from "../character/character.ts";
 import greatsword_url from "./greatsword.png";
 
 export const GREATSWORD = {
-  id: "greatsword",
+  id: "greatsword" as const,
   name: "Greatsword",
   sprite_url: greatsword_url,
-  attach_to: "arm_front",
+  attach_to: "arm_front" as const,
   grip: { x: 14, y: 32 },
   hand_offset: { x: 0, y: 13 },
   angle_offset: 0,
@@ -28,7 +28,7 @@ export const GREATSWORD = {
     windup: { duration: 0.15 },
     active: { duration: 0.15, move_speed_scale: 0.25 },
     recovery: { duration: 0.15 },
-  },
+  } satisfies SlashAbility,
   charge_attack: {
     id: "charge_attack",
     kind: "spin",
@@ -44,8 +44,8 @@ export const GREATSWORD = {
       telegraph_expand_scale: 1.15,
     },
     recovery: { duration: 0.15, move_speed_scale: 0.25 },
-  },
-  apply_pose(pose, { player, swing, charge, anim, feel, walk_phase, walk_blend, base_tilt }) {
+  } satisfies SpinAbility,
+  apply_pose(pose: MutablePose, { player, swing, charge, anim, feel, walk_phase, walk_blend, base_tilt }: WeaponPoseContext): void {
     const drag_sway = Math.cos(walk_phase - 0.5) * feel.arm_sway * walk_blend + (1 - walk_blend) * Math.sin(player.idle_time * anim.idle_bob_speed) * 0.03;
     const idle_arm_f = 0.3 + drag_sway;
     const idle_arm_b = 0.12 + drag_sway * 0.7;

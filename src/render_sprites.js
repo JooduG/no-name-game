@@ -1,4 +1,4 @@
-import { WEAPON_LIST } from "./entities/weapons/index.js";
+import { WEAPON_LIST } from "./entities/weapons/index.ts";
 import { WORLD_TILES } from "./world/world.ts";
 
 function load_image(url) {

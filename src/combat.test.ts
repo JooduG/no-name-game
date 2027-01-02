@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { get_ability_duration, get_active_window } from "./combat.js";
-import { DUMMY } from "./entities/index.js";
-import { WEAPONS } from "./entities/weapons/index.js";
+import { get_ability_duration, get_active_window } from "./combat.ts";
+import { DUMMY } from "./entities/index.ts";
+import { WEAPONS } from "./entities/weapons/index.ts";
 import { start_swing, update_game_state } from "./game.js";
 import { create_game_state, update_aim } from "./game_state.js";
 import { ROOM_WORLD_WIDTH } from "./world/world.ts";
@@ -11,7 +11,7 @@ const SWING_DURATION = get_ability_duration(BASIC_ATTACK);
 const { start: SWING_ACTIVE_START, end: SWING_ACTIVE_END } = get_active_window(BASIC_ATTACK);
 const SWING_ARC_DEGREES = BASIC_ATTACK.arc_degrees;
 
-function advance_time(state, pressed_keys, seconds) {
+function advance_time(state: Parameters<typeof update_game_state>[0], pressed_keys: Set<string>, seconds: number) {
   let remaining = seconds;
   while (remaining > 0) {
     const step = Math.min(remaining, 0.01);

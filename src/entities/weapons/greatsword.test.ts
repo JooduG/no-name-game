@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { release_attack_hold, start_attack_hold, start_swing, update_game_state } from "../../game.js";
 import { create_game_state, update_aim } from "../../game_state.js";
 import { ROOM_WORLD_WIDTH } from "../../world/world.ts";
-import { DUMMY } from "../index.js";
-import { WEAPONS } from "./index.js";
+import { DUMMY } from "../index.ts";
+import { WEAPONS } from "./index.ts";
 
 const CHARGE_ATTACK = WEAPONS.greatsword.charge_attack;
 const CHARGE_HOLD_THRESHOLD = CHARGE_ATTACK.hold_threshold;
@@ -17,7 +17,7 @@ const CHARGE_RECOVERY_DURATION = CHARGE_ATTACK.recovery.duration;
 const CHARGE_ACTIVE_MOVE_SPEED_SCALE = CHARGE_ATTACK.active.move_speed_scale;
 const CHARGE_RECOVERY_MOVE_SPEED_SCALE = CHARGE_ATTACK.recovery.move_speed_scale;
 
-function advance_time(state, pressed_keys, seconds) {
+function advance_time(state: Parameters<typeof update_game_state>[0], pressed_keys: Set<string>, seconds: number) {
   let remaining = seconds;
   while (remaining > 0) {
     const step = Math.min(remaining, 0.01);

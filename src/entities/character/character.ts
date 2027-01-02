@@ -6,7 +6,140 @@ import leg_front_url from "./leg_front.png";
 import torso_url from "./torso.png";
 import tunic_url from "./tunic.png";
 
-export const BASE_RIG = {
+export type RigPartId = "leg_back" | "arm_back" | "torso" | "leg_front" | "head" | "arm_front";
+
+export interface RigPartDef {
+  sprite: string;
+  pivot: { x: number; y: number };
+  attach: { x: number; y: number };
+  z_index: number;
+}
+
+export interface TunicVariant {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+export interface RigAnimationConfig {
+  idle_bob_speed: number;
+  idle_bob_amplitude: number;
+  idle_arm_sway: number;
+  hurt_recoil_angle: number;
+}
+
+export interface RigDef {
+  parts: Record<RigPartId, RigPartDef>;
+  tunic?: {
+    sprite: string;
+    attach_to: RigPartId;
+    variants: TunicVariant[];
+  };
+  animation: RigAnimationConfig;
+}
+
+export interface CharacterDef {
+  id: string;
+  name: string;
+  hp: number;
+  speed: number;
+  scale: number;
+  anchor: { x: number; y: number };
+  radius: { x: number; y: number };
+  walk_cycle_duration: number;
+  hit_flash: number;
+  hurt_duration: number;
+  sprites: Record<string, string>;
+  rig: RigDef;
+}
+
+export interface MutablePose {
+  pelvis_drop: number;
+  torso_offset_x: number;
+  torso_tilt: number;
+  arm_front_angle: number;
+  arm_back_angle: number;
+  arm_front_offset: { x: number; y: number };
+  arm_back_offset: { x: number; y: number };
+  weapon_angle: number;
+  body_scale_x: number;
+}
+
+export interface RigPlayerLike {
+  def: {
+    rig?: RigDef;
+    walk_cycle_duration?: number;
+  };
+  is_moving?: boolean;
+  walk_blend?: number;
+  walk_time: number;
+  idle_time: number;
+  aim_angle: number;
+  facing: number;
+  hurt_timer: number;
+}
+
+export interface RigSwingLike {
+  phase: string;
+  elapsed: number;
+}
+
+export interface RigChargeLike {
+  phase: string;
+  elapsed: number;
+  release_elapsed: number;
+}
+
+export interface WeaponFeelLike {
+  leg_amplitude: number;
+  bob_amplitude: number;
+  stance_offset: number;
+  torso_lean: number;
+  arm_sway: number;
+  base_crouch: number;
+}
+
+export interface WeaponPoseContext {
+  player: RigPlayerLike;
+  swing: RigSwingLike | null;
+  charge: RigChargeLike | null;
+  anim: RigAnimationConfig;
+  feel: WeaponFeelLike;
+  walk_phase: number;
+  walk_blend: number;
+  base_tilt: number;
+}
+
+export interface RigWeaponLike {
+  id: string;
+  sprite_url: string | null;
+  attach_to?: RigPartId;
+  grip?: { x: number; y: number };
+  hand_offset?: { x: number; y: number };
+  angle_offset?: number;
+  feel: WeaponFeelLike;
+  apply_pose?: (pose: MutablePose, context: WeaponPoseContext) => void;
+}
+
+export interface RigPartPose {
+  x: number;
+  y: number;
+  angle: number;
+}
+
+export interface RigPose {
+  bob: number;
+  body_scale_x: number;
+  parts: Record<RigPartId, RigPartPose>;
+  weapon: {
+    id: string;
+    grip: { x: number; y: number };
+    hand_offset: { x: number; y: number };
+    angle: number;
+  } | null;
+}
+
+export const BASE_RIG: RigDef = {
   parts: {
     leg_back: {
       sprite: "leg_back",
@@ -64,7 +197,7 @@ export const BASE_RIG = {
   },
 };
 
-export const MANNEQUIN = {
+export const MANNEQUIN: CharacterDef = {
   id: "mannequin",
   name: "Mannequin",
   hp: 10,
@@ -87,27 +220,27 @@ export const MANNEQUIN = {
   rig: BASE_RIG,
 };
 
-export function clamp(v, min, max) {
+export function clamp(v: number, min: number, max: number): number {
   return Math.min(Math.max(v, min), max);
 }
 
-export function lerp(a, b, t) {
+export function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-export function ease_out_quad(t) {
+export function ease_out_quad(t: number): number {
   return 1 - (1 - t) * (1 - t);
 }
 
-export function ease_out_cubic(t) {
+export function ease_out_cubic(t: number): number {
   return 1 - (1 - t) ** 3;
 }
 
-export function ease_in_out_quad(t) {
+export function ease_in_out_quad(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 }
 
-export function get_local_aim_angle(player) {
+export function get_local_aim_angle(player: { aim_angle: number; facing: number }): number {
   const local_x = Math.cos(player.aim_angle) * player.facing;
   const local_y = Math.sin(player.aim_angle);
   const raw = Math.atan2(local_y, Math.max(0.05, local_x));
@@ -115,7 +248,13 @@ export function get_local_aim_angle(player) {
 }
 
 // Rotate a torso-child attachment around the torso's hip pivot so head & arms never shear off
-function attach_to_torso(hip_x, hip_y, torso_angle, part_attach, torso_attach) {
+function attach_to_torso(
+  hip_x: number,
+  hip_y: number,
+  torso_angle: number,
+  part_attach: { x: number; y: number },
+  torso_attach: { x: number; y: number },
+): { x: number; y: number } {
   const lx = part_attach.x - torso_attach.x;
   const ly = part_attach.y - torso_attach.y;
   const c = Math.cos(torso_angle);
@@ -123,7 +262,14 @@ function attach_to_torso(hip_x, hip_y, torso_angle, part_attach, torso_attach) {
   return { x: hip_x + lx * c - ly * s, y: hip_y + lx * s + ly * c };
 }
 
-function build_rig_parts(rig, pose, feel, leg_swing, idle_breath, hurt_recoil) {
+function build_rig_parts(
+  rig: RigDef,
+  pose: MutablePose,
+  feel: WeaponFeelLike,
+  leg_swing: number,
+  idle_breath: number,
+  hurt_recoil: number,
+): Record<RigPartId, RigPartPose> {
   const torso_angle = pose.torso_tilt + hurt_recoil;
   const stance = feel.stance_offset;
 
@@ -165,7 +311,7 @@ function build_rig_parts(rig, pose, feel, leg_swing, idle_breath, hurt_recoil) {
   };
 }
 
-export function compute_rig_pose(player, swing, charge, weapon) {
+export function compute_rig_pose(player: RigPlayerLike, swing: RigSwingLike | null, charge: RigChargeLike | null, weapon: RigWeaponLike): RigPose {
   const rig = player.def.rig ?? BASE_RIG;
   const anim = rig.animation;
   const feel = weapon.feel;
@@ -184,7 +330,7 @@ export function compute_rig_pose(player, swing, charge, weapon) {
   const base_tilt = lerp(feel.torso_lean * 0.4, feel.torso_lean, walk_blend);
   const default_arm_front = -walk_sway + (1 - walk_blend) * Math.sin(player.idle_time * anim.idle_bob_speed) * anim.idle_arm_sway;
 
-  const pose = {
+  const pose: MutablePose = {
     pelvis_drop: feel.base_crouch + stride_drop,
     torso_offset_x: 0,
     torso_tilt: base_tilt + Math.sin(walk_phase * 2) * 0.025 * walk_blend,
@@ -213,13 +359,14 @@ export function compute_rig_pose(player, swing, charge, weapon) {
     bob: -pose.pelvis_drop,
     body_scale_x: pose.body_scale_x,
     parts: build_rig_parts(rig, pose, feel, leg_swing, idle_breath, hurt_recoil),
-    weapon: weapon.sprite_url
-      ? {
-          id: weapon.id,
-          grip: weapon.grip,
-          hand_offset: weapon.hand_offset,
-          angle: pose.weapon_angle,
-        }
-      : null,
+    weapon:
+      weapon.sprite_url && weapon.grip && weapon.hand_offset
+        ? {
+            id: weapon.id,
+            grip: weapon.grip,
+            hand_offset: weapon.hand_offset,
+            angle: pose.weapon_angle,
+          }
+        : null,
   };
 }

@@ -1,11 +1,12 @@
-import { clamp, ease_in_out_quad, ease_out_quad, get_local_aim_angle, lerp } from "../character/character.js";
+import type { ShotAbility, VolleyAbility } from "../../combat.ts";
+import { clamp, ease_in_out_quad, ease_out_quad, get_local_aim_angle, lerp, type MutablePose, type WeaponPoseContext } from "../character/character.ts";
 import bow_url from "./bow.png";
 
 export const BOW = {
-  id: "bow",
+  id: "bow" as const,
   name: "Bow",
   sprite_url: bow_url,
-  attach_to: "arm_front",
+  attach_to: "arm_front" as const,
   grip: { x: 30, y: 32 },
   hand_offset: { x: 2, y: 20 },
   angle_offset: Math.PI / 2,
@@ -26,7 +27,7 @@ export const BOW = {
     windup: { duration: 0.15 },
     active: { duration: 0.1, move_speed_scale: 0.25 },
     recovery: { duration: 0.15 },
-  },
+  } satisfies ShotAbility,
   charge_attack: {
     id: "charge_attack",
     kind: "volley",
@@ -40,8 +41,8 @@ export const BOW = {
     windup: { duration: 0.8, max_hold: 0.7, move_speed_scale: 0.5 },
     active: { duration: 0.1, move_speed_scale: 0.25 },
     recovery: { duration: 0.15, move_speed_scale: 0.25 },
-  },
-  apply_pose(pose, { player, swing, charge, anim, feel, walk_phase, walk_blend, base_tilt }) {
+  } satisfies VolleyAbility,
+  apply_pose(pose: MutablePose, { player, swing, charge, anim, feel, walk_phase, walk_blend, base_tilt }: WeaponPoseContext): void {
     const bow_bounce = Math.cos(walk_phase) * feel.arm_sway * walk_blend + (1 - walk_blend) * Math.sin(player.idle_time * anim.idle_bob_speed) * 0.03;
     const idle_arm_f = -0.75 + bow_bounce;
     const idle_arm_b = 0.25 - bow_bounce * 0.7;
@@ -64,9 +65,12 @@ export const BOW = {
 
     if (is_charging || is_basic_draw) {
       const aim = get_local_aim_angle(player);
-      const raw_t = is_charging ? clamp(charge.elapsed / Math.max(charge_windup, 0.001), 0, 1) : clamp(swing.elapsed / Math.max(basic_windup, 0.001), 0, 1);
+      const raw_t =
+        is_charging && charge
+          ? clamp(charge.elapsed / Math.max(charge_windup, 0.001), 0, 1)
+          : clamp((swing?.elapsed ?? 0) / Math.max(basic_windup, 0.001), 0, 1);
       const draw_t = ease_out_quad(raw_t);
-      const tremor = is_charging && raw_t >= 1 ? Math.sin(charge.elapsed * 48) * 0.028 : 0;
+      const tremor = is_charging && charge && raw_t >= 1 ? Math.sin(charge.elapsed * 48) * 0.028 : 0;
       const pull = 2 + draw_t * 5;
 
       pose.torso_tilt = aim * 0.1 - 0.08 * draw_t;
@@ -78,9 +82,10 @@ export const BOW = {
       };
     } else if (is_charge_release || is_basic_release) {
       const aim = get_local_aim_angle(player);
-      const u = is_charge_release
-        ? clamp(charge.release_elapsed / Math.max(charge_release_total, 0.001), 0, 1)
-        : clamp((swing.elapsed - basic_windup) / Math.max(basic_release_total, 0.001), 0, 1);
+      const u =
+        is_charge_release && charge
+          ? clamp(charge.release_elapsed / Math.max(charge_release_total, 0.001), 0, 1)
+          : clamp(((swing?.elapsed ?? 0) - basic_windup) / Math.max(basic_release_total, 0.001), 0, 1);
       const kick = Math.max(0, 1 - u * 2.2);
       const relax = ease_in_out_quad(u);
       const pull = lerp(7.5, 1.5, relax);

@@ -1,3 +1,4 @@
+import type { LungeAbility } from "../../combat.ts";
 import back_url from "./slime_back.png";
 import death_url from "./slime_death.png";
 import hop_url from "./slime_hop.png";
@@ -8,7 +9,48 @@ import lunge_url from "./slime_lunge.png";
 import squash_url from "./slime_squash.png";
 import telegraph_url from "./slime_telegraph.png";
 
-export const SLIME = {
+export type SlimePhase = "pause" | "squash" | "hop" | "land" | "telegraph" | "lunge" | "recovery" | "dead";
+
+export interface SlimeDef {
+  id: string;
+  name: string;
+  hp: number;
+  scale: number;
+  anchor: { x: number; y: number };
+  radius: { x: number; y: number };
+  hit_radius: number;
+  hit_flash: number;
+  hurt_duration: number;
+  death_fade_duration: number;
+  respawn_delay: number;
+  hop: {
+    squash_duration: number;
+    air_duration: number;
+    land_duration: number;
+    pause_duration: number;
+    speed: number;
+    arc_height: number;
+  };
+  escalation: {
+    hp_per_kill: number;
+    speed_scale_per_kill: number;
+    max_speed_bonus: number;
+  };
+  sprites: {
+    idle: string;
+    squash: string;
+    hop: string;
+    land: string;
+    hurt: string;
+    telegraph: string;
+    lunge: string;
+    back: string;
+    death: string;
+  };
+  abilities: LungeAbility[];
+}
+
+export const SLIME: SlimeDef = {
   id: "slime",
   name: "Slime",
   hp: 4,
@@ -59,10 +101,10 @@ export const SLIME = {
   ],
 };
 
-export function get_slime_speed_scale(level, slime_def = SLIME) {
+export function get_slime_speed_scale(level: number, slime_def: SlimeDef = SLIME): number {
   return 1 + Math.min(level * slime_def.escalation.speed_scale_per_kill, slime_def.escalation.max_speed_bonus);
 }
 
-export function get_slime_max_hp(level, slime_def = SLIME) {
+export function get_slime_max_hp(level: number, slime_def: SlimeDef = SLIME): number {
   return slime_def.hp + level * slime_def.escalation.hp_per_kill;
 }

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { get_volley_angles, get_volley_shot_count } from "../../combat.js";
+import { get_volley_angles, get_volley_shot_count } from "../../combat.ts";
 import { release_attack_hold, start_attack_hold, start_swing, update_game_state } from "../../game.js";
 import { create_game_state, set_rig_weapon, update_aim } from "../../game_state.js";
 import { ROOM_WORLD_WIDTH } from "../../world/world.ts";
-import { DUMMY, MANNEQUIN } from "../index.js";
-import { WEAPONS } from "./index.js";
+import { DUMMY, MANNEQUIN } from "../index.ts";
+import { WEAPONS } from "./index.ts";
 
-function advance_time(state, pressed_keys, seconds) {
+function advance_time(state: Parameters<typeof update_game_state>[0], pressed_keys: Set<string>, seconds: number) {
   let remaining = seconds;
   while (remaining > 0) {
     const step = Math.min(remaining, 0.01);

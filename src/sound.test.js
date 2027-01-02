@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { DUMMY, MANNEQUIN } from "./entities/index.js";
-import { WEAPONS } from "./entities/weapons/index.js";
+import { DUMMY, MANNEQUIN } from "./entities/index.ts";
+import { WEAPONS } from "./entities/weapons/index.ts";
 import { start_swing, update_game_state } from "./game.js";
 import { create_game_state, drain_events, set_rig_weapon, update_aim } from "./game_state.js";
 import { is_muted, set_muted, toggle_mute } from "./sound.js";

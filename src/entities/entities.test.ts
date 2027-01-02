@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { CHARACTERS, DUMMY, MANNEQUIN } from "./index.js";
+import { CHARACTERS, DUMMY, MANNEQUIN } from "./index.ts";
 
 describe("sprites and definitions", () => {
   it("registers character definitions with required fields, scale, anchor, and valid sprites", () => {

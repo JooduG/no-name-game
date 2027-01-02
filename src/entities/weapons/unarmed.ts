@@ -1,5 +1,5 @@
 export const UNARMED = {
-  id: "none",
+  id: "none" as const,
   name: "Unarmed",
   sprite_url: null,
   basic_attack: null,

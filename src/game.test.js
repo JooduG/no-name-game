@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { get_ability_duration } from "./combat.js";
-import { MANNEQUIN } from "./entities/index.js";
-import { WEAPONS } from "./entities/weapons/index.js";
+import { get_ability_duration } from "./combat.ts";
+import { MANNEQUIN } from "./entities/index.ts";
+import { WEAPONS } from "./entities/weapons/index.ts";
 import { start_swing, update_game_state } from "./game.js";
 import { compute_movement_vector, create_game_state, update_aim } from "./game_state.js";
 import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.ts";
