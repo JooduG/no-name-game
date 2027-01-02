@@ -4,7 +4,6 @@ import tree_pine_url from "./tiles/tree_pine.png";
 import bed_url from "./tiles/bed.png";
 import table_url from "./tiles/table.png";
 import millstone_url from "./tiles/millstone.png";
-import watermill_house_url from "./tiles/watermill_house.png";
 
 // 45-degree asymmetric three-quarter projection (straight rotation, no diamond grid)
 export const PROJECTION_Y = Math.SQRT1_2;
@@ -43,7 +42,6 @@ export const WORLD_TILES = {
   bed: bed_url,
   table: table_url,
   millstone: millstone_url,
-  watermill_house: watermill_house_url,
 };
 
 type WorldTileKey = keyof typeof WORLD_TILES;
