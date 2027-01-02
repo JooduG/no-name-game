@@ -1,11 +1,11 @@
 import { BASE_RIG, compute_rig_pose } from "./entities/character/character.js";
 import { get_weapon } from "./entities/weapons/index.js";
 import { draw_projectiles, draw_slash_sector, draw_slime_telegraph, draw_spin_ring, draw_volley_telegraph } from "./render_combat.js";
-import { get_map } from "./world/maps.js";
-import { draw_furniture_item, draw_house_and_wheel } from "./world/render_buildings.js";
-import { draw_tree } from "./world/render_scatter.js";
-import { draw_tile_map } from "./world/render_world.js";
-import { PROJECTION_Y } from "./world/world.js";
+import { get_map } from "./world/maps.ts";
+import { draw_furniture_item, draw_house_and_wheel } from "./world/render_buildings.ts";
+import { draw_tree } from "./world/render_scatter.ts";
+import { draw_tile_map } from "./world/render_world.ts";
+import { PROJECTION_Y } from "./world/world.ts";
 
 const SHADOW_RADIUS_X = 24;
 const SHADOW_RADIUS_Y = 8;

@@ -1,12 +1,12 @@
-import { TILE } from "./maps.js";
-import { draw_interior_details, draw_interior_stone_wall_tile, draw_wooden_bridge_tile } from "./render_buildings.js";
-import { draw_home_ambient } from "./render_scatter.js";
-import { draw_stepping_stone_layer } from "./stepping_stones.js";
-import { get_ground_surface } from "./tile_maker.js";
-import { draw_water_overlay } from "./water_overlay.js";
-import { PROJECTION_Y, TILE_SIZE } from "./world.js";
+import { TILE, type GameMap } from "./maps.ts";
+import { draw_interior_details, draw_interior_stone_wall_tile, draw_wooden_bridge_tile, type TileCell } from "./render_buildings.ts";
+import { draw_home_ambient } from "./render_scatter.ts";
+import { draw_stepping_stone_layer } from "./stepping_stones.ts";
+import { get_ground_surface, type GroundSurface } from "./tile_maker.ts";
+import { draw_water_overlay } from "./water_overlay.ts";
+import { PROJECTION_Y, TILE_SIZE, type Camera, type Vec2, type WorldSprites } from "./world.ts";
 
-function draw_tile_cell(context, map, cell, world_sprites) {
+function draw_tile_cell(context: CanvasRenderingContext2D, map: GameMap, cell: TileCell, world_sprites: WorldSprites): void {
   const { c, r, tx, ty, tile_h } = cell;
   const t = map.grid[r][c];
   if (t === TILE.GRASS || t === TILE.FOREST || t === TILE.PATH || t === TILE.WATER || t === TILE.SHALLOW_WATER || t === TILE.STEPPING_STONE) {
@@ -20,11 +20,18 @@ function draw_tile_cell(context, map, cell, world_sprites) {
   }
 }
 
-export function draw_tile_map(context, map, world_sprites, world_time, player, camera = null) {
+export function draw_tile_map(
+  context: CanvasRenderingContext2D,
+  map: GameMap,
+  world_sprites: WorldSprites,
+  world_time: number,
+  player: Vec2 | null | undefined,
+  camera: Camera | null = null,
+): void {
   const tile_h = Math.round(TILE_SIZE * PROJECTION_Y);
   context.imageSmoothingEnabled = false;
 
-  let surface = null;
+  let surface: GroundSurface | null = null;
   if (map.id === "home") {
     surface = get_ground_surface(map);
     context.drawImage(surface.canvas, 0, 0);

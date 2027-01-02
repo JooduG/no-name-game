@@ -1,5 +1,5 @@
 import { get_active_window, get_volley_angles, half_arc_radians } from "./combat.js";
-import { PROJECTION_Y } from "./world/world.js";
+import { PROJECTION_Y } from "./world/world.ts";
 
 const SLASH_INNER_RADIUS = 38;
 const SLASH_MID_RADIUS = 58;

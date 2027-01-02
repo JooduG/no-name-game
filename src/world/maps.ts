@@ -1,4 +1,4 @@
-import { TILE_SIZE } from "./world.js";
+import { TILE_SIZE, type Vec2 } from "./world.ts";
 
 // Tile codes
 export const TILE = {
@@ -11,29 +11,97 @@ export const TILE = {
   WOOD_FLOOR: 6,
   WALL: 7,
   SHALLOW_WATER: 8,
-};
+} as const;
 
-const SOLID_TILES = new Set([TILE.WATER, TILE.SHALLOW_WATER, TILE.WALL]);
+export type TileCode = (typeof TILE)[keyof typeof TILE];
+
+export interface WaterFlow {
+  readonly flowX: number;
+  readonly flowY: number;
+  readonly sway: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Portal {
+  x: number;
+  y: number;
+  radius: number;
+  target_map: string;
+  target_x: number;
+  target_y: number;
+}
+
+export interface HouseDef {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  collider: Rect;
+  wheel_x: number;
+  wheel_y: number;
+  door: { x: number; y: number; radius: number };
+  exit_spawn: Vec2;
+}
+
+export interface TreeDef {
+  kind: "pine" | "oak";
+  x: number;
+  y: number;
+  radius: Vec2;
+}
+
+export interface FurnitureDef {
+  kind: "bed" | "table" | "millstone";
+  x: number;
+  y: number;
+  radius: Vec2;
+}
+
+export interface GameMap {
+  id: string;
+  name: string;
+  cols: number;
+  rows: number;
+  width: number;
+  height: number;
+  grid: TileCode[][];
+  get_water_flow?: (col: number, row: number) => WaterFlow;
+  trees: TreeDef[];
+  house: HouseDef | null;
+  furniture: FurnitureDef[];
+  spawn: Vec2;
+  dummy_pos: Vec2 | null;
+  slime_pos: Vec2 | null;
+  portals: Portal[];
+}
+
+const SOLID_TILES = new Set<TileCode>([TILE.WATER, TILE.SHALLOW_WATER, TILE.WALL]);
 
 // Solid tiles whose corners can be diagonally bridged/beveled (excludes WALL, future cliffs, etc.)
-const DIAGONAL_CUTTABLE_SOLIDS = new Set([TILE.WATER, TILE.SHALLOW_WATER]);
+const DIAGONAL_CUTTABLE_SOLIDS = new Set<TileCode>([TILE.WATER, TILE.SHALLOW_WATER]);
 // Walkable tiles that shouldn't connect diagonally across water (e.g. bridges have side railings)
-const NO_DIAGONAL_CORNER_TILES = new Set([TILE.BRIDGE]);
+const NO_DIAGONAL_CORNER_TILES = new Set<TileCode>([TILE.BRIDGE]);
 
 const DIAGONAL_BRIDGE_HALF_SPAN = 20;
 const INNER_CORNER_HALF_SPAN = 12;
 const DIAGONAL_BRIDGE_REACH = 56;
 
-export const STILL_FLOW = Object.freeze({ flowX: 0, flowY: 0, sway: 0 });
-const DEEP_FLOW = Object.freeze({ flowX: 0, flowY: 1, sway: 0 });
-const SHALLOW_FLOW = Object.freeze({ flowX: 0, flowY: 0.35, sway: 1 });
+export const STILL_FLOW: WaterFlow = Object.freeze({ flowX: 0, flowY: 0, sway: 0 });
+const DEEP_FLOW: WaterFlow = Object.freeze({ flowX: 0, flowY: 1, sway: 0 });
+const SHALLOW_FLOW: WaterFlow = Object.freeze({ flowX: 0, flowY: 0.35, sway: 1 });
 
-export function get_water_flow(map, col, row) {
+export function get_water_flow(map: Partial<Pick<GameMap, "get_water_flow">> | null | undefined, col: number, row: number): WaterFlow {
   return map?.get_water_flow ? map.get_water_flow(col, row) : STILL_FLOW;
 }
 
 // Build a 22x16 Home Valley grid matching home-map-sketch.png
-function paint_home_forest(grid, cols, rows) {
+function paint_home_forest(grid: TileCode[][], cols: number, rows: number): void {
   // Dark forest framing the valley (omitting the bottom edge row so no seam sliver peeks in)
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
@@ -50,7 +118,7 @@ function paint_home_forest(grid, cols, rows) {
   }
 }
 
-function paint_home_river(grid) {
+function paint_home_river(grid: TileCode[][]): void {
   // River running north -> south, slightly curving from east at top, fanning out south
   for (let r = 0; r <= 1; r += 1) {
     grid[r][11] = TILE.WATER;
@@ -77,7 +145,7 @@ function paint_home_river(grid) {
   grid[15][11] = TILE.GRASS;
 }
 
-function paint_home_paths_and_stones(grid) {
+function paint_home_paths_and_stones(grid: TileCode[][]): void {
   // Dirt path from west edge off the map -> curving to bridge -> east to house door
   for (let c = 0; c <= 9; c += 1) {
     const r = c <= 4 ? 9 : c <= 6 ? 9 : 8;
@@ -117,10 +185,10 @@ function paint_home_paths_and_stones(grid) {
   grid[12][12] = TILE.STEPPING_STONE;
 }
 
-function build_home_grid() {
+function build_home_grid(): TileCode[][] {
   const cols = 22;
   const rows = 16;
-  const grid = Array.from({ length: rows }, () => Array(cols).fill(TILE.GRASS));
+  const grid: TileCode[][] = Array.from({ length: rows }, () => Array<TileCode>(cols).fill(TILE.GRASS));
   paint_home_forest(grid, cols, rows);
   paint_home_river(grid);
   paint_home_paths_and_stones(grid);
@@ -128,8 +196,8 @@ function build_home_grid() {
 }
 
 // Forest trees placed around the valley (avoiding river, path, bridge, house, clearings)
-function build_home_trees() {
-  const trees = [
+function build_home_trees(): TreeDef[] {
+  const trees: Array<{ kind: "pine" | "oak"; col: number; row: number }> = [
     // North forest wall
     { kind: "pine", col: 0.5, row: 0.8 },
     { kind: "oak", col: 2.2, row: 0.9 },
@@ -190,11 +258,11 @@ function build_home_trees() {
 }
 
 // Build cozy 10x8 Watermill Interior
-function build_interior_grid() {
+function build_interior_grid(): TileCode[][] {
   const cols = 10;
   const rows = 8;
-  const grid = Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (_, c) => {
+  const grid: TileCode[][] = Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: cols }, (_, c): TileCode => {
       if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) {
         return TILE.WALL;
       }
@@ -207,7 +275,7 @@ function build_interior_grid() {
   return grid;
 }
 
-export const HOME_MAP = {
+export const HOME_MAP: GameMap = {
   id: "home",
   name: "Home Valley",
   cols: 22,
@@ -215,7 +283,7 @@ export const HOME_MAP = {
   width: 22 * TILE_SIZE,
   height: 16 * TILE_SIZE,
   grid: build_home_grid(),
-  get_water_flow(col, row) {
+  get_water_flow(col: number, row: number): WaterFlow {
     const c = Math.min(Math.max(col, 0), this.cols - 1);
     const r = Math.min(Math.max(row, 0), this.rows - 1);
     const t = this.grid[r][c];
@@ -257,7 +325,7 @@ export const HOME_MAP = {
   ],
 };
 
-const MILL_INTERIOR_MAP = {
+const MILL_INTERIOR_MAP: GameMap = {
   id: "mill_interior",
   name: "Watermill Interior",
   cols: 10,
@@ -302,24 +370,24 @@ const MILL_INTERIOR_MAP = {
   ],
 };
 
-const MAPS = { home: HOME_MAP, mill_interior: MILL_INTERIOR_MAP };
+const MAPS: Record<string, GameMap> = { home: HOME_MAP, mill_interior: MILL_INTERIOR_MAP };
 
-export function get_map(map_id) {
-  return MAPS[map_id] ?? HOME_MAP;
+export function get_map(map_id: string | null | undefined): GameMap {
+  return (map_id ? MAPS[map_id] : undefined) ?? HOME_MAP;
 }
 
-function is_tile_solid(map, col, row) {
+function is_tile_solid(map: GameMap, col: number, row: number): boolean {
   if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return true;
   return SOLID_TILES.has(map.grid[row][col]);
 }
 
-function is_diagonal_walkable(map, col, row) {
+function is_diagonal_walkable(map: GameMap, col: number, row: number): boolean {
   if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return false;
   const tile = map.grid[row][col];
   return !SOLID_TILES.has(tile) && !NO_DIAGONAL_CORNER_TILES.has(tile);
 }
 
-function is_diagonal_corner_passable(map, x, y, col, row) {
+function is_diagonal_corner_passable(map: GameMap, x: number, y: number, col: number, row: number): boolean {
   if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return false;
   if (!DIAGONAL_CUTTABLE_SOLIDS.has(map.grid[row][col])) return false;
 
@@ -353,11 +421,11 @@ function is_diagonal_corner_passable(map, x, y, col, row) {
   return false;
 }
 
-function collides_with_rect(x, y, rx, ry, rect) {
+function collides_with_rect(x: number, y: number, rx: number, ry: number, rect: Rect): boolean {
   return x + rx > rect.x && x - rx < rect.x + rect.width && y + ry > rect.y && y - ry < rect.y + rect.height;
 }
 
-function is_position_blocked(map, x, y, radius) {
+function is_position_blocked(map: GameMap, x: number, y: number, radius: Vec2): boolean {
   const rx = radius.x;
   const ry = radius.y;
 
@@ -405,7 +473,7 @@ function is_position_blocked(map, x, y, radius) {
   return false;
 }
 
-export function move_with_collision(map, entity, dx, dy, radius) {
+export function move_with_collision(map: GameMap, entity: Vec2, dx: number, dy: number, radius: Vec2): void {
   const next_x = Math.min(Math.max(entity.x + dx, radius.x), map.width - radius.x);
   const next_y = Math.min(Math.max(entity.y + dy, radius.y), map.height - radius.y);
 

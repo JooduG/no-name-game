@@ -20,8 +20,8 @@
     toggle_mute,
     unlock_audio,
   } from "./sound.js";
-  import { get_map } from "./world/maps.js";
-  import { client_to_world, compute_camera } from "./world/world.js";
+  import { get_map } from "./world/maps.ts";
+  import { client_to_world, compute_camera } from "./world/world.ts";
 
   let canvas_element = $state(null);
   let slime_enabled = $state(false);

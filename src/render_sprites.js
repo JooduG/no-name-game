@@ -1,5 +1,5 @@
 import { WEAPON_LIST } from "./entities/weapons/index.js";
-import { WORLD_TILES } from "./world/world.js";
+import { WORLD_TILES } from "./world/world.ts";
 
 function load_image(url) {
   return new Promise((resolve, reject) => {

@@ -1,7 +1,45 @@
-import { hash_pixel } from "./biome_field.js";
-import { BIOME_LIST } from "./biomes.js";
-import { get_water_flow, TILE } from "./maps.js";
-import { TILE_SIZE } from "./world.js";
+import { hash_pixel, type BiomeBuffers } from "./biome_field.ts";
+import { BIOME_LIST } from "./biomes.ts";
+import { get_water_flow, TILE, type GameMap } from "./maps.ts";
+import { TILE_SIZE, type Camera } from "./world.ts";
+
+export interface WaterOverlaySurface extends BiomeBuffers {
+  width: number;
+  height: number;
+  tile_h: number;
+}
+
+interface WaterAnchor {
+  x: number;
+  y: number;
+  flowX: number;
+  flowY: number;
+  sway: number;
+  phase: number;
+  variant: number;
+}
+
+interface ShoreBand {
+  x: number;
+  y: number;
+  width: number;
+  phase: number;
+}
+
+interface BridgeFleck {
+  x: number;
+  base_y: number;
+  width: number;
+  phase: number;
+}
+
+export interface WaterOverlayData {
+  open_water_mask: Uint8Array;
+  anchors: WaterAnchor[];
+  north_bands: ShoreBand[];
+  impact_shore: ShoreBand[];
+  bridge_flecks: BridgeFleck[];
+}
 
 export const WATER_ANIM_FPS = 4;
 const HIGHLIGHT_ALPHA = 0.22;
@@ -15,16 +53,23 @@ const WAVE_CYCLE_FRAMES = 16;
 const QUIET_FOAM_FILL = `rgba(255, 255, 255, ${QUIET_FOAM_ALPHA})`;
 const IMPACT_FOAM_FILL = `rgba(255, 255, 255, ${IMPACT_FOAM_ALPHA})`;
 
-const overlay_cache = new WeakMap();
+const overlay_cache = new WeakMap<WaterOverlaySurface, WaterOverlayData>();
 
-function is_liquid_px(grid, x, y) {
+interface LiquidGrid {
+  water_mask: Uint8Array;
+  biome_buf: Uint8Array;
+  width: number;
+  height: number;
+}
+
+function is_liquid_px(grid: LiquidGrid, x: number, y: number): boolean {
   const cx = Math.min(Math.max(x, 0), grid.width - 1);
   const cy = Math.min(Math.max(y, 0), grid.height - 1);
   const idx = cy * grid.width + cx;
   return grid.water_mask[idx] === 1 && Boolean(BIOME_LIST[grid.biome_buf[idx]].isLiquid);
 }
 
-function dist_to_dry(grid, x, y, dx, dy, max_d) {
+function dist_to_dry(grid: LiquidGrid, x: number, y: number, dx: number, dy: number, max_d: number): number {
   for (let d = 1; d <= max_d; d += 1) {
     if (!is_liquid_px(grid, x + dx * d, y + dy * d)) {
       return d;
@@ -33,9 +78,9 @@ function dist_to_dry(grid, x, y, dx, dy, max_d) {
   return 0;
 }
 
-function build_open_water_mask(surface) {
+function build_open_water_mask(surface: WaterOverlaySurface): Uint8Array {
   const { width, height, water_mask, biome_buf } = surface;
-  const grid = { water_mask, biome_buf, width, height };
+  const grid: LiquidGrid = { water_mask, biome_buf, width, height };
   const open_mask = new Uint8Array(width * height);
 
   for (let y = 0; y < height; y += 1) {
@@ -53,9 +98,9 @@ function build_open_water_mask(surface) {
   return open_mask;
 }
 
-function extract_anchors(map, surface, open_mask) {
+function extract_anchors(map: GameMap, surface: WaterOverlaySurface, open_mask: Uint8Array): WaterAnchor[] {
   const { width, height, tile_h } = surface;
-  const anchors = [];
+  const anchors: WaterAnchor[] = [];
   const cells_x = Math.floor(width / ANCHOR_CELL_W);
   const cells_y = Math.floor(height / ANCHOR_CELL_H);
 
@@ -82,11 +127,15 @@ function extract_anchors(map, surface, open_mask) {
   return anchors;
 }
 
-function extract_shore_bands(map, surface, open_mask) {
+function extract_shore_bands(
+  map: GameMap,
+  surface: WaterOverlaySurface,
+  open_mask: Uint8Array,
+): { north_bands: ShoreBand[]; impact_shore: ShoreBand[] } {
   const { width, height, tile_h, water_mask, biome_buf } = surface;
-  const grid = { water_mask, biome_buf, width, height };
-  const north_bands = [];
-  const impact_shore = [];
+  const grid: LiquidGrid = { water_mask, biome_buf, width, height };
+  const north_bands: ShoreBand[] = [];
+  const impact_shore: ShoreBand[] = [];
 
   for (let y = 0; y < height; y += 1) {
     const row_off = y * width;
@@ -120,8 +169,8 @@ function extract_shore_bands(map, surface, open_mask) {
   return { north_bands, impact_shore };
 }
 
-function extract_bridge_flecks(map, tile_h) {
-  const flecks = [];
+function extract_bridge_flecks(map: GameMap, tile_h: number): BridgeFleck[] {
+  const flecks: BridgeFleck[] = [];
   for (let r = 0; r < map.rows; r += 1) {
     for (let c = 0; c < map.cols; c += 1) {
       if (map.grid[r][c] !== TILE.BRIDGE) continue;
@@ -140,7 +189,7 @@ function extract_bridge_flecks(map, tile_h) {
   return flecks;
 }
 
-export function extract_water_overlay_data(map, surface) {
+export function extract_water_overlay_data(map: GameMap, surface: WaterOverlaySurface): WaterOverlayData {
   const cached = overlay_cache.get(surface);
   if (cached) return cached;
 
@@ -149,12 +198,12 @@ export function extract_water_overlay_data(map, surface) {
   const { north_bands, impact_shore } = extract_shore_bands(map, surface, open_water_mask);
   const bridge_flecks = extract_bridge_flecks(map, surface.tile_h);
 
-  const data = { open_water_mask, anchors, north_bands, impact_shore, bridge_flecks };
+  const data: WaterOverlayData = { open_water_mask, anchors, north_bands, impact_shore, bridge_flecks };
   overlay_cache.set(surface, data);
   return data;
 }
 
-function get_viewport_bounds(surface, camera) {
+function get_viewport_bounds(surface: WaterOverlaySurface, camera: Camera | null): { min_x: number; max_x: number; min_y: number; max_y: number } {
   if (!camera) {
     return { min_x: 0, max_x: surface.width, min_y: 0, max_y: surface.height };
   }
@@ -168,7 +217,12 @@ function get_viewport_bounds(surface, camera) {
   };
 }
 
-function draw_clipped_rect(context, surface, open_mask, rect) {
+function draw_clipped_rect(
+  context: CanvasRenderingContext2D,
+  surface: WaterOverlaySurface,
+  open_mask: Uint8Array,
+  rect: { rx: number; ry: number; rw: number; rh: number },
+): void {
   const { rx, ry, rw, rh } = rect;
   const { width, height, water_mask } = surface;
   for (let py = ry; py < ry + rh; py += 1) {
@@ -184,13 +238,19 @@ function draw_clipped_rect(context, surface, open_mask, rect) {
   }
 }
 
-function wave_alpha_scale(f) {
+function wave_alpha_scale(f: number): number {
   if (f <= 3) return (f + 1) / 4;
   if (f >= 12) return (16 - f) / 4;
   return 1;
 }
 
-export function draw_water_overlay(context, map, surface, world_time, camera = null) {
+export function draw_water_overlay(
+  context: CanvasRenderingContext2D,
+  map: GameMap,
+  surface: WaterOverlaySurface,
+  world_time: number,
+  camera: Camera | null = null,
+): void {
   const data = extract_water_overlay_data(map, surface);
   const tick = Math.floor(world_time * WATER_ANIM_FPS);
   const slow_tick = tick >> 1;

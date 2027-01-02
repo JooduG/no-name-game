@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { release_attack_hold, start_attack_hold, start_swing, update_game_state } from "../../game.js";
 import { create_game_state, update_aim } from "../../game_state.js";
-import { ROOM_WORLD_WIDTH } from "../../world/world.js";
+import { ROOM_WORLD_WIDTH } from "../../world/world.ts";
 import { DUMMY } from "../index.js";
 import { WEAPONS } from "./index.js";
 

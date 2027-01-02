@@ -1,6 +1,13 @@
-import { BIOMES, BIOME_LIST } from "./biomes.js";
-import { TILE } from "./maps.js";
-import { TILE_SIZE } from "./world.js";
+import { BIOMES, BIOME_LIST } from "./biomes.ts";
+import { TILE, type GameMap } from "./maps.ts";
+import { TILE_SIZE } from "./world.ts";
+
+export interface BiomeBuffers {
+  biome_buf: Uint8Array;
+  second_buf: Uint8Array;
+  margin_buf: Float32Array;
+  water_mask: Uint8Array;
+}
 
 const WORLD_SEED = 0x517cc1b7;
 const WARP_SNAP_PX = 4;
@@ -13,14 +20,14 @@ const BIOME_COUNT = BIOME_LIST.length;
 const WARP_FREQ = 0.045;
 const WARP_AMP = 5;
 
-export function hash_pixel(wx, wy, salt = 0) {
+export function hash_pixel(wx: number, wy: number, salt = 0): number {
   let h = (WORLD_SEED ^ Math.imul(wx | 0, 0x27d4eb2d) ^ Math.imul(wy | 0, 0x165667b1) ^ Math.imul(salt | 0, 0x9e3779b1)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
   return ((h ^ (h >>> 16)) >>> 0) / 0x100000000;
 }
 
-export function value_noise_2d(x, y, salt = 0) {
+export function value_noise_2d(x: number, y: number, salt = 0): number {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const fx = x - x0;
@@ -38,22 +45,22 @@ export function value_noise_2d(x, y, salt = 0) {
   return (nx0 + (nx1 - nx0) * sy) * 2 - 1;
 }
 
-export function fbm2(x, y, salt = 0) {
+export function fbm2(x: number, y: number, salt = 0): number {
   return value_noise_2d(x, y, salt) * 0.65 + value_noise_2d(x * 2.03 + 19.7, y * 2.03 + 47.3, salt + 1) * 0.35;
 }
 
-function snap_px(val, step = WARP_SNAP_PX) {
+function snap_px(val: number, step = WARP_SNAP_PX): number {
   return Math.floor(val / step) * step;
 }
 
-export function is_water_tile(map, col, row) {
+export function is_water_tile(map: Pick<GameMap, "cols" | "rows" | "grid">, col: number, row: number): boolean {
   const c = Math.min(Math.max(col, 0), map.cols - 1);
   const r = Math.min(Math.max(row, 0), map.rows - 1);
   const t = map.grid[r][c];
   return t === TILE.WATER || t === TILE.SHALLOW_WATER || t === TILE.BRIDGE || t === TILE.STEPPING_STONE;
 }
 
-function sample_tile_water(map, col, row) {
+function sample_tile_water(map: GameMap, col: number, row: number): number {
   const c = Math.min(Math.max(col, 0), map.cols - 1);
   const r = Math.min(Math.max(row, 0), map.rows - 1);
   const t = map.grid[r][c];
@@ -62,7 +69,7 @@ function sample_tile_water(map, col, row) {
   return -1;
 }
 
-function sample_tile_biome(map, col, row) {
+function sample_tile_biome(map: GameMap, col: number, row: number): number {
   const c = Math.min(Math.max(col, 0), map.cols - 1);
   const r = Math.min(Math.max(row, 0), map.rows - 1);
   const t = map.grid[r][c];
@@ -72,8 +79,8 @@ function sample_tile_biome(map, col, row) {
   return BIOMES.meadow.id;
 }
 
-function find_nearest_land_biome(map, col, row) {
-  const candidates = [
+function find_nearest_land_biome(map: GameMap, col: number, row: number): number {
+  const candidates: Array<[number, number]> = [
     [col, row],
     [col - 1, row],
     [col + 1, row],
@@ -87,7 +94,7 @@ function find_nearest_land_biome(map, col, row) {
   return BIOMES.meadow.id;
 }
 
-function build_slab_ids(length, salt) {
+function build_slab_ids(length: number, salt: number): Int32Array {
   const slabs = new Int32Array(length);
   let pos = 0;
   let slab_id = 0;
@@ -103,7 +110,7 @@ function build_slab_ids(length, salt) {
   return slabs;
 }
 
-function suppress_short_runs(arr, min_len) {
+function suppress_short_runs(arr: Int8Array, min_len: number): void {
   let i = 0;
   while (i < arr.length) {
     const val = arr[i];
@@ -124,7 +131,7 @@ function suppress_short_runs(arr, min_len) {
   }
 }
 
-function build_corner_grid(map) {
+function build_corner_grid(map: GameMap): Uint8Array {
   const stride = map.cols + 1;
   const corners = new Uint8Array(stride * (map.rows + 1));
   for (let vy = 0; vy <= map.rows; vy += 1) {
@@ -142,7 +149,7 @@ function build_corner_grid(map) {
   return corners;
 }
 
-function build_bridge_lock_y(map, height, tile_h) {
+function build_bridge_lock_y(map: GameMap, height: number, tile_h: number): Uint8Array {
   const locked = new Uint8Array(height);
   for (let r = 0; r < map.rows; r += 1) {
     if (!map.grid[r].includes(TILE.BRIDGE)) continue;
@@ -155,7 +162,14 @@ function build_bridge_lock_y(map, height, tile_h) {
   return locked;
 }
 
-function build_vertical_edge_jogs(map, height, tile_h, shared) {
+interface JogShared {
+  y_slabs: Int32Array;
+  x_slabs: Int32Array;
+  bridge_lock_y: Uint8Array;
+  corner_grid: Uint8Array;
+}
+
+function build_vertical_edge_jogs(map: GameMap, height: number, tile_h: number, shared: JogShared): Int8Array {
   const { y_slabs, bridge_lock_y, corner_grid } = shared;
   const stride = map.cols + 1;
   const map_w = map.cols * TILE_SIZE;
@@ -187,7 +201,7 @@ function build_vertical_edge_jogs(map, height, tile_h, shared) {
   return v_jogs;
 }
 
-function build_horizontal_edge_jogs(map, width, height, tile_h, shared) {
+function build_horizontal_edge_jogs(map: GameMap, width: number, height: number, tile_h: number, shared: JogShared): Int8Array {
   const { x_slabs, bridge_lock_y, corner_grid } = shared;
   const stride = map.cols + 1;
   const h_jogs = new Int8Array((map.rows + 1) * width);
@@ -218,9 +232,9 @@ function build_horizontal_edge_jogs(map, width, height, tile_h, shared) {
   return h_jogs;
 }
 
-function build_water_mask(map, width, height, tile_h) {
+function build_water_mask(map: GameMap, width: number, height: number, tile_h: number): Uint8Array {
   const water_mask = new Uint8Array(width * height);
-  const shared = {
+  const shared: JogShared = {
     y_slabs: build_slab_ids(height + 64, 71),
     x_slabs: build_slab_ids(width + 64, 73),
     bridge_lock_y: build_bridge_lock_y(map, height, tile_h),
@@ -253,7 +267,7 @@ function build_water_mask(map, width, height, tile_h) {
   return water_mask;
 }
 
-function cleanup_isolated_pixels(biome_buf, width, height) {
+function cleanup_isolated_pixels(biome_buf: Uint8Array, width: number, height: number): void {
   for (let y = 1; y < height - 1; y += 1) {
     const row_off = y * width;
     for (let x = 1; x < width - 1; x += 1) {
@@ -273,7 +287,14 @@ function cleanup_isolated_pixels(biome_buf, width, height) {
   }
 }
 
-function resolve_pixel_biome(map, x, y, tile_h, is_water_px, weights) {
+function resolve_pixel_biome(
+  map: GameMap,
+  x: number,
+  y: number,
+  tile_h: number,
+  is_water_px: boolean,
+  weights: Float32Array,
+): { best_id: number; sec_id: number; margin: number } {
   const qx = snap_px(x);
   const qy = snap_px(y);
   const tile_c = Math.floor(x / TILE_SIZE);
@@ -293,7 +314,7 @@ function resolve_pixel_biome(map, x, y, tile_h, is_water_px, weights) {
 
   weights.fill(0);
   let total_w = 0;
-  const corners = [
+  const corners: Array<[number, number, number]> = [
     [x0, y0, (1 - sx) * (1 - sy)],
     [x0 + 1, y0, sx * (1 - sy)],
     [x0, y0 + 1, (1 - sx) * sy],
@@ -335,7 +356,7 @@ function resolve_pixel_biome(map, x, y, tile_h, is_water_px, weights) {
   return { best_id, sec_id, margin: (best_w - Math.max(0, sec_w)) / total_w };
 }
 
-export function build_biome_buffer(map, tile_h) {
+export function build_biome_buffer(map: GameMap, tile_h: number): BiomeBuffers {
   const width = map.cols * TILE_SIZE;
   const height = map.rows * tile_h;
   const water_mask = build_water_mask(map, width, height, tile_h);

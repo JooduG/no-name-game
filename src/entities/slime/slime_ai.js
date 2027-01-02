@@ -1,6 +1,6 @@
 import { apply_hit, get_ability } from "../../combat.js";
-import { get_map } from "../../world/maps.js";
-import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "../../world/world.js";
+import { get_map } from "../../world/maps.ts";
+import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "../../world/world.ts";
 import { get_slime_max_hp, get_slime_speed_scale } from "./slime.js";
 
 const PLAYER_INVULN_DURATION = 0.75;

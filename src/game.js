@@ -1,8 +1,8 @@
 import { apply_hit, check_slash_hit, check_spin_hit, get_ability_duration, get_spin_radius, get_volley_shot_count, spawn_projectiles } from "./combat.js";
 import { advance_slime, on_slime_damaged } from "./entities/slime/slime_ai.js";
 import { compute_movement_vector, get_active_basic_ability, get_active_charge_ability, reset_combat_round, switch_map } from "./game_state.js";
-import { get_map, move_with_collision } from "./world/maps.js";
-import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.js";
+import { get_map, move_with_collision } from "./world/maps.ts";
+import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH, clamp_to_room } from "./world/world.ts";
 
 const MAX_DELTA_SECONDS = 0.05;
 const DUMMY_HIT_RADIUS = 20;

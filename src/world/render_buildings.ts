@@ -1,7 +1,16 @@
-import { is_water_tile } from "./biome_field.js";
-import { PROJECTION_Y, TILE_SIZE } from "./world.js";
+import { is_water_tile } from "./biome_field.ts";
+import type { FurnitureDef, GameMap, HouseDef } from "./maps.ts";
+import { PROJECTION_Y, TILE_SIZE, type WorldSprites } from "./world.ts";
 
-export function draw_wooden_bridge_tile(context, map, cell) {
+export interface TileCell {
+  c: number;
+  r: number;
+  tx: number;
+  ty: number;
+  tile_h: number;
+}
+
+export function draw_wooden_bridge_tile(context: CanvasRenderingContext2D, map: GameMap, cell: TileCell): void {
   const { c, r, tx: tile_x, ty: tile_y, tile_h } = cell;
   const is_west_end = !is_water_tile(map, c - 1, r);
   const is_east_end = !is_water_tile(map, c + 1, r);
@@ -35,7 +44,7 @@ export function draw_wooden_bridge_tile(context, map, cell) {
   }
 }
 
-export function draw_interior_stone_wall_tile(context, tx, ty, tile_h) {
+export function draw_interior_stone_wall_tile(context: CanvasRenderingContext2D, tx: number, ty: number, tile_h: number): void {
   context.fillStyle = "#4a4e57";
   context.fillRect(tx, ty, TILE_SIZE, tile_h);
   context.fillStyle = "#6b707a";
@@ -50,7 +59,7 @@ export function draw_interior_stone_wall_tile(context, tx, ty, tile_h) {
   context.fillRect(tx + 36, ty + 26, 2, tile_h - 29);
 }
 
-export function draw_interior_details(context, tile_h) {
+export function draw_interior_details(context: CanvasRenderingContext2D, tile_h: number): void {
   const hx = 5 * TILE_SIZE;
   const hy = tile_h - 14;
   context.fillStyle = "#2b2420";
@@ -85,7 +94,7 @@ export function draw_interior_details(context, tile_h) {
   context.textAlign = "left";
 }
 
-export function draw_house_and_wheel(context, house, world_sprites, world_time) {
+export function draw_house_and_wheel(context: CanvasRenderingContext2D, house: HouseDef, world_sprites: WorldSprites, world_time: number): void {
   const foot_x = Math.round(house.x);
   const foot_y = Math.round(house.y * PROJECTION_Y);
   const w = house.width;
@@ -122,7 +131,7 @@ export function draw_house_and_wheel(context, house, world_sprites, world_time) 
   }
 }
 
-export function draw_furniture_item(context, item, world_sprites) {
+export function draw_furniture_item(context: CanvasRenderingContext2D, item: FurnitureDef, world_sprites: WorldSprites): void {
   const foot_x = Math.round(item.x);
   const foot_y = Math.round(item.y * PROJECTION_Y);
   const sprite = world_sprites[item.kind];

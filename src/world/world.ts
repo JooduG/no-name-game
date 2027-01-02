@@ -18,6 +18,24 @@ export const ROOM_WORLD_HEIGHT = ROOM_ROWS * TILE_SIZE;
 export const ROOM_SCREEN_HEIGHT = ROOM_WORLD_HEIGHT * PROJECTION_Y;
 export const WALL_HEIGHT = 64;
 
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface Bounds {
+  width: number;
+  height: number;
+}
+
+export interface Camera {
+  x: number;
+  y: number;
+  zoom: number;
+  viewport_width: number;
+  viewport_height: number;
+}
+
 export const WORLD_TILES = {
   wood_floor: wood_floor_url,
   tree_oak: tree_oak_url,
@@ -28,14 +46,23 @@ export const WORLD_TILES = {
   watermill_house: watermill_house_url,
 };
 
-export function clamp_to_room(entity, radius, bounds = null) {
+export type WorldTileKey = keyof typeof WORLD_TILES;
+export type WorldSprites = Record<WorldTileKey, HTMLImageElement>;
+
+export function clamp_to_room(entity: Vec2, radius: Vec2, bounds: Bounds | null = null): void {
   const width = bounds?.width ?? ROOM_WORLD_WIDTH;
   const height = bounds?.height ?? ROOM_WORLD_HEIGHT;
   entity.x = Math.min(Math.max(entity.x, radius.x), width - radius.x);
   entity.y = Math.min(Math.max(entity.y, radius.y), height - radius.y);
 }
 
-export function compute_camera(player, viewport_width, viewport_height, zoom = CAMERA_ZOOM, map = null) {
+export function compute_camera(
+  player: Vec2,
+  viewport_width: number,
+  viewport_height: number,
+  zoom = CAMERA_ZOOM,
+  map: { id: string; width: number; height: number } | null = null,
+): Camera {
   const half_width = viewport_width / (2 * zoom);
   const half_height = viewport_height / (2 * zoom);
   const min_x = 0;
@@ -50,7 +77,7 @@ export function compute_camera(player, viewport_width, viewport_height, zoom = C
   return { x, y, zoom, viewport_width, viewport_height };
 }
 
-export function client_to_world(client_x, client_y, rect, camera) {
+export function client_to_world(client_x: number, client_y: number, rect: Pick<DOMRect, "left" | "top" | "width" | "height">, camera: Camera): Vec2 {
   const scale_x = rect.width > 0 ? camera.viewport_width / rect.width : 1;
   const scale_y = rect.height > 0 ? camera.viewport_height / rect.height : 1;
   const canvas_x = (client_x - rect.left) * scale_x;

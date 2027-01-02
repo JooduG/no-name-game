@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { build_biome_buffer, is_water_tile, value_noise_2d } from "./biome_field.js";
-import { BIOMES, BIOME_LIST } from "./biomes.js";
-import { get_water_flow, HOME_MAP, STILL_FLOW, TILE } from "./maps.js";
-import { extract_water_overlay_data } from "./water_overlay.js";
-import { PROJECTION_Y } from "./world.js";
+import { build_biome_buffer, is_water_tile, value_noise_2d } from "./biome_field.ts";
+import { BIOMES, BIOME_LIST } from "./biomes.ts";
+import { get_water_flow, HOME_MAP, STILL_FLOW, TILE } from "./maps.ts";
+import { extract_water_overlay_data } from "./water_overlay.ts";
+import { PROJECTION_Y } from "./world.ts";
 
 describe("procedural ground tile maker", () => {
   it("defines dirt, meadow, and forest biomes with 4-color palettes and valid motif_density", () => {
-    for (const key of ["dirt", "meadow", "forest"]) {
+    for (const key of ["dirt", "meadow", "forest"] as const) {
       const biome = BIOMES[key];
       expect(biome.palette).toHaveLength(4);
       expect(biome.motif_density).toBeGreaterThan(0);
@@ -36,7 +36,7 @@ describe("procedural ground tile maker", () => {
   });
 
   it("defines water_deep and water_shallow surfaces without weaves or motifs", () => {
-    for (const key of ["water_deep", "water_shallow"]) {
+    for (const key of ["water_deep", "water_shallow"] as const) {
       const surface = BIOMES[key];
       expect(surface.is_water).toBe(true);
       expect(surface.palette).toHaveLength(4);
@@ -195,7 +195,7 @@ describe("procedural ground tile maker", () => {
     expect(overlay.north_bands.length).toBeGreaterThan(0);
     expect(overlay.impact_shore.length).toBeGreaterThan(0);
     expect(overlay.bridge_flecks.length).toBeGreaterThan(0);
-    expect(overlay.side_shore).toBeUndefined();
+    expect("side_shore" in overlay).toBe(false);
 
     for (const anchor of overlay.anchors) {
       expect(surface.water_mask[anchor.y * width + anchor.x]).toBe(1);

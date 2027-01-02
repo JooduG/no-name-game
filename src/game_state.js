@@ -1,7 +1,7 @@
 import { DUMMY, MANNEQUIN, SLIME } from "./entities/index.js";
 import { DEFAULT_WEAPON_ID, WEAPONS, get_weapon } from "./entities/weapons/index.js";
-import { get_map } from "./world/maps.js";
-import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.js";
+import { get_map } from "./world/maps.ts";
+import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.ts";
 
 const DUMMY_X = 460;
 const DUMMY_Y = 256;

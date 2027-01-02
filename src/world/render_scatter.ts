@@ -1,7 +1,8 @@
-import { hash_pixel } from "./biome_field.js";
-import { BIOME_LIST } from "./biomes.js";
-import { TILE } from "./maps.js";
-import { PROJECTION_Y, TILE_SIZE } from "./world.js";
+import { hash_pixel } from "./biome_field.ts";
+import { BIOME_LIST, type BiomeDef } from "./biomes.ts";
+import { TILE, type GameMap, type TreeDef } from "./maps.ts";
+import type { GroundSurface } from "./tile_maker.ts";
+import { PROJECTION_Y, TILE_SIZE, type Vec2, type WorldSprites } from "./world.ts";
 
 // Set to 0 if you prefer completely static grass tufts.
 const GRASS_SWAY_FPS = 2;
@@ -41,13 +42,13 @@ const GRASS_TUFT_VARIANTS = [
 
 const TUFT_SHADOW_FILL = "rgba(0, 0, 0, 0.30)";
 
-const shade_cache = new Map();
+const shade_cache = new Map<string, string>();
 
-function clamp_byte(v) {
+function clamp_byte(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
-function shade_hex(hex, factor, lift = 0) {
+function shade_hex(hex: string, factor: number, lift = 0): string {
   const key = `${hex}_${factor}_${lift}`;
   const cached = shade_cache.get(key);
   if (cached) return cached;
@@ -61,19 +62,22 @@ function shade_hex(hex, factor, lift = 0) {
   return result;
 }
 
-function sample_surface_biome(surface, wx, wy) {
+function sample_surface_biome(surface: GroundSurface, wx: number, wy: number): BiomeDef {
   const sx = Math.min(Math.max(Math.round(wx), 0), surface.width - 1);
   const sy = Math.min(Math.max(Math.round(wy), 0), surface.height - 1);
   return BIOME_LIST[surface.biome_buf[sy * surface.width + sx]];
 }
 
-function can_host_foliage(biome) {
+function can_host_foliage(biome: BiomeDef | undefined): boolean {
   if (!biome) return false;
   if (typeof biome.supports_foliage === "boolean") return biome.supports_foliage;
   return !biome.isLiquid && biome.border_style !== "crisp";
 }
 
-function draw_grass_tuft(context, tuft) {
+function draw_grass_tuft(
+  context: CanvasRenderingContext2D,
+  tuft: { bx: number; by: number; biome: BiomeDef; seed: number; world_time: number },
+): void {
   const { bx, by, biome, seed, world_time } = tuft;
   const variant_idx = Math.floor(hash_pixel(seed, 1, 311) * GRASS_TUFT_VARIANTS.length);
   const sprite = GRASS_TUFT_VARIANTS[variant_idx];
@@ -92,7 +96,7 @@ function draw_grass_tuft(context, tuft) {
   }
   const sway_cutoff_row = Math.floor(rows * 0.45);
 
-  const colors = {
+  const colors: Record<string, string> = {
     s: TUFT_SHADOW_FILL,
     d: shade_hex(biome.palette[0], 0.68),
     1: biome.palette[0],
@@ -115,7 +119,12 @@ function draw_grass_tuft(context, tuft) {
   }
 }
 
-export function draw_home_ambient(context, map, surface, state) {
+export function draw_home_ambient(
+  context: CanvasRenderingContext2D,
+  map: GameMap,
+  surface: GroundSurface,
+  state: { tile_h: number; world_time: number; player: Vec2 | null | undefined },
+): void {
   const { tile_h, world_time, player } = state;
 
   for (let r = 2; r < map.rows - 1; r += 1) {
@@ -180,7 +189,7 @@ export function draw_home_ambient(context, map, surface, state) {
   }
 }
 
-export function draw_tree(context, tree, world_sprites) {
+export function draw_tree(context: CanvasRenderingContext2D, tree: TreeDef, world_sprites: WorldSprites): void {
   const foot_x = Math.round(tree.x);
   const foot_y = Math.round(tree.y * PROJECTION_Y);
   const sprite = tree.kind === "pine" ? world_sprites.tree_pine : world_sprites.tree_oak;

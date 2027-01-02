@@ -4,7 +4,7 @@ import { MANNEQUIN } from "./entities/index.js";
 import { WEAPONS } from "./entities/weapons/index.js";
 import { start_swing, update_game_state } from "./game.js";
 import { compute_movement_vector, create_game_state, update_aim } from "./game_state.js";
-import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.js";
+import { ROOM_WORLD_HEIGHT, ROOM_WORLD_WIDTH } from "./world/world.ts";
 
 const SWING_DURATION = get_ability_duration(WEAPONS.greatsword.basic_attack);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { create_game_state } from "../game_state.js";
-import { CAMERA_ZOOM, PROJECTION_Y, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, WALL_HEIGHT, client_to_world, compute_camera } from "./world.js";
+import { CAMERA_ZOOM, PROJECTION_Y, ROOM_SCREEN_HEIGHT, ROOM_WORLD_WIDTH, WALL_HEIGHT, client_to_world, compute_camera } from "./world.ts";
 
 describe("camera and coordinate conversion", () => {
   it("converts screen coordinates to world coordinates with camera zoom and projection inversion", () => {
