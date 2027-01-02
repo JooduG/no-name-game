@@ -1,3 +1,4 @@
+import { get_house_door_pos, is_house_tile_solid, type HouseDefinition } from "./houses.ts";
 import { TILE_SIZE, type Point } from "./world.ts";
 
 // Tile codes
@@ -21,13 +22,6 @@ interface WaterFlow {
   readonly sway: number;
 }
 
-interface Rectangle {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 interface Portal {
   x: number;
   y: number;
@@ -35,18 +29,6 @@ interface Portal {
   target_map: string;
   target_x: number;
   target_y: number;
-}
-
-export interface HouseDefinition {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  collider: Rectangle;
-  wheel_x: number;
-  wheel_y: number;
-  door: { x: number; y: number; radius: number };
-  exit_spawn: Point;
 }
 
 export interface TreeDefinition {
@@ -73,7 +55,7 @@ export interface GameMap {
   grid: TileCode[][];
   get_water_flow?: (col: number, row: number) => WaterFlow;
   trees: TreeDefinition[];
-  house: HouseDefinition | null;
+  houses: HouseDefinition[];
   furniture: FurnitureDefinition[];
   spawn: Point;
   dummy_pos: Point | null;
@@ -275,6 +257,23 @@ function build_interior_grid(): TileCode[][] {
   return grid;
 }
 
+const HOME_WATERMILL: HouseDefinition = {
+  id: "watermill",
+  col: 12,
+  row: 5,
+  width_tiles: 3,
+  depth_tiles: 2,
+  wall_height_tiles: 1.5,
+  roof_height_tiles: 2.0,
+  wall_palette: "cream_plaster",
+  roof_palette: "golden_thatch",
+  trim_palette: "dark_oak",
+  door: { col_offset: 1, radius: 30 },
+  attachments: [],
+};
+
+const HOME_DOOR_POS = get_house_door_pos(HOME_WATERMILL) ?? { x: 13.5 * TILE_SIZE, y: 7 * TILE_SIZE + 8 };
+
 export const HOME_MAP: GameMap = {
   id: "home",
   name: "Home Valley",
@@ -292,32 +291,16 @@ export const HOME_MAP: GameMap = {
     return STILL_FLOW;
   },
   trees: build_home_trees(),
-  house: {
-    x: 13.5 * TILE_SIZE,
-    y: 6.4 * TILE_SIZE,
-    width: 192,
-    height: 160,
-    // Solid footprint of the cottage (stops above the doorway threshold so entering is reliable)
-    collider: {
-      x: 12.1 * TILE_SIZE,
-      y: 4.8 * TILE_SIZE,
-      width: 2.7 * TILE_SIZE,
-      height: 1.35 * TILE_SIZE,
-    },
-    wheel_x: 11.7 * TILE_SIZE,
-    wheel_y: 5.7 * TILE_SIZE,
-    door: { x: 13.15 * TILE_SIZE, y: 6.55 * TILE_SIZE, radius: 30 },
-    exit_spawn: { x: 13.15 * TILE_SIZE, y: 7.45 * TILE_SIZE },
-  },
+  houses: [HOME_WATERMILL],
   furniture: [],
-  spawn: { x: 13.15 * TILE_SIZE, y: 7.6 * TILE_SIZE },
+  spawn: { x: HOME_DOOR_POS.x, y: 7.85 * TILE_SIZE },
   dummy_pos: { x: 16.0 * TILE_SIZE, y: 9.8 * TILE_SIZE },
   slime_pos: { x: 5.5 * TILE_SIZE, y: 6.2 * TILE_SIZE },
   portals: [
     {
-      x: 13.15 * TILE_SIZE,
-      y: 6.55 * TILE_SIZE,
-      radius: 30,
+      x: HOME_DOOR_POS.x,
+      y: HOME_DOOR_POS.y,
+      radius: HOME_WATERMILL.door?.radius ?? 30,
       target_map: "mill_interior",
       target_x: 5.0 * TILE_SIZE,
       target_y: 5.85 * TILE_SIZE,
@@ -334,7 +317,7 @@ const MILL_INTERIOR_MAP: GameMap = {
   height: 8 * TILE_SIZE,
   grid: build_interior_grid(),
   trees: [],
-  house: null,
+  houses: [],
   furniture: [
     {
       kind: "bed",
@@ -364,8 +347,8 @@ const MILL_INTERIOR_MAP: GameMap = {
       y: 7.3 * TILE_SIZE,
       radius: 28,
       target_map: "home",
-      target_x: 13.3 * TILE_SIZE,
-      target_y: 7.4 * TILE_SIZE,
+      target_x: HOME_DOOR_POS.x,
+      target_y: 7.75 * TILE_SIZE,
     },
   ],
 };
@@ -378,7 +361,7 @@ export function get_map(map_id: string | null | undefined): GameMap {
 
 function is_tile_solid(map: GameMap, col: number, row: number): boolean {
   if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return true;
-  return SOLID_TILES.has(map.grid[row][col]);
+  return SOLID_TILES.has(map.grid[row][col]) || is_house_tile_solid(map.houses, col, row);
 }
 
 function is_diagonal_walkable(map: GameMap, col: number, row: number): boolean {
@@ -421,10 +404,6 @@ function is_diagonal_corner_passable(map: GameMap, x: number, y: number, col: nu
   return false;
 }
 
-function collides_with_rect(x: number, y: number, rx: number, ry: number, rect: Rectangle): boolean {
-  return x + rx > rect.x && x - rx < rect.x + rect.width && y + ry > rect.y && y - ry < rect.y + rect.height;
-}
-
 function is_position_blocked(map: GameMap, x: number, y: number, radius: Point): boolean {
   const rx = radius.x;
   const ry = radius.y;
@@ -445,11 +424,6 @@ function is_position_blocked(map: GameMap, x: number, y: number, radius: Point):
         return true;
       }
     }
-  }
-
-  // House collider
-  if (map.house && collides_with_rect(x, y, rx, ry, map.house.collider)) {
-    return true;
   }
 
   // Tree trunk colliders

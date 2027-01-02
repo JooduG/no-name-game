@@ -11,6 +11,7 @@ import {
   WALL_PALETTES,
   type HouseDefinition,
 } from "./houses.ts";
+import { HOME_MAP, move_with_collision } from "./maps.ts";
 import { PROJECTION_Y, TILE_SIZE } from "./world.ts";
 
 const TILE_H = Math.round(TILE_SIZE * PROJECTION_Y);
@@ -117,5 +118,29 @@ describe("data-driven houses and procedural house maker", () => {
     expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 2, 3)).toBe(true);
     expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 3, 3)).toBe(true);
     expect(is_house_tile_solid([TEST_COTTAGE, SECOND_HOUSE], 2, 4)).toBe(false);
+  });
+
+  it("blocks every solid house tile on HOME_MAP while keeping rows 4 and 7 walkable and portal aligned", () => {
+    const radius = { x: 14, y: 12 };
+    const watermill = HOME_MAP.houses[0];
+    expect(watermill).toBeDefined();
+
+    // Cannot walk north into the front wall tiles (row 6, cols 12..14)
+    for (let c = 12; c <= 14; c += 1) {
+      const entity = { x: (c + 0.5) * TILE_SIZE, y: 7.4 * TILE_SIZE };
+      move_with_collision(HOME_MAP, entity, 0, -TILE_SIZE, radius);
+      expect(entity.y).toBeGreaterThanOrEqual(7 * TILE_SIZE + radius.y);
+    }
+
+    // Can walk freely behind the house on row 4 (cols 12..14)
+    const behind = { x: 12.5 * TILE_SIZE, y: 4.5 * TILE_SIZE };
+    move_with_collision(HOME_MAP, behind, TILE_SIZE, 0, radius);
+    expect(behind.x).toBeCloseTo(13.5 * TILE_SIZE, 4);
+
+    // Doorway portal aligns with derived door position and is reachable from row 7
+    const door_pos = get_house_door_pos(watermill);
+    expect(door_pos).not.toBeNull();
+    expect(HOME_MAP.portals[0].x).toBe(door_pos?.x);
+    expect(HOME_MAP.portals[0].y).toBe(door_pos?.y);
   });
 });

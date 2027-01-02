@@ -1,6 +1,8 @@
 import { is_water_tile } from "./biome-field.ts";
-import type { FurnitureDefinition, GameMap, HouseDefinition } from "./maps.ts";
-import { PROJECTION_Y, TILE_SIZE, type WorldSprites } from "./world.ts";
+import { get_house_surface } from "./house-maker.ts";
+import { is_behind_house_roof, type HouseDefinition, type HouseRowSlice } from "./houses.ts";
+import type { FurnitureDefinition, GameMap } from "./maps.ts";
+import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
 
 export interface TileCell {
   c: number;
@@ -94,41 +96,30 @@ export function draw_interior_details(context: CanvasRenderingContext2D, tile_h:
   context.textAlign = "left";
 }
 
-export function draw_house_and_wheel(context: CanvasRenderingContext2D, house: HouseDefinition, world_sprites: WorldSprites, world_time: number): void {
-  const foot_x = Math.round(house.x);
-  const foot_y = Math.round(house.y * PROJECTION_Y);
-  const w = house.width;
-  const h = house.height;
-  context.fillStyle = "rgba(10, 12, 16, 0.32)";
-  context.beginPath();
-  context.ellipse(foot_x, foot_y + 4, w * 0.46, 18, 0, 0, Math.PI * 2);
-  context.fill();
+export function draw_house_slice(
+  context: CanvasRenderingContext2D,
+  house: HouseDefinition,
+  slice: HouseRowSlice,
+  tile_h: number,
+  player: Point | null | undefined,
+): void {
+  const surface = get_house_surface(house, tile_h);
+  const { dims } = surface;
 
   context.imageSmoothingEnabled = false;
-  context.drawImage(world_sprites.watermill_house, foot_x - Math.round(w / 2), foot_y - h + 16, w, h);
-
-  // Subtle animated splash foam directly underneath the baked-in waterwheel
-  const wheel_foam_x = foot_x - 66;
-  const wheel_foam_y = foot_y - 16;
-  const splash = (Math.sin(world_time * 9) * 0.5 + 0.5) * 6;
-  context.fillStyle = "rgba(220, 245, 255, 0.65)";
-  context.fillRect(wheel_foam_x - 16 - splash * 0.4, wheel_foam_y, 32 + splash * 0.8, 4);
-  context.fillStyle = "rgba(255, 255, 255, 0.45)";
-  context.fillRect(wheel_foam_x - 10, wheel_foam_y + 4, 20, 2);
-
-  // Chimney smoke wisps aligned directly over the chimney mouth
-  const chimney_x = foot_x + 56;
-  const chimney_y = foot_y - h + 20;
-  for (let i = 0; i < 3; i += 1) {
-    const t = (world_time * 0.45 + i * 0.33) % 1;
-    const sx = chimney_x + Math.sin(world_time * 2 + i * 2) * 5 + t * 12;
-    const sy = chimney_y - t * 30;
-    const sr = 3 + t * 7;
-    context.fillStyle = `rgba(225, 230, 238, ${(1 - t) * 0.45})`;
-    context.beginPath();
-    context.arc(sx, sy, sr, 0, Math.PI * 2);
-    context.fill();
+  if (slice.kind === "wall") {
+    // Integer-grid contact shadow directly underneath the front wall base
+    context.fillStyle = "rgba(10, 12, 16, 0.30)";
+    context.fillRect(dims.draw_x + dims.eave_pad_x + 2, dims.base_sy - 1, dims.width_px - 4, 6);
+    context.fillStyle = "rgba(10, 12, 16, 0.16)";
+    context.fillRect(dims.draw_x + dims.eave_pad_x + 4, dims.base_sy + 5, dims.width_px - 8, 2);
+    context.drawImage(surface.canvas, 0, slice.src_y, dims.canvas_w, slice.src_h, dims.draw_x, dims.draw_y + slice.src_y, dims.canvas_w, slice.src_h);
+    return;
   }
+
+  context.globalAlpha = is_behind_house_roof(house, player, tile_h) ? 0.5 : 1;
+  context.drawImage(surface.canvas, 0, slice.src_y, dims.canvas_w, slice.src_h, dims.draw_x, dims.draw_y + slice.src_y, dims.canvas_w, slice.src_h);
+  context.globalAlpha = 1;
 }
 
 export function draw_furniture_item(context: CanvasRenderingContext2D, item: FurnitureDefinition, world_sprites: WorldSprites): void {

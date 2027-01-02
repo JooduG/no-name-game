@@ -1,5 +1,6 @@
 import { hash_pixel } from "./biome-field.ts";
 import { BIOME_LIST, type BiomeDefinition } from "./biomes.ts";
+import { get_house_door_pos, is_house_tile_solid } from "./houses.ts";
 import { TILE, type GameMap, type TreeDefinition } from "./maps.ts";
 import type { GroundSurface } from "./tile-maker.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
@@ -128,6 +129,7 @@ export function draw_home_ambient(
     for (let c = 1; c < map.cols - 2; c += 1) {
       const t = map.grid[r][c];
       if (t !== TILE.GRASS && t !== TILE.FOREST) continue;
+      if (is_house_tile_solid(map.houses, c, r)) continue;
       const hash = (r * 73 + c * 37) % 17;
 
       if (hash === 0 || hash === 5) {
@@ -168,20 +170,22 @@ export function draw_home_ambient(
     context.fillRect(dx + 25, dy - 14, 14, 3);
   }
 
-  if (map.house?.door && player) {
-    const door_x = Math.round(map.house.door.x);
-    const door_y = Math.round(map.house.door.y * PROJECTION_Y);
-    const dist = Math.hypot(player.x - map.house.door.x, player.y - map.house.door.y);
-    context.fillStyle = "rgba(255, 224, 140, 0.25)";
-    context.beginPath();
-    context.ellipse(door_x, door_y, 24, 10, 0, 0, Math.PI * 2);
-    context.fill();
-    if (dist < 72) {
-      context.fillStyle = "#ffe599";
-      context.font = "bold 11px ui-monospace, monospace";
-      context.textAlign = "center";
-      context.fillText("↑ Enter", door_x, door_y - 46);
-      context.textAlign = "left";
+  if (player) {
+    for (const house of map.houses) {
+      const door_pos = get_house_door_pos(house);
+      if (!door_pos) continue;
+      const door_x = Math.round(door_pos.x);
+      const door_y = Math.round(door_pos.y * PROJECTION_Y);
+      const dist = Math.hypot(player.x - door_pos.x, player.y - door_pos.y);
+      context.fillStyle = "rgba(255, 224, 140, 0.25)";
+      context.fillRect(door_x - 18, door_y - 4, 36, 8);
+      if (dist < 72) {
+        context.fillStyle = "#ffe599";
+        context.font = "bold 11px ui-monospace, monospace";
+        context.textAlign = "center";
+        context.fillText("↑ Enter", door_x, door_y - 46);
+        context.textAlign = "left";
+      }
     }
   }
 }

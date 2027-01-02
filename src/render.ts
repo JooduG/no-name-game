@@ -3,11 +3,12 @@ import { get_weapon } from "./entities/weapons/index.ts";
 import type { ChargeState, DummyState, GameState, PlayerState, RigState, SlimeState, SwingState } from "./game-state.ts";
 import { draw_projectiles, draw_slash_sector, draw_slime_telegraph, draw_spin_ring, draw_volley_telegraph } from "./render-combat.ts";
 import type { GameSprites } from "./render-sprites.ts";
+import { get_house_row_slices } from "./world/houses.ts";
 import { get_map } from "./world/maps.ts";
-import { draw_furniture_item, draw_house_and_wheel } from "./world/render-buildings.ts";
+import { draw_furniture_item, draw_house_slice } from "./world/render-buildings.ts";
 import { draw_tree } from "./world/render-scatter.ts";
 import { draw_tile_map } from "./world/render-world.ts";
-import { PROJECTION_Y, type Camera } from "./world/world.ts";
+import { PROJECTION_Y, TILE_SIZE, type Camera } from "./world/world.ts";
 
 const SHADOW_RADIUS_X = 24;
 const SHADOW_RADIUS_Y = 8;
@@ -310,12 +311,14 @@ export function render_game(context: CanvasRenderingContext2D, state: GameState,
       }
     }
 
-    if (active_map.house) {
-      const house = active_map.house;
-      entities.push({
-        y: house.y,
-        draw: () => draw_house_and_wheel(context, house, sprites.world, state.world_time ?? 0),
-      });
+    const tile_h = Math.round(TILE_SIZE * PROJECTION_Y);
+    for (const house of active_map.houses) {
+      for (const slice of get_house_row_slices(house, tile_h)) {
+        entities.push({
+          y: slice.sort_y,
+          draw: () => draw_house_slice(context, house, slice, tile_h, state.player),
+        });
+      }
     }
 
     for (const tree of active_map.trees ?? []) {
