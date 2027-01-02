@@ -1,4 +1,4 @@
-import { is_water_tile } from "./biome_field.ts";
+import { is_water_tile } from "./biome-field.ts";
 import type { FurnitureDefinition, GameMap, HouseDefinition } from "./maps.ts";
 import { PROJECTION_Y, TILE_SIZE, type WorldSprites } from "./world.ts";
 

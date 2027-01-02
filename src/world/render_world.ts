@@ -1,9 +1,9 @@
 import { TILE, type GameMap } from "./maps.ts";
 import { draw_interior_details, draw_interior_stone_wall_tile, draw_wooden_bridge_tile, type TileCell } from "./render_buildings.ts";
 import { draw_home_ambient } from "./render_scatter.ts";
-import { draw_stepping_stone_layer } from "./stepping_stones.ts";
-import { get_ground_surface, type GroundSurface } from "./tile_maker.ts";
-import { draw_water_overlay } from "./water_overlay.ts";
+import { draw_stepping_stone_layer } from "./stepping-stones.ts";
+import { get_ground_surface, type GroundSurface } from "./tile-maker.ts";
+import { draw_water_overlay } from "./water-overlay.ts";
 import { PROJECTION_Y, TILE_SIZE, type Camera, type Point, type WorldSprites } from "./world.ts";
 
 function draw_tile_cell(context: CanvasRenderingContext2D, map: GameMap, cell: TileCell, world_sprites: WorldSprites): void {

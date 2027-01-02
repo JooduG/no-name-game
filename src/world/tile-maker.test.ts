@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { build_biome_buffer, is_water_tile, value_noise_2d } from "./biome_field.ts";
+import { build_biome_buffer, is_water_tile, value_noise_2d } from "./biome-field.ts";
 import { BIOMES, BIOME_LIST } from "./biomes.ts";
 import { get_water_flow, HOME_MAP, STILL_FLOW, TILE } from "./maps.ts";
-import { extract_water_overlay_data } from "./water_overlay.ts";
+import { extract_water_overlay_data } from "./water-overlay.ts";
 import { PROJECTION_Y } from "./world.ts";
 
 describe("procedural ground tile maker", () => {

@@ -1,8 +1,8 @@
-import { hash_pixel, is_water_tile } from "./biome_field.ts";
+import { hash_pixel, is_water_tile } from "./biome-field.ts";
 import { BIOMES, type ColorTriple } from "./biomes.ts";
 import { get_water_flow, TILE, type GameMap } from "./maps.ts";
-import type { GroundSurface } from "./tile_maker.ts";
-import { WATER_ANIM_FPS } from "./water_overlay.ts";
+import type { GroundSurface } from "./tile-maker.ts";
+import { WATER_ANIM_FPS } from "./water-overlay.ts";
 import { TILE_SIZE } from "./world.ts";
 
 interface StoneLayer {

@@ -1,4 +1,4 @@
-import { hash_pixel, type BiomeBuffers } from "./biome_field.ts";
+import { hash_pixel, type BiomeBuffers } from "./biome-field.ts";
 import { BIOME_LIST } from "./biomes.ts";
 import { get_water_flow, TILE, type GameMap } from "./maps.ts";
 import { TILE_SIZE, type Camera } from "./world.ts";

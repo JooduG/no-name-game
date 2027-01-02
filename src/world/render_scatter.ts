@@ -1,7 +1,7 @@
-import { hash_pixel } from "./biome_field.ts";
+import { hash_pixel } from "./biome-field.ts";
 import { BIOME_LIST, type BiomeDefinition } from "./biomes.ts";
 import { TILE, type GameMap, type TreeDefinition } from "./maps.ts";
-import type { GroundSurface } from "./tile_maker.ts";
+import type { GroundSurface } from "./tile-maker.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
 
 // Set to 0 if you prefer completely static grass tufts.

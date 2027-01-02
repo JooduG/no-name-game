@@ -1,4 +1,4 @@
-import { build_biome_buffer, fbm2, hash_pixel, type BiomeBuffers } from "./biome_field.ts";
+import { build_biome_buffer, fbm2, hash_pixel, type BiomeBuffers } from "./biome-field.ts";
 import {
   BANK_WALL_DARK_RGB,
   BANK_WALL_LIP_RGB,
