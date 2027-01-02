@@ -120,7 +120,7 @@ export function create_game_state(player_def = MANNEQUIN, dummy = DUMMY, slime =
       respawn_timer: 0,
     },
     rig,
-    slime_enabled: true,
+    slime_enabled: !active_map,
     events: [],
     last_walk_step: -1,
   };

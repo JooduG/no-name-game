@@ -36,6 +36,7 @@ import {
   update_game_state,
 } from "./game.js";
 import { is_muted, set_muted, toggle_mute } from "./sound.js";
+import { SURFACES, pick_surface_color } from "./world/tile_maker.js";
 import {
   CAMERA_ZOOM,
   FLOOR_TILE,
@@ -1055,5 +1056,51 @@ describe("mannequin paper doll rig", () => {
     const spin_pose = compute_rig_pose(state.player, state.swing, state.charge, WEAPONS.greatsword);
     expect(spin_pose.body_scale_x).toBe(1);
     expect(spin_pose.parts.arm_front.angle + spin_pose.weapon.angle).toBeCloseTo(0.15, 4);
+  });
+});
+
+describe("procedural ground tile maker", () => {
+  it("defines meadow, forest, and dirt_path with 5 stops summing to 100", () => {
+    for (const key of ["meadow", "forest", "dirt_path"]) {
+      const surface = SURFACES[key];
+      expect(surface.stops).toHaveLength(5);
+      const total = surface.stops.reduce((sum, [, weight]) => sum + weight, 0);
+      expect(total).toBe(100);
+    }
+  });
+
+  it("produces deterministic colors for identical world coordinates", () => {
+    for (let y = 0; y < 20; y += 1) {
+      for (let x = 0; x < 20; x += 1) {
+        expect(pick_surface_color(SURFACES.meadow, x, y)).toEqual(pick_surface_color(SURFACES.meadow, x, y));
+        expect(pick_surface_color(SURFACES.forest, x, y)).toEqual(pick_surface_color(SURFACES.forest, x, y));
+        expect(pick_surface_color(SURFACES.dirt_path, x, y)).toEqual(pick_surface_color(SURFACES.dirt_path, x, y));
+      }
+    }
+  });
+
+  it("follows weighted dominant distributions across a 100x100 sample grid", () => {
+    const sample_dominant_ratio = (surface) => {
+      const dominant = pick_surface_color(surface, 0, 0);
+      const [dr, dg, db] = [
+        Number.parseInt(surface.stops[0][0].slice(1, 3), 16),
+        Number.parseInt(surface.stops[0][0].slice(3, 5), 16),
+        Number.parseInt(surface.stops[0][0].slice(5, 7), 16),
+      ];
+      expect(dominant).toHaveLength(3);
+      let hits = 0;
+      const total = 100 * 100;
+      for (let y = 0; y < 100; y += 1) {
+        for (let x = 0; x < 100; x += 1) {
+          const [r, g, b] = pick_surface_color(surface, x, y);
+          if (r === dr && g === dg && b === db) hits += 1;
+        }
+      }
+      return hits / total;
+    };
+
+    expect(sample_dominant_ratio(SURFACES.meadow)).toBeGreaterThan(0.45);
+    expect(sample_dominant_ratio(SURFACES.forest)).toBeGreaterThan(0.4);
+    expect(sample_dominant_ratio(SURFACES.dirt_path)).toBeGreaterThan(0.45);
   });
 });

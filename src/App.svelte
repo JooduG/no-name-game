@@ -33,7 +33,7 @@
   import { client_to_world, compute_camera } from "./world/world.js";
 
   let canvas_element = $state(null);
-  let slime_enabled = $state(true);
+  let slime_enabled = $state(false);
   let weapon_name = $state(WEAPON_LIST[0].name);
   let tunic_name = $state(MANNEQUIN.rig?.tunic?.variants[0]?.name ?? "Bare");
   let sound_muted = $state(is_muted());

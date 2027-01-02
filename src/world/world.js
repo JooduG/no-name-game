@@ -1,8 +1,5 @@
 import floor_url from "./tiles/floor.png";
 import wall_url from "./tiles/wall.png";
-import grass_light_url from "./tiles/grass_light.png";
-import grass_dark_url from "./tiles/grass_dark.png";
-import path_url from "./tiles/path.png";
 import water_url from "./tiles/water.png";
 import bridge_url from "./tiles/bridge.png";
 import stepping_stone_url from "./tiles/stepping_stone.png";
@@ -31,9 +28,6 @@ export const FLOOR_TILE = floor_url;
 export const WALL_TILE = wall_url;
 
 export const WORLD_TILES = {
-  grass_light: grass_light_url,
-  grass_dark: grass_dark_url,
-  path: path_url,
   water: water_url,
   bridge: bridge_url,
   stepping_stone: stepping_stone_url,

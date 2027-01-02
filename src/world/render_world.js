@@ -1,16 +1,11 @@
 import { TILE } from "./maps.js";
+import { get_ground_canvas } from "./tile_maker.js";
 import { PROJECTION_Y, TILE_SIZE } from "./world.js";
 
 function is_water_tile(map, c, r) {
   if (r < 0 || r >= map.rows || c < 0 || c >= map.cols) return false;
   const t = map.grid[r][c];
   return t === TILE.WATER || t === TILE.SHALLOW_WATER || t === TILE.BRIDGE || t === TILE.STEPPING_STONE;
-}
-
-function is_path_tile(map, c, r) {
-  if (r < 0 || r >= map.rows || c < 0 || c >= map.cols) return false;
-  const t = map.grid[r][c];
-  return t === TILE.PATH || t === TILE.BRIDGE;
 }
 
 function draw_animated_water_tile(context, cell, world_time, is_shallow) {
@@ -54,29 +49,6 @@ function draw_shoreline_edges(context, map, cell) {
     context.fillStyle = "#5c4a2e";
     context.fillRect(tx, ty + tile_h - 5, TILE_SIZE, 5);
   }
-}
-
-function draw_autotiled_path_tile(context, map, cell) {
-  const { c, r, tx, ty, tile_h } = cell;
-  const n = is_path_tile(map, c, r - 1);
-  const s = is_path_tile(map, c, r + 1);
-  const w = is_path_tile(map, c - 1, r);
-  const e = is_path_tile(map, c + 1, r);
-  const pad_x = 8;
-  const pad_y = 6;
-  const left = w ? tx : tx + pad_x;
-  const right = e ? tx + TILE_SIZE : tx + TILE_SIZE - pad_x;
-  const top = n ? ty : ty + pad_y;
-  const bottom = s ? ty + tile_h : ty + tile_h - pad_y;
-
-  context.fillStyle = "#7a5330";
-  context.fillRect(left - 2, top - 2, right - left + 4, bottom - top + 4);
-  context.fillStyle = "#b07f4a";
-  context.fillRect(left, top, right - left, bottom - top);
-  context.fillStyle = "#8f6438";
-  context.fillRect(tx + 18 + ((c * 13 + r * 7) % 16), ty + 14 + ((r * 11) % 10), 3, 2);
-  context.fillStyle = "#c99a62";
-  context.fillRect(tx + 34 - ((c * 9) % 12), ty + 24 - ((r * 5) % 8), 4, 2);
 }
 
 function draw_grounded_stepping_stone(context, cell, world_time) {
@@ -161,23 +133,8 @@ function draw_interior_stone_wall_tile(context, tx, ty, tile_h) {
 function draw_tile_cell(context, map, cell, world_sprites, world_time) {
   const { c, r, tx, ty, tile_h } = cell;
   const t = map.grid[r][c];
-  if (t === TILE.GRASS) {
-    context.fillStyle = "#4f9b3d";
-    context.fillRect(tx, ty, TILE_SIZE, tile_h);
-    if ((r * 13 + c * 7) % 3 === 0) {
-      context.fillStyle = "#66b54c";
-      context.fillRect(tx + 14 + ((c * 11) % 24), ty + 10 + ((r * 9) % 18), 3, 5);
-      context.fillRect(tx + 18 + ((c * 11) % 24), ty + 12 + ((r * 9) % 18), 2, 4);
-    }
-  } else if (t === TILE.FOREST) {
-    context.fillStyle = "#2d6b38";
-    context.fillRect(tx, ty, TILE_SIZE, tile_h);
-    context.fillStyle = "#3a7f42";
-    context.fillRect(tx + 10 + ((c * 17) % 28), ty + 8 + ((r * 13) % 20), 6, 4);
-  } else if (t === TILE.PATH) {
-    context.fillStyle = "#4f9b3d";
-    context.fillRect(tx, ty, TILE_SIZE, tile_h);
-    draw_autotiled_path_tile(context, map, cell);
+  if (t === TILE.GRASS || t === TILE.FOREST || t === TILE.PATH) {
+    return;
   } else if (t === TILE.WATER) {
     draw_animated_water_tile(context, cell, world_time, false);
     draw_shoreline_edges(context, map, cell);
@@ -298,6 +255,10 @@ function draw_interior_details(context, tile_h) {
 export function draw_tile_map(context, map, world_sprites, world_time, player) {
   const tile_h = Math.round(TILE_SIZE * PROJECTION_Y);
   context.imageSmoothingEnabled = false;
+
+  if (map.id === "home") {
+    context.drawImage(get_ground_canvas(map), 0, 0);
+  }
 
   for (let r = 0; r < map.rows; r += 1) {
     const ty = r * tile_h;
