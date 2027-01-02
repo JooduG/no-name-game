@@ -1,12 +1,12 @@
 import { hash_pixel } from "./biome-field.ts";
-import { TRIM_PALETTES, type TrimPaletteKey } from "./houses.ts";
+import { WOOD_PALETTES, type WoodPaletteKey } from "./wood-palette.ts";
 import { TILE_SIZE } from "./world.ts";
 
 export type PlankOrientation = "vertical" | "horizontal";
 export type PlankTone = "bridge" | "interior_light";
 
 interface PlankOptions {
-  palette: TrimPaletteKey;
+  palette: WoodPaletteKey;
   orientation: PlankOrientation;
   tone: PlankTone;
   width: number;
@@ -27,8 +27,8 @@ function lift_rgb(rgb: Rgb, r_add: number, g_add: number, b_add: number): Rgb {
   return [Math.min(245, rgb[0] + r_add), Math.min(245, rgb[1] + g_add), Math.min(245, rgb[2] + b_add)];
 }
 
-function get_wood_tones(palette: TrimPaletteKey, tone: PlankTone): readonly [Rgb, Rgb, Rgb, Rgb] {
-  const raw = TRIM_PALETTES[palette].beam.map(parse_hex);
+function get_wood_tones(palette: WoodPaletteKey, tone: PlankTone): readonly [Rgb, Rgb, Rgb, Rgb] {
+  const raw = WOOD_PALETTES[palette].map(parse_hex);
   if (tone === "interior_light") {
     return [raw[0], lift_rgb(raw[1], 22, 16, 11), lift_rgb(raw[2], 22, 16, 11), lift_rgb(raw[3], 22, 16, 11)];
   }
@@ -103,7 +103,7 @@ export function rasterize_plank_tile(options: PlankOptions): Uint8ClampedArray {
   return data;
 }
 
-export function get_plank_tile_canvas(palette: TrimPaletteKey, orientation: PlankOrientation, tone: PlankTone, tile_h: number): HTMLCanvasElement {
+export function get_plank_tile_canvas(palette: WoodPaletteKey, orientation: PlankOrientation, tone: PlankTone, tile_h: number): HTMLCanvasElement {
   const key = `${palette}|${orientation}|${tone}|${TILE_SIZE}x${tile_h}`;
   const cached = plank_cache.get(key);
   if (cached) return cached;

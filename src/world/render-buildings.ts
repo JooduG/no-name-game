@@ -25,7 +25,7 @@ export function draw_wooden_bridge_tile(context: CanvasRenderingContext2D, map: 
 
   context.fillStyle = beam[0];
   context.fillRect(tile_x, tile_y - 2, TILE_SIZE, tile_h + 4);
-  const plank_canvas = get_plank_tile_canvas("dark_oak", "vertical", "bridge", tile_h);
+  const plank_canvas = get_plank_tile_canvas(map.wood_palette, "vertical", "bridge", tile_h);
   context.imageSmoothingEnabled = false;
   context.drawImage(plank_canvas, 0, 0, TILE_SIZE, tile_h, tile_x, tile_y + 2, TILE_SIZE, tile_h - 4);
 

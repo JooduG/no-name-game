@@ -383,7 +383,7 @@ export function render_game(context: CanvasRenderingContext2D, state: GameState,
     for (const tree of active_map.trees ?? []) {
       entities.push({
         y: tree.y,
-        draw: () => draw_tree(context, tree, sprites.world),
+        draw: () => draw_tree(context, tree, sprites.world, active_map.wood_palette),
       });
     }
 

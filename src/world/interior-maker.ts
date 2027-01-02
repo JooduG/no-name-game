@@ -2,6 +2,7 @@ import { fbm2, hash_pixel } from "./biome-field.ts";
 import { TRIM_PALETTES, WALL_PALETTES } from "./houses.ts";
 import { get_interior_dimensions, type InteriorDefinition, type InteriorDimensions } from "./interiors.ts";
 import { rasterize_plank_tile } from "./plank-surface.ts";
+import { DEFAULT_WOOD_PALETTE } from "./wood-palette.ts";
 import { TILE_SIZE } from "./world.ts";
 
 type Rgb = readonly [number, number, number];
@@ -76,7 +77,7 @@ function paint_interior_floor(data: Uint8ClampedArray, def: InteriorDefinition, 
     const ty = dims.top_pad + r * tile_h;
     for (let c = 1; c < def.cols - 1; c += 1) {
       const tile_data = rasterize_plank_tile({
-        palette: def.floor_palette,
+        palette: DEFAULT_WOOD_PALETTE,
         orientation: "horizontal",
         tone: def.floor_tone,
         width: TILE_SIZE,
@@ -91,7 +92,7 @@ function paint_interior_floor(data: Uint8ClampedArray, def: InteriorDefinition, 
   const door_ty = dims.top_pad + (def.rows - 1) * tile_h;
   for (const c of door_set) {
     const tile_data = rasterize_plank_tile({
-      palette: def.floor_palette,
+      palette: DEFAULT_WOOD_PALETTE,
       orientation: "horizontal",
       tone: def.floor_tone,
       width: TILE_SIZE,
