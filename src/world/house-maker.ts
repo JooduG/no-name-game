@@ -132,15 +132,16 @@ function paint_timber_framing(data: Uint8ClampedArray, house: HouseDefinition, d
     paint_beam(data, dims, { x: bx, y: y0, w: 5, h: plinth_y - y0 }, beam_rgb);
   }
 
-  // Stepped 45-degree diagonal corner braces at outer top corners
+  // Diagonal corner braces clipped flush to both the top beam (dy=0) and corner posts (dx=0)
   const brace_len = 14;
-  for (let step = 0; step < brace_len; step += 1) {
-    for (let t = 0; t < 3; t += 1) {
-      const rgb = t === 0 ? beam_rgb[2] : t === 2 ? beam_rgb[0] : beam_rgb[1];
-      // West corner brace
-      write_px(data, dims.canvas_w, dims.canvas_h, x0 + 6 + step, y0 + 7 + brace_len - step - 1 + t, rgb);
-      // East corner brace
-      write_px(data, dims.canvas_w, dims.canvas_h, x1 - 7 - step, y0 + 7 + brace_len - step - 1 + t, rgb);
+  const brace_thick = 4;
+  for (let dy = 0; dy < brace_len + brace_thick; dy += 1) {
+    for (let dx = 0; dx < brace_len + brace_thick; dx += 1) {
+      const d = dx + dy - (brace_len - 1);
+      if (d < 0 || d >= brace_thick) continue;
+      const rgb = d === 0 ? beam_rgb[2] : d === brace_thick - 1 ? beam_rgb[0] : beam_rgb[1];
+      write_px(data, dims.canvas_w, dims.canvas_h, x0 + 6 + dx, y0 + 7 + dy, rgb);
+      write_px(data, dims.canvas_w, dims.canvas_h, x1 - 7 - dx, y0 + 7 + dy, rgb);
     }
   }
 }
