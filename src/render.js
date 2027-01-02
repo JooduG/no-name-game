@@ -2,7 +2,9 @@ import { get_active_window, get_volley_angles, half_arc_radians } from "./combat
 import { BASE_RIG, compute_rig_pose } from "./entities/character/character.js";
 import { WEAPON_LIST, get_weapon } from "./entities/weapons/index.js";
 import { get_map } from "./world/maps.js";
-import { draw_furniture_item, draw_house_and_wheel, draw_tile_map, draw_tree } from "./world/render_world.js";
+import { draw_furniture_item, draw_house_and_wheel } from "./world/render_buildings.js";
+import { draw_tree } from "./world/render_scatter.js";
+import { draw_tile_map } from "./world/render_world.js";
 import { PROJECTION_Y, WORLD_TILES } from "./world/world.js";
 
 function load_image(url) {
