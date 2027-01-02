@@ -1,4 +1,4 @@
-export interface AbilityPhase {
+interface AbilityPhase {
   duration: number;
   move_speed_scale?: number;
   max_hold?: number;
@@ -85,7 +85,7 @@ export interface CombatTarget {
   };
 }
 
-export interface ProjectileVolley {
+interface ProjectileVolley {
   hit_targets: Set<CombatTarget>;
 }
 
@@ -102,7 +102,7 @@ export interface Projectile {
   volley: ProjectileVolley;
 }
 
-export interface CombatStateLike {
+interface CombatStateLike {
   player: {
     x: number;
     y: number;

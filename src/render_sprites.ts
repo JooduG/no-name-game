@@ -1,16 +1,16 @@
 import type { CharacterDef } from "./entities/character/character.ts";
 import type { DummyDef } from "./entities/dummy/dummy.ts";
 import type { SlimeDef } from "./entities/slime/slime.ts";
-import { WEAPON_LIST, type WeaponDef } from "./entities/weapons/index.ts";
+import { WEAPON_LIST, type WeaponDefinition } from "./entities/weapons/index.ts";
 import { WORLD_TILES, type WorldSprites } from "./world/world.ts";
 
-export interface RigSprites {
+interface RigSprites {
   [key: string]: HTMLImageElement | Record<string, HTMLCanvasElement> | Array<HTMLCanvasElement | null> | undefined;
   flashes: Record<string, HTMLCanvasElement>;
   tunic_variants?: Array<HTMLCanvasElement | null>;
 }
 
-export interface SlimeSprites {
+interface SlimeSprites {
   idle: HTMLImageElement;
   squash: HTMLImageElement;
   hop: HTMLImageElement;
@@ -116,12 +116,14 @@ async function load_rig_sprites(player_def: CharacterDef): Promise<RigSprites> {
   return loaded;
 }
 
-async function load_weapon_sprites(weapons: WeaponDef[]): Promise<{ sprites: Record<string, HTMLImageElement>; flashes: Record<string, HTMLCanvasElement> }> {
+async function load_weapon_sprites(
+  weapons: WeaponDefinition[],
+): Promise<{ sprites: Record<string, HTMLImageElement>; flashes: Record<string, HTMLCanvasElement> }> {
   const sprites: Record<string, HTMLImageElement> = {};
   const flashes: Record<string, HTMLCanvasElement> = {};
   await Promise.all(
     weapons
-      .filter((weapon): weapon is WeaponDef & { sprite_url: string } => Boolean(weapon.sprite_url))
+      .filter((weapon): weapon is WeaponDefinition & { sprite_url: string } => Boolean(weapon.sprite_url))
       .map(async (weapon) => {
         const img = await load_image(weapon.sprite_url);
         sprites[weapon.id] = img;
