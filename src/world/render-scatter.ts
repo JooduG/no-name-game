@@ -1,6 +1,6 @@
 import { hash_pixel } from "./biome-field.ts";
 import { BIOME_LIST, type BiomeDefinition } from "./biomes.ts";
-import { get_house_door_pos, is_house_tile_solid } from "./houses.ts";
+import { get_house_door_pos, is_house_tile_solid, is_in_house_apron } from "./houses.ts";
 import { TILE, type GameMap, type TreeDefinition } from "./maps.ts";
 import type { GroundSurface } from "./tile-maker.ts";
 import { PROJECTION_Y, TILE_SIZE, type Point, type WorldSprites } from "./world.ts";
@@ -135,6 +135,7 @@ export function draw_home_ambient(
       if (hash === 0 || hash === 5) {
         const fx = c * TILE_SIZE + 14 + ((hash * 7) % 30);
         const fy = r * tile_h + 10 + ((hash * 11) % 24);
+        if (is_in_house_apron(map.houses, fx + 1, fy + 3, tile_h)) continue;
         const biome = sample_surface_biome(surface, fx + 1, fy + 3);
         if (!can_host_foliage(biome)) continue;
 
@@ -147,6 +148,7 @@ export function draw_home_ambient(
       } else if (hash === 9 || hash === 12) {
         const bx = c * TILE_SIZE + 12 + Math.floor(hash_pixel(c, r, 211) * (TILE_SIZE - 24));
         const by = r * tile_h + 12 + Math.floor(hash_pixel(c, r, 223) * (tile_h - 18));
+        if (is_in_house_apron(map.houses, bx, by, tile_h)) continue;
         const biome = sample_surface_biome(surface, bx, by);
         const biome_above = sample_surface_biome(surface, bx, by - 2);
         if (!can_host_foliage(biome) || !can_host_foliage(biome_above)) continue;

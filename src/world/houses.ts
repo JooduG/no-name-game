@@ -23,9 +23,35 @@ export const TRIM_PALETTES = {
   },
 } as const;
 
+export const APRON_PALETTES = {
+  gravel: {
+    palette: ["#6b675f", "#8a857b", "#9e998e", "#b2ada1"] as ColorQuad,
+    weave_color: "#7e7970",
+    pebble_dark: "#56534d",
+    pebble_light: "#aba69a",
+  },
+} as const;
+
 export type WallPaletteKey = keyof typeof WALL_PALETTES;
 export type RoofPaletteKey = keyof typeof ROOF_PALETTES;
 export type TrimPaletteKey = keyof typeof TRIM_PALETTES;
+type ApronPaletteKey = keyof typeof APRON_PALETTES;
+
+export interface HouseApronDefinition {
+  width_tiles: number;
+  palette: ApronPaletteKey;
+}
+
+export interface HouseApronBounds {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  fp_x0: number;
+  fp_y0: number;
+  fp_x1: number;
+  fp_y1: number;
+}
 
 export interface HouseDoorDefinition {
   col_offset: number;
@@ -51,6 +77,7 @@ export interface HouseDefinition {
   roof_palette: RoofPaletteKey;
   trim_palette: TrimPaletteKey;
   door?: HouseDoorDefinition;
+  apron?: HouseApronDefinition;
   attachments?: readonly HouseAttachment[];
 }
 
@@ -124,4 +151,34 @@ export function is_behind_house_roof(house: HouseDefinition, point: Point | null
   if (point.x < min_x || point.x > max_x) return false;
   const screen_y = point.y * PROJECTION_Y;
   return screen_y >= dims.draw_y - 16 && screen_y <= house.row * tile_h + 16;
+}
+
+export function get_house_apron_bounds(house: HouseDefinition, tile_h: number): HouseApronBounds | null {
+  if (!house.apron || house.apron.width_tiles <= 0) return null;
+  const fp_x0 = house.col * TILE_SIZE;
+  const fp_x1 = (house.col + house.width_tiles) * TILE_SIZE;
+  const fp_y0 = house.row * tile_h;
+  const fp_y1 = (house.row + house.depth_tiles) * tile_h;
+  const pad_x = Math.round(house.apron.width_tiles * TILE_SIZE);
+  const pad_y = Math.round(house.apron.width_tiles * tile_h);
+  return {
+    x0: fp_x0 - pad_x,
+    y0: fp_y0 - pad_y,
+    x1: fp_x1 + pad_x,
+    y1: fp_y1 + pad_y,
+    fp_x0,
+    fp_y0,
+    fp_x1,
+    fp_y1,
+  };
+}
+
+export function is_in_house_apron(houses: readonly HouseDefinition[], x: number, y: number, tile_h: number): boolean {
+  for (const house of houses) {
+    const bounds = get_house_apron_bounds(house, tile_h);
+    if (bounds && x >= bounds.x0 && x < bounds.x1 && y >= bounds.y0 && y < bounds.y1) {
+      return true;
+    }
+  }
+  return false;
 }
