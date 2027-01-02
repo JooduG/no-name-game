@@ -43,8 +43,8 @@ const GRASS_TUFT_VARIANTS = [
 
 const TUFT_SHADOW_FILL = "rgba(0, 0, 0, 0.30)";
 const STONE_FOAM_FILL = "rgba(255, 255, 255, 0.30)";
-const STONE_GAP_PX = 2;
-const STONE_TERRITORY_BLEED_PX = 4;
+const STONE_GAP_PX = 1;
+const STONE_TERRITORY_BLEED_PX = 10;
 
 const shade_cache = new Map();
 const stone_layer_cache = new WeakMap();
@@ -359,7 +359,7 @@ function try_place_stone(ctx, spec) {
 
   for (let lx = 0; lx < lw; lx += 1) {
     const jitter_w = spec.wall_base >= 4 ? Math.round(Math.sin(lx * 0.22 + wall_phase) * 0.85) : 0;
-    wall_h[lx] = Math.max(3, spec.wall_base + jitter_w);
+    wall_h[lx] = Math.max(2, spec.wall_base + jitter_w);
   }
 
   for (let ly = 0; ly <= y1_top - y0; ly += 1) {
@@ -372,7 +372,7 @@ function try_place_stone(ctx, spec) {
       }
     }
   }
-  if (top_count < 32) return false;
+  if (top_count < 18) return false;
 
   // Validate full footprint (top + 3/4 rock wall) against shoreline walls, water_deep & existing stones
   for (let ly = 0; ly < lh; ly += 1) {
@@ -552,20 +552,40 @@ function populate_seam_bridgers(ctx, cells, cell_set, tile_h) {
 }
 
 function populate_companion_stones(ctx) {
-  // Tether medium-small & small companion wedges snugly beside existing slabs (no loose gravel dots)
   const parents = ctx.placed_stones.slice();
+
+  // Pass A: Small-to-medium slabs tucked tightly beside anchors and bridgers
   for (const parent of parents) {
     let added = 0;
-    for (let i = 0; i < 6 && added < 2; i += 1) {
+    for (let i = 0; i < 14 && added < 3; i += 1) {
       const seed = parent.seed * 7 + i * 97 + 50000;
       const ang = hash_pixel(seed, 1, 947) * Math.PI * 2;
-      const rx = 7.2 + hash_pixel(seed, 2, 953) * 4.4;
-      const ry = 4.5 + hash_pixel(seed, 3, 967) * 2.4;
-      const dist_x = parent.rx + rx + 2.5 + hash_pixel(seed, 4, 971) * 3;
-      const dist_y = parent.ry + ry + 2 + hash_pixel(seed, 5, 977) * 2.5;
+      const rx = 6.2 + hash_pixel(seed, 2, 953) * 4.2;
+      const ry = 3.8 + hash_pixel(seed, 3, 967) * 2.2;
+      const dist_x = parent.rx + rx + 0.5 + hash_pixel(seed, 4, 971) * 2.2;
+      const dist_y = parent.ry + ry + 0.5 + hash_pixel(seed, 5, 977) * 1.6;
       const cx = parent.cx + Math.cos(ang) * dist_x;
       const cy = parent.cy + Math.sin(ang) * dist_y;
-      if (try_place_stone(ctx, { cx, cy, rx, ry, wall_base: rx >= 10 ? 4 : 3, seed })) {
+      if (try_place_stone(ctx, { cx, cy, rx, ry, wall_base: rx >= 8.5 ? 3 : 2, seed })) {
+        added += 1;
+      }
+    }
+  }
+
+  // Pass B: Tight low-profile filler wedges wedged into remaining pockets
+  const all_stones = ctx.placed_stones.slice();
+  for (const parent of all_stones) {
+    let added = 0;
+    for (let i = 0; i < 8 && added < 2; i += 1) {
+      const seed = parent.seed * 11 + i * 113 + 70000;
+      const ang = hash_pixel(seed, 1, 983) * Math.PI * 2;
+      const rx = 4.6 + hash_pixel(seed, 2, 991) * 2.6;
+      const ry = 2.9 + hash_pixel(seed, 3, 997) * 1.5;
+      const dist_x = parent.rx + rx + 0.5 + hash_pixel(seed, 4, 1009) * 1.5;
+      const dist_y = parent.ry + ry + 0.5 + hash_pixel(seed, 5, 1013) * 1.2;
+      const cx = parent.cx + Math.cos(ang) * dist_x;
+      const cy = parent.cy + Math.sin(ang) * dist_y;
+      if (try_place_stone(ctx, { cx, cy, rx, ry, wall_base: 2, seed })) {
         added += 1;
       }
     }
@@ -600,7 +620,7 @@ function get_stepping_stone_layer(map, surface) {
   }
 
   const tile_h = surface.tile_h;
-  const pad = 12;
+  const pad = 16;
   const ox = Math.max(0, min_c * TILE_SIZE - pad);
   const oy = Math.max(0, min_r * tile_h - pad);
   const max_x = Math.min(surface.width, (max_c + 1) * TILE_SIZE + pad);

@@ -15,6 +15,15 @@ export const TILE = {
 
 export const SOLID_TILES = new Set([TILE.WATER, TILE.SHALLOW_WATER, TILE.WALL]);
 
+// Solid tiles whose corners can be diagonally bridged/beveled (excludes WALL, future cliffs, etc.)
+const DIAGONAL_CUTTABLE_SOLIDS = new Set([TILE.WATER, TILE.SHALLOW_WATER]);
+// Walkable tiles that shouldn't connect diagonally across water (e.g. bridges have side railings)
+const NO_DIAGONAL_CORNER_TILES = new Set([TILE.BRIDGE]);
+
+const DIAGONAL_BRIDGE_HALF_SPAN = 20;
+const INNER_CORNER_HALF_SPAN = 12;
+const DIAGONAL_BRIDGE_REACH = 56;
+
 export const STILL_FLOW = Object.freeze({ flowX: 0, flowY: 0, sway: 0 });
 const DEEP_FLOW = Object.freeze({ flowX: 0, flowY: 1, sway: 0 });
 const SHALLOW_FLOW = Object.freeze({ flowX: 0, flowY: 0.35, sway: 1 });
@@ -228,15 +237,8 @@ export const HOME_MAP = {
     },
     wheel_x: 11.7 * TILE_SIZE,
     wheel_y: 5.7 * TILE_SIZE,
-    door: {
-      x: 13.15 * TILE_SIZE,
-      y: 6.55 * TILE_SIZE,
-      radius: 30,
-    },
-    exit_spawn: {
-      x: 13.15 * TILE_SIZE,
-      y: 7.45 * TILE_SIZE,
-    },
+    door: { x: 13.15 * TILE_SIZE, y: 6.55 * TILE_SIZE, radius: 30 },
+    exit_spawn: { x: 13.15 * TILE_SIZE, y: 7.45 * TILE_SIZE },
   },
   furniture: [],
   spawn: { x: 13.15 * TILE_SIZE, y: 7.6 * TILE_SIZE },
@@ -265,9 +267,24 @@ export const MILL_INTERIOR_MAP = {
   trees: [],
   house: null,
   furniture: [
-    { kind: "bed", x: 2.0 * TILE_SIZE, y: 2.1 * TILE_SIZE, radius: { x: 24, y: 20 } },
-    { kind: "table", x: 7.4 * TILE_SIZE, y: 2.5 * TILE_SIZE, radius: { x: 26, y: 16 } },
-    { kind: "millstone", x: 2.1 * TILE_SIZE, y: 4.8 * TILE_SIZE, radius: { x: 24, y: 18 } },
+    {
+      kind: "bed",
+      x: 2.0 * TILE_SIZE,
+      y: 2.1 * TILE_SIZE,
+      radius: { x: 24, y: 20 },
+    },
+    {
+      kind: "table",
+      x: 7.4 * TILE_SIZE,
+      y: 2.5 * TILE_SIZE,
+      radius: { x: 26, y: 16 },
+    },
+    {
+      kind: "millstone",
+      x: 2.1 * TILE_SIZE,
+      y: 4.8 * TILE_SIZE,
+      radius: { x: 24, y: 18 },
+    },
   ],
   spawn: { x: 5.0 * TILE_SIZE, y: 6.0 * TILE_SIZE },
   dummy_pos: null,
@@ -284,10 +301,7 @@ export const MILL_INTERIOR_MAP = {
   ],
 };
 
-export const MAPS = {
-  home: HOME_MAP,
-  mill_interior: MILL_INTERIOR_MAP,
-};
+export const MAPS = { home: HOME_MAP, mill_interior: MILL_INTERIOR_MAP };
 
 export function get_map(map_id) {
   return MAPS[map_id] ?? HOME_MAP;
@@ -296,6 +310,46 @@ export function get_map(map_id) {
 export function is_tile_solid(map, col, row) {
   if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return true;
   return SOLID_TILES.has(map.grid[row][col]);
+}
+
+function is_diagonal_walkable(map, col, row) {
+  if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return false;
+  const tile = map.grid[row][col];
+  return !SOLID_TILES.has(tile) && !NO_DIAGONAL_CORNER_TILES.has(tile);
+}
+
+function is_diagonal_corner_passable(map, x, y, col, row) {
+  if (col < 0 || row < 0 || col >= map.cols || row >= map.rows) return false;
+  if (!DIAGONAL_CUTTABLE_SOLIDS.has(map.grid[row][col])) return false;
+
+  const vx = Math.round(x / TILE_SIZE);
+  const vy = Math.round(y / TILE_SIZE);
+  const dx = x - vx * TILE_SIZE;
+  const dy = y - vy * TILE_SIZE;
+
+  // NW <-> SE diagonal corner between any two open walkable tiles
+  const is_nw_se_flank = (col === vx && row === vy - 1) || (col === vx - 1 && row === vy);
+  if (is_nw_se_flank && is_diagonal_walkable(map, vx - 1, vy - 1) && is_diagonal_walkable(map, vx, vy)) {
+    const opp_col = col === vx ? vx - 1 : vx;
+    const opp_row = row === vy - 1 ? vy : vy - 1;
+    const half_span = is_tile_solid(map, opp_col, opp_row) ? DIAGONAL_BRIDGE_HALF_SPAN : INNER_CORNER_HALF_SPAN;
+    if (Math.abs(dx - dy) <= half_span && Math.abs(dx + dy) <= DIAGONAL_BRIDGE_REACH) {
+      return true;
+    }
+  }
+
+  // NE <-> SW diagonal corner between any two open walkable tiles
+  const is_ne_sw_flank = (col === vx - 1 && row === vy - 1) || (col === vx && row === vy);
+  if (is_ne_sw_flank && is_diagonal_walkable(map, vx, vy - 1) && is_diagonal_walkable(map, vx - 1, vy)) {
+    const opp_col = col === vx ? vx - 1 : vx;
+    const opp_row = row === vy ? vy - 1 : vy;
+    const half_span = is_tile_solid(map, opp_col, opp_row) ? DIAGONAL_BRIDGE_HALF_SPAN : INNER_CORNER_HALF_SPAN;
+    if (Math.abs(dx + dy) <= half_span && Math.abs(dx - dy) <= DIAGONAL_BRIDGE_REACH) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function collides_with_rect(x, y, rx, ry, rect) {
@@ -318,7 +372,9 @@ export function is_position_blocked(map, x, y, radius) {
   const max_r = Math.floor((y + ry) / TILE_SIZE);
   for (let r = min_r; r <= max_r; r += 1) {
     for (let c = min_c; c <= max_c; c += 1) {
-      if (is_tile_solid(map, c, r)) return true;
+      if (is_tile_solid(map, c, r) && !is_diagonal_corner_passable(map, x, y, c, r)) {
+        return true;
+      }
     }
   }
 
@@ -350,10 +406,18 @@ export function is_position_blocked(map, x, y, radius) {
 
 export function move_with_collision(map, entity, dx, dy, radius) {
   const next_x = Math.min(Math.max(entity.x + dx, radius.x), map.width - radius.x);
+  const next_y = Math.min(Math.max(entity.y + dy, radius.y), map.height - radius.y);
+
+  // Test combined diagonal step first so movement glides smoothly across diagonal corners
+  if (dx !== 0 && dy !== 0 && !is_position_blocked(map, next_x, next_y, radius)) {
+    entity.x = next_x;
+    entity.y = next_y;
+    return;
+  }
+
   if (!is_position_blocked(map, next_x, entity.y, radius)) {
     entity.x = next_x;
   }
-  const next_y = Math.min(Math.max(entity.y + dy, radius.y), map.height - radius.y);
   if (!is_position_blocked(map, entity.x, next_y, radius)) {
     entity.y = next_y;
   }
