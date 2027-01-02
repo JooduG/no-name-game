@@ -291,21 +291,6 @@ const HOME_WATERMILL: HouseDefinition = {
   attachments: [],
 };
 
-const HOME_SIDE_COTTAGE: HouseDefinition = {
-  id: "side_cottage",
-  col: 16,
-  row: 5,
-  width_tiles: 3,
-  depth_tiles: 2,
-  wall_height_tiles: 1.5,
-  roof_height_tiles: 2.0,
-  wall_palette: "cream_plaster",
-  roof_palette: "golden_thatch",
-  trim_palette: "dark_oak",
-  door: { col_offset: 1, radius: 30 },
-  attachments: [],
-};
-
 const HOME_DOOR_POS = get_house_door_pos(HOME_WATERMILL) ?? { x: 13.5 * TILE_SIZE, y: 7 * TILE_SIZE + 8 };
 
 export const HOME_MAP: GameMap = {
@@ -325,7 +310,7 @@ export const HOME_MAP: GameMap = {
     return STILL_FLOW;
   },
   trees: build_home_trees(),
-  houses: [HOME_WATERMILL, HOME_SIDE_COTTAGE],
+  houses: [HOME_WATERMILL],
   interior: null,
   furniture: [],
   spawn: { x: HOME_DOOR_POS.x, y: 7.85 * TILE_SIZE },
